@@ -1,0 +1,355 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/material.dart';
+import 'package:rieki_core/rieki_core.dart';
+
+import '../../data/db.dart';
+import '../../data/store.dart';
+import '../../widgets/decimal_field.dart';
+
+/// GST rate quick picks (current slabs after the Sept 2025 rationalisation,
+/// plus special rates). Any other rate can be typed.
+final _gstQuick = ['0', '0.25', '3', '5', '18', '40'];
+
+class _ConvDraft {
+  Rational fromQty;
+  String fromUnit;
+  Rational toQty;
+  String toUnit;
+  _ConvDraft(this.fromQty, this.fromUnit, this.toQty, this.toUnit);
+}
+
+class ItemEditor extends StatefulWidget {
+  final ItemRow? item;
+  const ItemEditor({super.key, this.item});
+  @override
+  State<ItemEditor> createState() => _ItemEditorState();
+}
+
+class _ItemEditorState extends State<ItemEditor> {
+  late final store = AppScope.read(context);
+  late final name = TextEditingController(text: widget.item?.name ?? '');
+  late final category = TextEditingController(text: widget.item?.category ?? '');
+  late final hsn = TextEditingController(text: widget.item?.hsn ?? '');
+  late ItemKind kind = widget.item?.kind ?? ItemKind.purchased;
+  late String stockUnit = widget.item?.stockUnit ?? store.pack.preferredUnits.first;
+  late Tracking tracking = widget.item?.tracking ?? store.pack.defaultTracking;
+  late bool expiry = widget.item?.expiryTracked ?? store.pack.expiry;
+  late int? shelfLife = widget.item?.shelfLifeDays;
+  late bool warranty = widget.item?.warrantyTracked ?? false;
+  late int? warrantyMonths = widget.item?.warrantyMonths;
+  late Rational gst = widget.item?.gstRate ?? di(5);
+  late Rational? stdCost = widget.item?.standardCost;
+  late Rational? salePrice = widget.item?.salePrice;
+  late final List<_ConvDraft> convs = [
+    for (final c in store.conversions.where((c) => c.itemId == widget.item?.id))
+      _ConvDraft(c.fromQty, c.fromUnit, c.toQty, c.toUnit),
+  ];
+  String? error;
+
+  @override
+  void dispose() {
+    name.dispose();
+    category.dispose();
+    hsn.dispose();
+    super.dispose();
+  }
+
+  bool get _buys => kind != ItemKind.manufactured;
+
+  Future<void> _save() async {
+    if (name.text.trim().isEmpty) {
+      setState(() => error = 'Name is required');
+      return;
+    }
+    final dupe = store.activeItems.any(
+      (i) => i.id != widget.item?.id && i.name.toLowerCase() == name.text.trim().toLowerCase(),
+    );
+    if (dupe) {
+      setState(() => error = 'An item with this name already exists');
+      return;
+    }
+    for (final c in convs) {
+      if (c.fromUnit.trim().isEmpty || c.fromQty <= zero || c.toQty <= zero) {
+        setState(() => error = 'Every conversion needs a unit name and quantities above zero');
+        return;
+      }
+    }
+    // Check that each conversion can reach the stock unit.
+    final conv = UnitConverter(Units.parse(stockUnit), [
+      for (final c in convs) ItemConversion(c.fromQty, Units.parse(c.fromUnit.trim()), c.toQty, Units.parse(c.toUnit)),
+    ]);
+    for (final c in convs) {
+      if (!conv.canConvert(Units.parse(c.fromUnit.trim()))) {
+        setState(() => error = '“${c.fromUnit}” cannot be converted to $stockUnit — check the conversion');
+        return;
+      }
+    }
+    await store.db.saveItem(
+      ItemsCompanion(
+        id: widget.item == null ? const Value.absent() : Value(widget.item!.id),
+        name: Value(name.text.trim()),
+        kind: Value(kind),
+        category: Value(category.text.trim()),
+        stockUnit: Value(stockUnit),
+        tracking: Value(tracking),
+        expiryTracked: Value(expiry),
+        shelfLifeDays: Value(expiry ? shelfLife : null),
+        warrantyTracked: Value(warranty),
+        warrantyMonths: Value(warranty ? warrantyMonths : null),
+        gstRate: Value(gst),
+        hsn: Value(hsn.text.trim()),
+        standardCost: Value(_buys ? stdCost : null),
+        salePrice: Value(salePrice),
+      ),
+      [
+        for (final c in convs)
+          ItemConversionsCompanion.insert(
+            itemId: 0,
+            fromQty: c.fromQty,
+            fromUnit: c.fromUnit.trim(),
+            toQty: c.toQty,
+            toUnit: c.toUnit,
+          ),
+      ],
+    );
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _archive() async {
+    final used = store.formulaLines.any((l) => l.itemId == widget.item!.id);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Archive item?'),
+        content: Text(
+          used
+              ? 'This item is used in a recipe. Archived items keep their history but are hidden from lists. Recipes using it will keep working.'
+              : 'Archived items keep their history but are hidden from lists.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Archive')),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await (store.db.update(
+        store.db.items,
+      )..where((i) => i.id.equals(widget.item!.id))).write(const ItemsCompanion(archived: Value(true)));
+      if (mounted) Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final pack = store.pack;
+    final unitCodes = <String>{...pack.preferredUnits, ...Units.all.map((u) => u.code), stockUnit}.toList();
+    Widget section(String title) => Padding(
+      padding: const EdgeInsets.only(top: 22, bottom: 10),
+      child: Text(title, style: t.textTheme.titleSmall?.copyWith(color: t.colorScheme.primary)),
+    );
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.item == null ? 'New item' : 'Edit item'),
+        actions: [
+          if (widget.item != null)
+            IconButton(tooltip: 'Archive', onPressed: _archive, icon: const Icon(Icons.archive_outlined)),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: FilledButton(onPressed: _save, child: const Text('Save')),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        children: [
+          if (error != null)
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: t.colorScheme.errorContainer, borderRadius: BorderRadius.circular(10)),
+              child: Text(error!, style: TextStyle(color: t.colorScheme.onErrorContainer)),
+            ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: name,
+            autofocus: widget.item == null,
+            decoration: const InputDecoration(labelText: 'Item name'),
+          ),
+          const SizedBox(height: 14),
+          SegmentedButton<ItemKind>(
+            segments: [
+              const ButtonSegment(value: ItemKind.purchased, label: Text('Purchased')),
+              if (pack.production) ...[
+                const ButtonSegment(value: ItemKind.manufactured, label: Text('Made here')),
+                const ButtonSegment(value: ItemKind.both, label: Text('Both')),
+              ],
+            ],
+            selected: {kind},
+            onSelectionChanged: (s) => setState(() => kind = s.first),
+          ),
+          const SizedBox(height: 14),
+          Autocomplete<String>(
+            initialValue: TextEditingValue(text: category.text),
+            optionsBuilder: (v) => {
+              ...pack.categories,
+              ...store.items.map((i) => i.category),
+            }.where((c) => c.isNotEmpty && c.toLowerCase().contains(v.text.toLowerCase())),
+            onSelected: (v) => category.text = v,
+            fieldViewBuilder: (context, c, focus, _) => TextField(
+              controller: c,
+              focusNode: focus,
+              onChanged: (v) => category.text = v,
+              decoration: const InputDecoration(labelText: 'Category'),
+            ),
+          ),
+          section('Units'),
+          DropdownButtonFormField<String>(
+            initialValue: stockUnit,
+            decoration: const InputDecoration(
+              labelText: 'Stock unit',
+              helperText: 'Stock and cost are kept in this unit',
+            ),
+            items: [for (final u in unitCodes) DropdownMenuItem(value: u, child: Text(u))],
+            onChanged: (v) => setState(() => stockUnit = v!),
+          ),
+          const SizedBox(height: 12),
+          for (final (i, c) in convs.indexed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  DecimalField(value: c.fromQty, allowZero: false, width: 64, onChanged: (v) => c.fromQty = v),
+                  const SizedBox(width: 6),
+                  SizedBox(
+                    width: 90,
+                    child: TextFormField(
+                      initialValue: c.fromUnit,
+                      decoration: const InputDecoration(hintText: 'bag / l'),
+                      onChanged: (v) => c.fromUnit = v,
+                    ),
+                  ),
+                  const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Text('=')),
+                  DecimalField(value: c.toQty, allowZero: false, width: 80, onChanged: (v) => c.toQty = v),
+                  const SizedBox(width: 6),
+                  DropdownButton<String>(
+                    value: c.toUnit,
+                    underline: const SizedBox(),
+                    items: [for (final u in Units.all) DropdownMenuItem(value: u.code, child: Text(u.code))],
+                    onChanged: (v) => setState(() => c.toUnit = v!),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    onPressed: () => setState(() => convs.removeAt(i)),
+                    icon: const Icon(Icons.close, size: 18),
+                  ),
+                ],
+              ),
+            ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() => convs.add(_ConvDraft(one, '', one, stockUnit))),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Add conversion (1 bag = 50 kg, 1 l = 0.92 kg…)'),
+            ),
+          ),
+          section('Tracking'),
+          SegmentedButton<Tracking>(
+            segments: [
+              const ButtonSegment(value: Tracking.none, label: Text('Simple')),
+              const ButtonSegment(value: Tracking.batch, label: Text('Batch / lot')),
+              if (pack.serials) const ButtonSegment(value: Tracking.serial, label: Text('Serial no.')),
+            ],
+            selected: {tracking},
+            onSelectionChanged: (s) => setState(() => tracking = s.first),
+          ),
+          if (pack.expiry)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Track expiry'),
+              subtitle: const Text('Older expiry is used first; alerts before it expires'),
+              value: expiry,
+              onChanged: (v) => setState(() => expiry = v),
+            ),
+          if (pack.expiry && expiry)
+            _IntField(label: 'Shelf life (days)', value: shelfLife, onChanged: (v) => shelfLife = v),
+          if (pack.warranty)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Track warranty'),
+              value: warranty,
+              onChanged: (v) => setState(() => warranty = v),
+            ),
+          if (pack.warranty && warranty)
+            _IntField(label: 'Warranty (months)', value: warrantyMonths, onChanged: (v) => warrantyMonths = v),
+          section('Tax & price'),
+          Row(
+            children: [
+              const Text('GST'),
+              const SizedBox(width: 12),
+              DecimalField(value: gst, suffix: '%', width: 90, onChanged: (v) => setState(() => gst = v)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  children: [
+                    for (final g in _gstQuick)
+                      ActionChip(
+                        label: Text('$g%'),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => setState(() => gst = d(g)),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: hsn,
+            decoration: const InputDecoration(labelText: 'HSN code (optional)'),
+          ),
+          const SizedBox(height: 12),
+          if (_buys)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Cost per $stockUnit\n(used until purchases are recorded)',
+                    style: t.textTheme.bodyMedium,
+                  ),
+                ),
+                DecimalField.optional(value: stdCost, prefix: '₹', width: 130, onOptionalChanged: (v) => stdCost = v),
+              ],
+            ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(child: Text('Selling price per $stockUnit (ex-GST, optional)', style: t.textTheme.bodyMedium)),
+              DecimalField.optional(value: salePrice, prefix: '₹', width: 130, onOptionalChanged: (v) => salePrice = v),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _IntField extends StatelessWidget {
+  final String label;
+  final int? value;
+  final ValueChanged<int?> onChanged;
+  const _IntField({required this.label, required this.value, required this.onChanged});
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: TextFormField(
+      initialValue: value?.toString() ?? '',
+      keyboardType: TextInputType.number,
+      decoration: InputDecoration(labelText: label),
+      onChanged: (v) => onChanged(int.tryParse(v.trim())),
+    ),
+  );
+}

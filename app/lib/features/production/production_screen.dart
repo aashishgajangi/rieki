@@ -1,0 +1,643 @@
+import 'package:flutter/material.dart';
+import 'package:rieki_core/rieki_core.dart';
+
+import '../../data/db.dart';
+import '../../data/production_service.dart';
+import '../../data/store.dart';
+import '../../theme.dart';
+import '../../widgets/common.dart';
+import '../../widgets/decimal_field.dart';
+import '../recipes/recipe_costing_screen.dart' show explainError;
+import '../stock/stock_screen.dart' show expiryText, expiryColor;
+
+Color _varColor(Rational v) => v > zero ? RiekiColors.loss : RiekiColors.profit;
+
+/// Variances smaller than half a paisa are rounding leftovers, not real.
+bool _real(Rational v) => roundMoney(v) != zero;
+String _signed(Rational v) =>
+    '${v > zero
+        ? '+'
+        : v < zero
+        ? '−'
+        : ''}${inr(v.abs())}';
+
+class ProductionScreen extends StatelessWidget {
+  const ProductionScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.of(context);
+    final t = Theme.of(context);
+    final term = store.pack.runTerm;
+    void openNew() =>
+        Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => const RunEditor()));
+    final topRuns = store.runs.where((r) => r.parentRunId == null).toList();
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        PageHeader(
+          title: 'Production',
+          subtitle: 'Make a ${term.toLowerCase()}: ingredients leave stock, finished goods arrive at true cost',
+          action: FilledButton.icon(
+            onPressed: store.formulas.isEmpty ? null : openNew,
+            icon: const Icon(Icons.add),
+            label: Text('New ${term.toLowerCase()}'),
+          ),
+        ),
+        const SizedBox(height: 18),
+        if (topRuns.isEmpty)
+          EmptyState(
+            icon: Icons.precision_manufacturing_outlined,
+            title: 'Nothing produced yet',
+            message: store.formulas.isEmpty
+                ? 'Create a ${store.pack.formulaTerm.toLowerCase()} first, then record each batch you make here.'
+                : 'Record each batch you make — what you used and what came out.',
+            action: store.formulas.isEmpty
+                ? null
+                : FilledButton(onPressed: openNew, child: Text('Record first ${term.toLowerCase()}')),
+          )
+        else
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (final (i, r) in topRuns.indexed) ...[
+                  if (i > 0) Divider(height: 1, color: t.colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                  Builder(
+                    builder: (_) {
+                      final item = store.item(r.outputItemId);
+                      final unitCost = r.totalCost / r.outputStockQty;
+                      final variance = unitCost - r.standardUnitCost;
+                      return ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+                        onTap: () => showEditor(context, RunDetail(runId: r.id)),
+                        leading: CircleAvatar(
+                          backgroundColor: t.colorScheme.primaryContainer,
+                          child: Icon(Icons.precision_manufacturing, color: t.colorScheme.onPrimaryContainer, size: 20),
+                        ),
+                        title: Text(
+                          '${item?.name ?? '?'} · ${qtyText(r.outputQty)} ${r.outputUnit}',
+                          style: r.reversed ? const TextStyle(decoration: TextDecoration.lineThrough) : null,
+                        ),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [
+                              Pill(fmtDate(r.runDate)),
+                              Pill(store.lot(r.lotId)?.batchNo ?? '', color: t.colorScheme.tertiary),
+                              if (r.reversed)
+                                Pill('Reversed', color: t.colorScheme.error)
+                              else if (_real(variance))
+                                Pill('${_signed(variance)}/${item?.stockUnit} vs recipe', color: _varColor(variance)),
+                            ],
+                          ),
+                        ),
+                        trailing: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text('${inr(unitCost)}/${item?.stockUnit}', style: t.textTheme.titleSmall?.merge(tabular)),
+                            Text(inr(r.totalCost), style: t.textTheme.bodySmall?.merge(tabular)),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Record a production batch: planned vs actual, live cost.
+class RunEditor extends StatefulWidget {
+  const RunEditor({super.key});
+  @override
+  State<RunEditor> createState() => _RunEditorState();
+}
+
+class _RunEditorState extends State<RunEditor> {
+  RunDraft? draft;
+  String? error;
+  bool posting = false;
+  int fieldGen = 0; // resets input fields when the recipe or batches change
+
+  void _select(int formulaId) => setState(() {
+    draft = RunDraft(formulaId);
+    error = null;
+    fieldGen++;
+  });
+
+  Future<void> _post(RiekiStore store) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Record this batch?'),
+        content: const Text(
+          'Ingredients are taken out of stock and the finished goods are added. '
+          'If something is wrong you can reverse it while the batch is unused.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Check again')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Record')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() => posting = true);
+    try {
+      await store.production.post(draft!);
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      setState(() {
+        posting = false;
+        error = _explain(e, store);
+      });
+    }
+  }
+
+  String _explain(Object e, RiekiStore store) => switch (e) {
+    InsufficientStock(:final itemId, :final requested, :final available) =>
+      'Not enough ${store.nameOf(itemId)}: need ${qtyText(requested)} ${store.item(int.parse(itemId))?.stockUnit}, '
+          'stock has ${qtyText(available)}. Enter a purchase first, or reduce the quantity.',
+    _ => explainError(e, store),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.of(context);
+    final t = Theme.of(context);
+    final formulas = [...store.formulas]
+      ..sort((a, b) => (store.item(a.outputItemId)?.name ?? '').compareTo(store.item(b.outputItemId)?.name ?? ''));
+    final d = draft;
+
+    RunExec? exec;
+    String? previewError;
+    if (d != null) {
+      try {
+        exec = store.production.preview(d);
+      } catch (e) {
+        previewError = _explain(e, store);
+      }
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('New ${store.pack.runTerm.toLowerCase()}'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: FilledButton.icon(
+              onPressed: exec == null || posting ? null : () => _post(store),
+              icon: const Icon(Icons.check),
+              label: const Text('Record'),
+            ),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+        children: [
+          Text('What did you make?', style: t.textTheme.titleSmall),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final f in formulas)
+                ChoiceChip(
+                  label: Text(store.item(f.outputItemId)?.name ?? '?'),
+                  selected: d?.formulaId == f.id,
+                  onSelected: (_) => _select(f.id),
+                ),
+            ],
+          ),
+          if (d != null) ...[
+            const SizedBox(height: 16),
+            if (error != null) ...[Banner2(error!), const SizedBox(height: 12)],
+            _header(store, d),
+            const SizedBox(height: 12),
+            if (previewError != null) Banner2(previewError),
+            _ingredients(store, d, exec),
+            const SizedBox(height: 12),
+            _output(store, d, exec),
+            const SizedBox(height: 12),
+            if (exec != null) _summary(store, exec),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _header(RiekiStore store, RunDraft d) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Wrap(
+          spacing: 14,
+          runSpacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Batches '),
+                DecimalField(
+                  key: ValueKey('b${d.formulaId}'),
+                  value: d.batches,
+                  allowZero: false,
+                  width: 90,
+                  onChanged: (v) => setState(() {
+                    d.batches = v;
+                    d.actual.clear();
+                    d.outputQty = null;
+                    fieldGen++;
+                  }),
+                ),
+              ],
+            ),
+            DateButton(value: d.date, label: 'Date', onChanged: (v) => setState(() => d.date = v ?? d.date)),
+            SizedBox(
+              width: 160,
+              child: TextFormField(
+                key: ValueKey('bn${d.formulaId}'),
+                initialValue: d.batchNo,
+                decoration: InputDecoration(labelText: 'Batch no.', hintText: store.production.defaultBatchNo(d.date)),
+                onChanged: (v) => d.batchNo = v,
+              ),
+            ),
+            DateButton(
+              value: d.expiryEdited
+                  ? d.expiry
+                  : store.production.defaultExpiry(
+                      store.formulas.firstWhere((f) => f.id == d.formulaId).outputItemId,
+                      d.date,
+                    ),
+              label: 'Expiry (optional)',
+              clearable: true,
+              onChanged: (v) => setState(() {
+                d.expiry = v;
+                d.expiryEdited = true;
+              }),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _ingredients(RiekiStore store, RunDraft d, RunExec? exec) {
+    final t = Theme.of(context);
+    final f = store.formulas.firstWhere((x) => x.id == d.formulaId);
+    final lines = store.linesOf(f.id);
+    FormulaCost? planned;
+    try {
+      planned = store.production.plan(f, d.batches);
+    } catch (_) {}
+    final muted = t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant);
+    var anySub = false;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Ingredients used', style: t.textTheme.titleSmall),
+            Text('Planned from the recipe — change any quantity to what you really used.', style: muted),
+            const SizedBox(height: 10),
+            for (var i = 0; i < lines.length; i++)
+              Builder(
+                builder: (_) {
+                  final l = lines[i];
+                  final item = store.item(l.itemId)!;
+                  final conv = store.converter(l.itemId);
+                  final unit = Units.parse(l.unit);
+                  final plannedQ = planned == null ? null : conv.fromStock(planned.lines[i].issuedStockQty, unit);
+                  final stockQ = conv.fromStock(store.inventory.onHand('${l.itemId}'), unit);
+                  final actualQ = d.actual[i] ?? plannedQ ?? zero;
+                  final short = actualQ > stockQ;
+                  final isSub = store.formulaForItem(l.itemId) != null;
+                  if (isSub && short) anySub = true;
+                  final rl = exec?.summary.lines[i];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Wrap(
+                      spacing: 12,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 170,
+                          child: Text(item.name, style: t.textTheme.bodyLarge, overflow: TextOverflow.ellipsis),
+                        ),
+                        SizedBox(
+                          width: 130,
+                          child: Text('plan ${plannedQ == null ? '—' : qtyText(plannedQ)} ${l.unit}', style: muted),
+                        ),
+                        DecimalField(
+                          key: ValueKey('a${d.formulaId}-$i-$fieldGen'),
+                          value: actualQ,
+                          suffix: l.unit,
+                          width: 130,
+                          onChanged: (v) => setState(() => d.actual[i] = v),
+                        ),
+                        if (short && isSub && d.makeSubRecipes)
+                          Pill('will make ${qtyText(actualQ - maxR(stockQ, zero))} ${l.unit} now', color: Colors.indigo)
+                        else
+                          Pill(
+                            'stock ${qtyText(stockQ)} ${l.unit}',
+                            color: short ? RiekiColors.loss : t.colorScheme.outline,
+                          ),
+                        if (rl != null) ...[
+                          Text(inr(rl.actualCost), style: tabular),
+                          if (_real(rl.totalVariance))
+                            Text(
+                              _signed(rl.totalVariance),
+                              style: tabular.copyWith(color: _varColor(rl.totalVariance), fontSize: 12),
+                            ),
+                        ],
+                      ],
+                    ),
+                  );
+                },
+              ),
+            if (anySub)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Make missing sub-recipes now'),
+                subtitle: const Text('e.g. prepare the dough in this same step from its own recipe'),
+                value: d.makeSubRecipes,
+                onChanged: (v) => setState(() => d.makeSubRecipes = v),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _output(RiekiStore store, RunDraft d, RunExec? exec) {
+    final t = Theme.of(context);
+    final f = store.formulas.firstWhere((x) => x.id == d.formulaId);
+    Rational? def;
+    try {
+      def = store.production.defaultOutputQty(d, f);
+    } catch (_) {}
+    final counted = f.outputMode == OutputMode.counted;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(counted ? 'Pieces made' : 'Actual output', style: t.textTheme.titleSmall),
+            DecimalField(
+              key: ValueKey('o${d.formulaId}-$fieldGen'),
+              value: d.outputQty ?? def ?? one,
+              allowZero: false,
+              suffix: f.outputUnit,
+              width: 140,
+              onChanged: (v) => setState(() => d.outputQty = v),
+            ),
+            if (def != null) Text('expected ${qtyText(def)} ${f.outputUnit}', style: t.textTheme.bodySmall),
+            if (exec != null && exec.summary.outputPct != hundred)
+              Pill(
+                '${fixed(exec.summary.outputPct, 1)}% of expected',
+                color: exec.summary.outputPct < hundred ? Colors.deepOrange : t.colorScheme.tertiary,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _summary(RiekiStore store, RunExec e) {
+    final t = Theme.of(context);
+    final item = store.item(e.formula.outputItemId)!;
+    final s = e.summary;
+    final conv = store.converter(item.id);
+    final alt = [
+      for (final u in ['pcs', 'kg'])
+        if (u != item.stockUnit && conv.canConvert(Units.parse(u))) u,
+    ];
+    Widget kv(String k, String v, {Color? color, bool bold = false}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(k, style: TextStyle(color: t.colorScheme.onPrimary)),
+          ),
+          Text(
+            v,
+            style: tabular.copyWith(
+              color: color ?? t.colorScheme.onPrimary,
+              fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+    final variance = s.unitCostVariance;
+    return Card(
+      color: t.colorScheme.primary,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'This batch costs per ${item.stockUnit}',
+              style: TextStyle(color: t.colorScheme.onPrimary.withValues(alpha: 0.8)),
+            ),
+            Text(
+              inr(s.unitCost),
+              style: t.textTheme.displaySmall?.copyWith(
+                color: t.colorScheme.onPrimary,
+                fontWeight: FontWeight.w700,
+                fontFeatures: tabular.fontFeatures,
+              ),
+            ),
+            for (final u in alt)
+              Text(
+                '${inr(costPerUnit(s.unitCost, Units.parse(u), conv))} per $u',
+                style: TextStyle(color: t.colorScheme.onPrimary),
+              ),
+            const SizedBox(height: 12),
+            kv('Ingredients (actual stock cost)', inr(s.materialCost)),
+            kv('Direct costs', inr(s.actualDirectCost)),
+            kv('Batch total', inr(s.totalCost), bold: true),
+            Divider(color: t.colorScheme.onPrimary.withValues(alpha: 0.3)),
+            kv('Recipe says per ${item.stockUnit}', inr(s.standardUnitCost)),
+            kv(
+              variance > zero
+                  ? 'Costlier than recipe'
+                  : variance < zero
+                  ? 'Cheaper than recipe'
+                  : 'Same as recipe',
+              variance == zero ? '—' : '${_signed(variance)}/${item.stockUnit}',
+              color: variance == zero ? null : (variance > zero ? const Color(0xFFFFB4A9) : const Color(0xFFB8F5C9)),
+              bold: true,
+            ),
+            if (e.children.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              for (final c in e.children)
+                Text(
+                  'Also makes ${qtyText(c.outputQty)} ${c.outputUnit} ${store.item(c.formula.outputItemId)?.name} '
+                  '(${inr(c.summary.unitCost)}/${store.item(c.formula.outputItemId)?.stockUnit})',
+                  style: TextStyle(color: t.colorScheme.onPrimary.withValues(alpha: 0.85), fontSize: 13),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A recorded batch: what went in, what came out, variance, reverse.
+class RunDetail extends StatelessWidget {
+  final int runId;
+  const RunDetail({super.key, required this.runId});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.of(context);
+    final t = Theme.of(context);
+    final r = store.runs.where((x) => x.id == runId).firstOrNull;
+    if (r == null) return const Scaffold(body: Center(child: Text('Batch not found')));
+    final item = store.item(r.outputItemId)!;
+    final lines = store.runLines.where((l) => l.runId == runId).toList();
+    final children = store.runs.where((c) => c.parentRunId == runId).toList();
+    final lot = store.lot(r.lotId);
+    final unitCost = r.totalCost / r.outputStockQty;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(item.name),
+        actions: [
+          if (!r.reversed && r.parentRunId == null)
+            TextButton.icon(
+              icon: const Icon(Icons.undo),
+              label: const Text('Reverse'),
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (c) => AlertDialog(
+                    title: const Text('Reverse this batch?'),
+                    content: const Text(
+                      'Ingredients go back to stock and the finished goods are removed. '
+                      'Only possible while none of this batch has been used or sold.',
+                    ),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+                      FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Reverse')),
+                    ],
+                  ),
+                );
+                if (ok != true || !context.mounted) return;
+                try {
+                  await store.production.reverse(runId);
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text(e is ArgumentError ? '${e.message}' : '$e')));
+                  }
+                }
+              },
+            ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              Pill(fmtDate(r.runDate)),
+              if (lot != null && lot.batchNo.isNotEmpty) Pill('Batch ${lot.batchNo}', color: t.colorScheme.tertiary),
+              if (lot?.expiry != null)
+                Pill(expiryText(lot!.expiry!), color: expiryColor(lot.expiry) ?? t.colorScheme.outline),
+              if (r.reversed) Pill('Reversed', color: t.colorScheme.error),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            '${qtyText(r.outputQty)} ${r.outputUnit} made · ${inr(unitCost)}/${item.stockUnit}',
+            style: t.textTheme.titleLarge?.merge(tabular),
+          ),
+          Text(
+            'Recipe standard ${inr(r.standardUnitCost)}/${item.stockUnit} · '
+            'output ${fixed(r.outputStockQty / r.plannedStockQty * hundred, 1)}% of expected',
+            style: t.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 16),
+          Text('Ingredients', style: t.textTheme.titleSmall),
+          for (final l in lines)
+            Builder(
+              builder: (_) {
+                final it = store.item(l.itemId);
+                final v = l.actualCost - l.plannedQty * l.plannedUnitCost;
+                final dq = l.actualQty - l.plannedQty;
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: Text(it?.name ?? '?'),
+                  subtitle: Text(
+                    'used ${qtyText(l.actualQty)} ${it?.stockUnit} · planned ${qtyText(l.plannedQty)}'
+                    '${dq != zero ? ' (${dq > zero ? '+' : ''}${qtyText(dq)})' : ''}',
+                  ),
+                  trailing: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(inr(l.actualCost), style: tabular),
+                      if (_real(v)) Text(_signed(v), style: tabular.copyWith(fontSize: 12, color: _varColor(v))),
+                    ],
+                  ),
+                );
+              },
+            ),
+          const Divider(),
+          _kv(context, 'Ingredients', inr(r.materialCost)),
+          _kv(context, 'Direct costs', inr(r.directCost)),
+          _kv(context, 'Batch total', inr(r.totalCost), bold: true),
+          if (children.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text('Made in the same step', style: t.textTheme.titleSmall),
+            for (final c in children)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: Text('${store.item(c.outputItemId)?.name} · ${qtyText(c.outputQty)} ${c.outputUnit}'),
+                trailing: Text(
+                  '${inr(c.totalCost / c.outputStockQty)}/${store.item(c.outputItemId)?.stockUnit}',
+                  style: tabular,
+                ),
+              ),
+          ],
+          if (r.notes.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(r.notes)),
+        ],
+      ),
+    );
+  }
+
+  Widget _kv(BuildContext context, String k, String v, {bool bold = false}) {
+    final t = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Expanded(child: Text(k, style: bold ? t.textTheme.titleMedium : null)),
+          Text(v, style: (bold ? t.textTheme.titleMedium : t.textTheme.bodyLarge)?.merge(tabular)),
+        ],
+      ),
+    );
+  }
+}

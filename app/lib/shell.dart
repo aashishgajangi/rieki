@@ -1,0 +1,146 @@
+import 'package:flutter/material.dart';
+
+import 'data/store.dart';
+import 'features/dashboard/dashboard_screen.dart';
+import 'features/items/items_screen.dart';
+import 'features/production/production_screen.dart';
+import 'features/recipes/recipe_costing_screen.dart';
+import 'features/purchase/purchase_screen.dart';
+import 'features/settings/settings_screen.dart';
+import 'features/stock/stock_screen.dart';
+import 'features/suppliers/suppliers_screen.dart';
+import 'widgets/coming_soon.dart';
+
+class _Destination {
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+  final WidgetBuilder builder;
+  const _Destination(this.label, this.icon, this.selectedIcon, this.builder);
+}
+
+List<_Destination> _destinations(RiekiStore store) => [
+  _Destination('Home', Icons.space_dashboard_outlined, Icons.space_dashboard, (_) => const DashboardScreen()),
+  if (store.pack.production)
+    _Destination(
+      'Production',
+      Icons.precision_manufacturing_outlined,
+      Icons.precision_manufacturing,
+      (_) => const ProductionScreen(),
+    ),
+  _Destination('Purchase', Icons.receipt_long_outlined, Icons.receipt_long, (_) => const PurchaseScreen()),
+  _Destination('Stock', Icons.inventory_2_outlined, Icons.inventory_2, (_) => const StockScreen()),
+  if (store.pack.production)
+    _Destination(
+      '${store.pack.formulaTerm}s',
+      Icons.science_outlined,
+      Icons.science,
+      (_) => const RecipeCostingScreen(),
+    ),
+  _Destination('Items', Icons.category_outlined, Icons.category, (_) => const ItemsScreen()),
+  _Destination('Suppliers', Icons.local_shipping_outlined, Icons.local_shipping, (_) => const SuppliersScreen()),
+  _Destination(
+    'Billing',
+    Icons.point_of_sale_outlined,
+    Icons.point_of_sale,
+    (_) => const ComingSoon('Billing', 'Fast GST POS with thermal printing', 'M4'),
+  ),
+  _Destination(
+    'Reports',
+    Icons.insights_outlined,
+    Icons.insights,
+    (_) => const ComingSoon('Reports', 'P&L, break-even, ROI', 'M5'),
+  ),
+  _Destination('Settings', Icons.settings_outlined, Icons.settings, (_) => const SettingsScreen()),
+];
+
+class AppShell extends StatefulWidget {
+  const AppShell({super.key});
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  int _index = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.of(context);
+    final dests = _destinations(store);
+    if (_index >= dests.length) _index = 0;
+    final wide = MediaQuery.sizeOf(context).width >= 840;
+    final body = KeyedSubtree(key: ValueKey(_index), child: dests[_index].builder(context));
+    final scheme = Theme.of(context).colorScheme;
+
+    if (!wide) {
+      // Phones: first four in the bar, the rest under "More".
+      const barCount = 4;
+      final inBar = _index < barCount ? _index : barCount;
+      return Scaffold(
+        body: SafeArea(child: body),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: inBar,
+          labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+          onDestinationSelected: (i) async {
+            if (i < barCount) return setState(() => _index = i);
+            final picked = await showModalBottomSheet<int>(
+              context: context,
+              showDragHandle: true,
+              builder: (c) => SafeArea(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var j = barCount; j < dests.length; j++)
+                      ListTile(
+                        leading: Icon(dests[j].icon),
+                        title: Text(dests[j].label),
+                        onTap: () => Navigator.pop(c, j),
+                      ),
+                  ],
+                ),
+              ),
+            );
+            if (picked != null) setState(() => _index = picked);
+          },
+          destinations: [
+            for (final d in dests.take(barCount))
+              NavigationDestination(icon: Icon(d.icon), selectedIcon: Icon(d.selectedIcon), label: d.label),
+            const NavigationDestination(icon: Icon(Icons.more_horiz), label: 'More'),
+          ],
+        ),
+      );
+    }
+
+    return Scaffold(
+      body: Row(
+        children: [
+          NavigationRail(
+            selectedIndex: _index,
+            onDestinationSelected: (i) => setState(() => _index = i),
+            labelType: NavigationRailLabelType.all,
+            leading: Padding(
+              padding: const EdgeInsets.only(top: 12, bottom: 12),
+              child: Tooltip(
+                message: store.business?.name ?? 'Rieki',
+                child: CircleAvatar(
+                  radius: 22,
+                  backgroundColor: scheme.primary,
+                  child: Text(
+                    'R',
+                    style: TextStyle(color: scheme.onPrimary, fontSize: 22, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ),
+            destinations: [
+              for (final d in dests)
+                NavigationRailDestination(icon: Icon(d.icon), selectedIcon: Icon(d.selectedIcon), label: Text(d.label)),
+            ],
+          ),
+          VerticalDivider(width: 1, color: scheme.outlineVariant.withValues(alpha: 0.5)),
+          Expanded(child: body),
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,180 @@
+# 03 — Costing rules (source of truth for all maths)
+
+If code and this file disagree, this file wins (or is updated after the owner agrees).
+
+## R0. Number handling
+- Money, quantities and rates are exact decimals (`Decimal` / `Rational`).
+- **Stored scales:** money totals → 2 dp (paise); unit costs and lot values →
+  6 dp; quantities → 6 dp in the stock unit.
+- **Rounding mode:** half-up (0.005 → 0.01) everywhere unless stated.
+- Round only at: posting a lot value, invoice tax lines, invoice totals,
+  display. Everything in between stays exact.
+
+## R1. Units
+- Same dimension: standard factors (1 kg = 1000 g, 1 l = 1000 ml, 1 dozen = 12 pcs).
+- Different dimension or packaging: item conversion (`1 bag = 50 kg`,
+  `1 l = 0.92 kg`). A conversion defined for one unit applies to all units of
+  that unit's dimension (define `1 l = 0.92 kg`, then `500 ml` works too).
+- Missing conversion = error. The engine never guesses.
+
+## R2. Purchase landed cost
+For each line:
+1. `gross = qty × rate` (if the rate is tax-inclusive: `gross = qty × rate ÷ (1 + gst)`)
+2. `taxable = gross − line discount − share of bill discount`
+3. `gst = taxable × gst rate`
+4. Bill charges (freight, loading…) are shared across lines **by taxable
+   value**. The last line absorbs the rounding remainder so shares add up exactly.
+5. **Landed value**
+   - GST regular (input credit available): `taxable + charge share`
+   - Composition / unregistered / item marked "no ITC": `taxable + gst + charge share`
+6. `landed unit cost = landed value ÷ qty in stock unit`
+
+Golden P1 (regular): maida 10 bags × ₹1,500 (1 bag = 50 kg), sugar 2 bags ×
+₹2,100 (50 kg), GST 5% both, freight ₹300.
+Freight share: maida 300 × 15,000/19,200 = 234.375; sugar 65.625.
+→ maida **₹30.46875/kg**, sugar **₹42.65625/kg**; bill payable ₹20,460.00.
+
+Golden P2 (composition): same bill → maida (15,750 + 234.375)/500 =
+**₹31.96875/kg**, sugar (4,410 + 65.625)/100 = **₹44.75625/kg**.
+
+## R3. Inventory valuation — batch actual cost (FIFO)
+- Every inbound creates a lot holding `remaining qty` and `remaining value`.
+- Outbound picks lots: **FEFO** (earliest expiry first) for expiry-tracked
+  items, otherwise **FIFO** (earliest received). The user may pick a lot manually.
+- Cost of taking `q` from a lot = `value × q ÷ qty` (rounded to 6 dp); taking
+  the whole remainder takes the whole remaining value, so no paisa is ever lost.
+- Negative stock: blocked by default. If allowed in settings, the shortfall is
+  costed at the last known unit cost and flagged **estimated**.
+
+Golden V1: lot A 100 kg @ ₹30, lot B 50 kg @ ₹33. Issue 120 kg → **₹3,660**
+(100×30 + 20×33). Left: 30 kg worth ₹990. Average before issue: ₹31/kg.
+
+## R4. Cost basis for planning (recipes, price suggestions)
+Unit cost of a purchased input = weighted average of on-hand lots →
+else last landed purchase cost → else standard cost entered by the user →
+else **error "missing cost for X"** (never zero).
+
+## R5. Formula (recipe/BOM) cost
+- **Wastage % = share of the issued quantity that is lost.**
+  `issued = net ÷ (1 − wastage)`. 850 g usable onion at 15% wastage → issue
+  1,000 g. (Not `net × 1.15`, which gives 977.5 g — a common error.)
+- `material cost = Σ issued qty × unit cost`
+- Direct costs: per batch (fixed amount) + per output unit × expected output.
+- `formula cost = material + direct`; `unit cost = formula cost ÷ expected output`.
+- Manufactured inputs use their own formula's unit cost (recursive). Cycles → error.
+- Scaling to N batches multiplies quantities; per-batch costs multiply by N.
+
+Golden F1 — Dough (expected output 16 kg). Costs: maida ₹30/kg, sugar
+₹42/kg, yeast ₹200/kg, salt ₹20/kg, oil ₹150/l.
+| Input | Net | Wastage | Cost |
+|---|---|---|---|
+| Maida | 10 kg | 2% | 10 ÷ 0.98 × 30 = 306.122449 |
+| Sugar | 800 g | – | 33.60 |
+| Yeast | 200 g | – | 40.00 |
+| Salt | 150 g | – | 3.00 |
+| Oil | 500 ml | – | 75.00 |
+| Mixer power (per batch) | | | 10.00 |
+Total **₹467.72**, per kg **₹29.2327**.
+
+Golden F2 — Bread loaf (expected 40 pcs): dough 16 kg (467.722449), pouch
+40 × ₹1.50 = 60, label ₹0.50/unit = 20, gas ₹80/batch, labour ₹200/batch.
+Total **₹827.72**, per loaf **₹20.6931**.
+
+## R5a. Batch output, yield and pieces
+- **Ingredient weight** = Σ net quantities converted to grams (volumes via the
+  item's density conversion). Items with no weight (e.g. pouches in pcs) are
+  left out and listed.
+- **Output mode "From ingredients"** (default for new recipes):
+  `output = ingredient weight × yield %` (100% = nothing lost).
+- **Output mode "Weighed"**: the user enters the real output. The app shows
+  `implied yield = output ÷ ingredient weight` and warns when it is above
+  100% (water or an ingredient missing) or below 60% (probably a typo).
+- **Piece weight** (`1 pcs = 30 g`): pieces per batch = ⌊output g ÷ piece g⌋
+  with leftover grams shown; cost per piece = cost per stock unit × conversion.
+- **Output mode "Counted pieces"** (hand-made items: ladoo, modak, cookies):
+  output = pieces counted. **Cost per piece = batch cost ÷ pieces** — exact
+  and independent of yield. Weight per piece is only estimated as
+  `ingredient weight × yield % ÷ pieces` (used for per-kg prices). An explicit
+  piece weight set by the user overrides the estimate.
+- Yield guidance (estimate, no published measurement found): fats (ghee, oil)
+  and sugar do not evaporate; flours lose part of their moisture when roasted
+  (besan is sold at ≤ 8–11% moisture); add handling loss. Besan ladoo ≈ 96–98%;
+  start at 97% and replace with a weighed batch.
+- Output in pieces without a piece weight is an error — never guessed.
+- A missing cost (empty) is an error; a cost of ₹0 (e.g. water) is allowed.
+
+Golden F3 — **Besan ladoo (owner's recipe, please verify)**: besan 1 kg @ ₹120,
+sugar 750 g @ ₹90/kg, ghee 600 g @ ₹999/kg, raisin 1 g @ ₹650/kg.
+Ingredient weight **2.351 kg**; materials **₹787.55**; at 100% yield
+cost **₹334.9851/kg**; 30 g ladoo → **₹10.0496 each**, **78 pieces + 11 g**.
+(Entering "1 kg" as weighed output gives an implied yield of 42.54% and a
+warning — that was the mistake in the first screenshot.)
+At 97% yield: **₹345.3455/kg**. Counted 80 ladoos: **₹9.844375 each**
+(787.55 ÷ 80), est. **28.51 g** each.
+
+## R6. Production actuals
+- Planned quantities = recipe × batches, including wastage (issued qty).
+- The user edits what was **actually used** and the **actual output**.
+- Actual input cost comes from the lots actually consumed (R3, FEFO/FIFO).
+- Direct costs: per-batch amounts × batches; per-unit amounts × actual output.
+- **Batch unit cost = (actual input cost + direct costs) ÷ actual output** —
+  this is the cost of the new finished-goods lot.
+- Per input: quantity variance = (actual − planned qty) × planning cost;
+  price variance = actual cost − actual qty × planning cost.
+- Output % = actual ÷ planned output. Unit cost variance = actual − standard.
+- Sub-recipes not in stock can be made in the same step: a child run produces
+  exactly the shortfall, then the parent consumes it at its real cost.
+- A run can be reversed only while its output lot is unused.
+
+Golden PR-L1 — **ladoo batch (owner's recipe, please verify)**: stock besan
+₹120/kg, sugar ₹90/kg, ghee ₹999/kg, raisin ₹650/kg. Used ghee 620 g instead
+of 600 g, counted 80 pieces → batch **₹807.53**, **₹10.094125 per ladoo**
+(recipe standard ₹9.844375), ghee quantity variance **₹19.98**.
+
+## R7. Overheads and full cost
+- `rate = Σ monthly overhead pools ÷ planned monthly basis` (basis = units,
+  kg, labour minutes…).
+- `overhead per unit = rate × basis per unit`; `full cost = unit cost + overhead per unit`.
+- Always show **contribution = price − variable cost** separately: it does not
+  depend on allocation.
+- Break-even units = ⌈fixed costs ÷ contribution per unit⌉.
+
+Golden O1: overheads ₹1,00,000/month, planned 5,000 kg → ₹20/kg; loaf 0.4 kg
+→ ₹8. Loaf full cost 20.6931 + 8 = **₹28.6931**. At price ₹30 (ex-GST):
+contribution **₹9.3069**, break-even **10,745 loaves/month**.
+
+## R8. Pricing
+- Markup: `price = cost × (1 + m)`. Margin: `price = cost ÷ (1 − g)`.
+  The UI always shows both percentages for any price.
+- Channel with commission `c` and fixed fee `f`, target net `n`:
+  `price = (n + f) ÷ (1 − c)`.
+- Rounding rule (₹1, ₹5, ending in 9…) rounds **up** by default so margin is
+  never cut silently; the achieved margin after rounding is shown.
+- Prices are ex-GST unless marked GST-inclusive (MRP).
+
+Golden PR1: cost 20.693061, margin 30% → 29.561516 → rounded up to ₹1 =
+**₹30** (achieved margin 31.02%). Markup 30% → 26.900980 → **₹27**.
+Online: commission 25%, fee ₹5, target net 29.561516 → **₹46.082021**.
+
+## R9. GST on sales invoice
+- Intra-state: CGST = SGST = round(taxable × rate/2) each. Inter-state:
+  IGST = round(taxable × rate).
+- Tax-exclusive line: `taxable = round(qty × price − discount)`.
+- Tax-inclusive line: `gross = round(qty × price)`, `taxable = round(gross ÷ (1 + rate))`,
+  `tax = gross − taxable`; intra-state: CGST = round(tax/2), SGST = tax − CGST.
+- Invoice total = Σ taxable + Σ tax, then round to the nearest rupee
+  (half-up) with a visible round-off line.
+
+Golden G1 (intra-state): 3 × ₹30 @5% (exclusive) → taxable 90.00, CGST 2.25,
+SGST 2.25; 2 × ₹45.50 @12% → 91.00, CGST 5.46, SGST 5.46; 1 × ₹50 @5%
+inclusive → taxable 47.62, CGST 1.19, SGST 1.19. Sum 246.42, round-off −0.42,
+**total ₹246.00**.
+
+## R10. Reorder guidance
+`avg daily usage` over the last N days (default 30) of consumption + sales.
+`reorder point = avg × (lead days + safety days)`;
+when on-hand ≤ reorder point suggest `avg × (lead + safety + cover days) − on-hand`.
+Not shown until at least 14 days of history exist.
+
+Golden RO1: avg 40 kg/day, lead 3, safety 2, cover 7, on-hand 150 kg →
+reorder point 200 kg, suggest **330 kg**.

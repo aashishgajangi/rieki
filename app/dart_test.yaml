@@ -1,0 +1,3 @@
+tags:
+  screenshots:
+    skip: "Run with --tags screenshots --update-goldens"

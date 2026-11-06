@@ -1,0 +1,558 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:rieki_core/rieki_core.dart';
+
+part 'db.g.dart';
+
+/// Exact decimals are stored as TEXT (e.g. "30.468750"), never REAL.
+class RationalConverter extends TypeConverter<Rational, String> {
+  const RationalConverter();
+  @override
+  Rational fromSql(String fromDb) => d(fromDb);
+  @override
+  String toSql(Rational value) => fixed(value, 6);
+}
+
+const _r = RationalConverter();
+
+/// Single row (id = 1): the business profile chosen in the setup wizard.
+@DataClassName('BusinessRow')
+class Businesses extends Table {
+  IntColumn get id => integer()();
+  TextColumn get name => text().withLength(min: 1, max: 120)();
+  TextColumn get type => textEnum<BusinessType>()();
+  TextColumn get gstScheme => textEnum<GstScheme>()();
+  TextColumn get stateCode => text().withLength(min: 2, max: 2)();
+  TextColumn get gstin => text().nullable()();
+  TextColumn get packId => text()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('ItemRow')
+class Items extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().withLength(min: 1, max: 120)();
+  TextColumn get kind => textEnum<ItemKind>()();
+  TextColumn get category => text().withDefault(const Constant(''))();
+  TextColumn get stockUnit => text()();
+  TextColumn get tracking => textEnum<Tracking>()();
+  BoolColumn get expiryTracked => boolean().withDefault(const Constant(false))();
+  IntColumn get shelfLifeDays => integer().nullable()();
+  BoolColumn get warrantyTracked => boolean().withDefault(const Constant(false))();
+  IntColumn get warrantyMonths => integer().nullable()();
+  TextColumn get gstRate => text().map(_r)();
+  TextColumn get hsn => text().withDefault(const Constant(''))();
+
+  /// Planning cost per stock unit until purchases exist (docs R4).
+  TextColumn get standardCost => text().map(_r).nullable()();
+  TextColumn get salePrice => text().map(_r).nullable()();
+  BoolColumn get archived => boolean().withDefault(const Constant(false))();
+}
+
+@DataClassName('ConversionRow')
+class ItemConversions extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get itemId => integer().references(Items, #id, onDelete: KeyAction.cascade)();
+  TextColumn get fromQty => text().map(_r)();
+  TextColumn get fromUnit => text()();
+  TextColumn get toQty => text().map(_r)();
+  TextColumn get toUnit => text()();
+}
+
+@DataClassName('SupplierRow')
+class Suppliers extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().withLength(min: 1, max: 120)();
+  TextColumn get phone => text().withDefault(const Constant(''))();
+  TextColumn get gstin => text().nullable()();
+  TextColumn get stateCode => text().nullable()();
+  TextColumn get address => text().withDefault(const Constant(''))();
+  IntColumn get leadDays => integer().withDefault(const Constant(2))();
+  TextColumn get notes => text().withDefault(const Constant(''))();
+  BoolColumn get archived => boolean().withDefault(const Constant(false))();
+}
+
+@DataClassName('FormulaRow')
+class Formulas extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get outputItemId => integer().unique().references(Items, #id, onDelete: KeyAction.cascade)();
+  TextColumn get outputQty => text().map(_r)();
+  TextColumn get outputUnit => text()();
+  TextColumn get overheadPerUnit => text().map(_r).withDefault(const Constant('0'))();
+
+  /// How the batch output is decided (schema v2).
+  TextColumn get outputMode => textEnum<OutputMode>().withDefault(Constant(OutputMode.weighed.name))();
+
+  /// Used when outputMode = fromIngredients. 100 = no process loss.
+  TextColumn get yieldPct => text().map(_r).withDefault(const Constant('100'))();
+}
+
+/// fromIngredients: output = ingredient weight × yield %.
+/// weighed: output entered by the user (e.g. weighed after a real batch).
+/// counted: output = pieces counted (hand-made items like ladoo); weight per
+///          piece is estimated from ingredient weight × yield %.
+/// Stored by name — append new values only, never rename.
+enum OutputMode { fromIngredients, weighed, counted }
+
+@DataClassName('FormulaLineRow')
+class FormulaLines extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get formulaId => integer().references(Formulas, #id, onDelete: KeyAction.cascade)();
+  IntColumn get sortOrder => integer()();
+  IntColumn get itemId => integer().references(Items, #id)();
+  TextColumn get qty => text().map(_r)();
+  TextColumn get unit => text()();
+  TextColumn get wastagePct => text().map(_r).withDefault(const Constant('0'))();
+}
+
+@DataClassName('DirectCostRow')
+class FormulaDirectCosts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get formulaId => integer().references(Formulas, #id, onDelete: KeyAction.cascade)();
+  IntColumn get sortOrder => integer()();
+  TextColumn get name => text()();
+  TextColumn get amount => text().map(_r)();
+  BoolColumn get perUnit => boolean().withDefault(const Constant(false))();
+}
+
+// ---------------- M2: purchases & stock (schema v3) ----------------
+
+@DataClassName('PurchaseBillRow')
+class PurchaseBills extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get supplierId => integer().nullable().references(Suppliers, #id)();
+  TextColumn get billNo => text().withDefault(const Constant(''))();
+  DateTimeColumn get billDate => dateTime()();
+
+  /// Snapshot of the business GST scheme at posting time.
+  TextColumn get gstScheme => textEnum<GstScheme>()();
+  BoolColumn get interState => boolean().withDefault(const Constant(false))();
+  TextColumn get billDiscount => text().map(_r).withDefault(const Constant('0'))();
+  TextColumn get taxable => text().map(_r)();
+  TextColumn get gst => text().map(_r)();
+  TextColumn get charges => text().map(_r)();
+  TextColumn get payable => text().map(_r)();
+  TextColumn get notes => text().withDefault(const Constant(''))();
+  BoolColumn get reversed => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  /// From a scanned e-invoice QR (schema v5).
+  TextColumn get irn => text().nullable()();
+  TextColumn get eInvoiceTotal => text().map(_r).nullable()();
+}
+
+@DataClassName('PurchaseLineRow')
+class PurchaseBillLines extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get billId => integer().references(PurchaseBills, #id)();
+  IntColumn get itemId => integer().references(Items, #id)();
+  TextColumn get qty => text().map(_r)();
+  TextColumn get unit => text()();
+  TextColumn get rate => text().map(_r)();
+  BoolColumn get rateIncludesTax => boolean().withDefault(const Constant(false))();
+  TextColumn get lineDiscount => text().map(_r).withDefault(const Constant('0'))();
+  TextColumn get gstRate => text().map(_r)();
+  BoolColumn get itcEligible => boolean().withDefault(const Constant(true))();
+  TextColumn get taxable => text().map(_r)();
+  TextColumn get gst => text().map(_r)();
+  TextColumn get landedValue => text().map(_r)();
+  TextColumn get stockQty => text().map(_r)();
+  TextColumn get lotId => text()();
+}
+
+@DataClassName('PurchaseChargeRow')
+class PurchaseCharges extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get billId => integer().references(PurchaseBills, #id)();
+  TextColumn get name => text()();
+  TextColumn get amount => text().map(_r)();
+}
+
+/// A batch / lot of stock. Balances are never stored — they are derived
+/// from [StockMovements] (append-only ledger, docs R3).
+@DataClassName('LotRow')
+class Lots extends Table {
+  TextColumn get id => text()();
+  IntColumn get itemId => integer().references(Items, #id)();
+  DateTimeColumn get receivedAt => dateTime()();
+  DateTimeColumn get expiry => dateTime().nullable()();
+  TextColumn get batchNo => text().withDefault(const Constant(''))();
+  DateTimeColumn get mfgDate => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Append-only. Never updated or deleted; corrections are reversal rows.
+@DataClassName('MovementRow')
+class StockMovements extends Table {
+  /// Equals the engine sequence number (assigned by the engine, not SQLite).
+  IntColumn get id => integer()();
+  IntColumn get itemId => integer().references(Items, #id)();
+  TextColumn get lotId => text().nullable()();
+  TextColumn get type => textEnum<MovementType>()();
+  TextColumn get qty => text().map(_r)();
+  TextColumn get value => text().map(_r)();
+  DateTimeColumn get at => dateTime()();
+  TextColumn get ref => text().nullable()();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  BoolColumn get estimated => boolean().withDefault(const Constant(false))();
+  IntColumn get reverses => integer().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+// ---------------- M3: production (schema v4) ----------------
+
+@DataClassName('RunRow')
+class ProductionRuns extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get formulaId => integer().nullable()();
+  IntColumn get outputItemId => integer().references(Items, #id)();
+  DateTimeColumn get runDate => dateTime()();
+  TextColumn get batches => text().map(_r)();
+
+  /// As entered (e.g. 80 pcs or 2.3 kg) and in the item's stock unit.
+  TextColumn get outputQty => text().map(_r)();
+  TextColumn get outputUnit => text()();
+  TextColumn get outputStockQty => text().map(_r)();
+  TextColumn get plannedStockQty => text().map(_r)();
+  TextColumn get materialCost => text().map(_r)();
+  TextColumn get directCost => text().map(_r)();
+  TextColumn get totalCost => text().map(_r)();
+  TextColumn get standardUnitCost => text().map(_r)();
+  TextColumn get lotId => text()();
+  IntColumn get parentRunId => integer().nullable()();
+  TextColumn get notes => text().withDefault(const Constant(''))();
+  BoolColumn get reversed => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+@DataClassName('RunLineRow')
+class ProductionRunLines extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get runId => integer().references(ProductionRuns, #id)();
+  IntColumn get itemId => integer().references(Items, #id)();
+  TextColumn get plannedQty => text().map(_r)();
+  TextColumn get actualQty => text().map(_r)();
+  TextColumn get plannedUnitCost => text().map(_r)();
+  TextColumn get actualCost => text().map(_r)();
+}
+
+// ---------------- M4: sales & customers (schema v6) ----------------
+
+enum CustomerType { retail, business }
+
+enum PayMode { cash, upi, card, bank }
+
+/// Sales channel, for reports (stored by name — append only).
+enum SaleChannel { counter, dealer, swiggy, zomato, website, order }
+
+@DataClassName('CustomerRow')
+class Customers extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().withLength(min: 1, max: 120)();
+  TextColumn get phone => text().withDefault(const Constant(''))();
+  TextColumn get gstin => text().nullable()();
+  TextColumn get stateCode => text().nullable()();
+  TextColumn get address => text().withDefault(const Constant(''))();
+  TextColumn get type => textEnum<CustomerType>()();
+  TextColumn get notes => text().withDefault(const Constant(''))();
+  BoolColumn get archived => boolean().withDefault(const Constant(false))();
+}
+
+@DataClassName('SaleRow')
+class Sales extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get invoiceNo => text().unique()();
+  DateTimeColumn get date => dateTime()();
+  IntColumn get customerId => integer().nullable().references(Customers, #id)();
+
+  /// Snapshots printed on the invoice.
+  TextColumn get customerName => text().withDefault(const Constant('Walk-in customer'))();
+  TextColumn get customerGstin => text().nullable()();
+  TextColumn get placeOfSupply => text()();
+  BoolColumn get interState => boolean()();
+  TextColumn get channel => textEnum<SaleChannel>()();
+  TextColumn get taxable => text().map(_r)();
+  TextColumn get cgst => text().map(_r)();
+  TextColumn get sgst => text().map(_r)();
+  TextColumn get igst => text().map(_r)();
+  TextColumn get roundOff => text().map(_r)();
+  TextColumn get total => text().map(_r)();
+  TextColumn get costOfGoods => text().map(_r)();
+  TextColumn get notes => text().withDefault(const Constant(''))();
+  BoolColumn get cancelled => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+@DataClassName('SaleLineRow')
+class SaleLines extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get saleId => integer().references(Sales, #id)();
+  IntColumn get itemId => integer().references(Items, #id)();
+  TextColumn get qty => text().map(_r)();
+  TextColumn get unit => text()();
+  TextColumn get price => text().map(_r)();
+  BoolColumn get priceIncludesTax => boolean()();
+  TextColumn get discount => text().map(_r).withDefault(const Constant('0'))();
+  TextColumn get gstRate => text().map(_r)();
+  TextColumn get hsn => text().withDefault(const Constant(''))();
+  TextColumn get taxable => text().map(_r)();
+  TextColumn get cgst => text().map(_r)();
+  TextColumn get sgst => text().map(_r)();
+  TextColumn get igst => text().map(_r)();
+  TextColumn get stockQty => text().map(_r)();
+  TextColumn get cost => text().map(_r)();
+}
+
+/// Money received: at billing time (saleId set) or later against dues.
+@DataClassName('PaymentRow')
+class Payments extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  DateTimeColumn get date => dateTime()();
+  IntColumn get customerId => integer().nullable().references(Customers, #id)();
+  IntColumn get saleId => integer().nullable().references(Sales, #id)();
+  TextColumn get amount => text().map(_r)();
+  TextColumn get mode => textEnum<PayMode>()();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  BoolColumn get cancelled => boolean().withDefault(const Constant(false))();
+}
+
+@DriftDatabase(
+  tables: [
+    Businesses,
+    Items,
+    ItemConversions,
+    Suppliers,
+    Formulas,
+    FormulaLines,
+    FormulaDirectCosts,
+    PurchaseBills,
+    PurchaseBillLines,
+    PurchaseCharges,
+    Lots,
+    StockMovements,
+    ProductionRuns,
+    ProductionRunLines,
+    Customers,
+    Sales,
+    SaleLines,
+    Payments,
+  ],
+)
+class AppDatabase extends _$AppDatabase {
+  AppDatabase([QueryExecutor? executor]) : super(executor ?? _open());
+
+  static QueryExecutor _open() => driftDatabase(
+    name: 'rieki',
+    native: DriftNativeOptions(databasePath: databaseFilePath),
+  );
+
+  /// App-private data folder (e.g. ~/.local/share/in.rieki.rieki on Linux,
+  /// %APPDATA% on Windows). Early builds stored the file in Documents; it is
+  /// moved here once, together with any journal files.
+  static Future<String> databaseFilePath() async {
+    final dir = await getApplicationSupportDirectory();
+    await dir.create(recursive: true);
+    final target = File('${dir.path}/rieki.sqlite');
+    if (!target.existsSync()) {
+      try {
+        final legacyDir = await getApplicationDocumentsDirectory();
+        final legacy = File('${legacyDir.path}/rieki.sqlite');
+        if (legacy.existsSync()) {
+          for (final suffix in ['', '-wal', '-shm', '-journal']) {
+            final f = File('${legacy.path}$suffix');
+            if (!f.existsSync()) continue;
+            final dest = '${target.path}$suffix';
+            try {
+              await f.rename(dest);
+            } on FileSystemException {
+              await f.copy(dest);
+              await f.delete();
+            }
+          }
+        }
+      } on MissingPlatformDirectoryException {
+        // No documents folder on this platform — nothing to migrate.
+      }
+    }
+    return target.path;
+  }
+
+  @override
+  int get schemaVersion => 6;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) => m.createAll(),
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(formulas, formulas.outputMode);
+        await m.addColumn(formulas, formulas.yieldPct);
+      }
+      if (from < 3) {
+        for (final TableInfo t in [purchaseBills, purchaseBillLines, purchaseCharges, lots, stockMovements]) {
+          await m.createTable(t);
+        }
+      }
+      if (from < 4) {
+        await m.createTable(productionRuns);
+        await m.createTable(productionRunLines);
+      }
+      if (from < 6) {
+        for (final TableInfo t in [customers, sales, saleLines, payments]) {
+          await m.createTable(t);
+        }
+      }
+      if (from >= 3 && from < 5) {
+        // Bills table existed before v5: add the e-invoice columns.
+        await m.addColumn(purchaseBills, purchaseBills.irn);
+        await m.addColumn(purchaseBills, purchaseBills.eInvoiceTotal);
+      }
+    },
+    beforeOpen: (details) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+    },
+  );
+
+  // ---------- business ----------
+  Stream<BusinessRow?> watchBusiness() => (select(businesses)..where((b) => b.id.equals(1))).watchSingleOrNull();
+
+  Future<void> saveBusiness(BusinessesCompanion b) =>
+      into(businesses).insertOnConflictUpdate(b.copyWith(id: const Value(1)));
+
+  // ---------- items ----------
+  Stream<List<ItemRow>> watchItems({bool includeArchived = false}) {
+    final q = select(items)..orderBy([(i) => OrderingTerm.asc(i.name)]);
+    if (!includeArchived) q.where((i) => i.archived.equals(false));
+    return q.watch();
+  }
+
+  Stream<List<ConversionRow>> watchConversions() => select(itemConversions).watch();
+
+  Future<List<ConversionRow>> conversionsFor(int itemId) =>
+      (select(itemConversions)..where((c) => c.itemId.equals(itemId))).get();
+
+  /// Inserts or updates an item and replaces its conversions atomically.
+  Future<int> saveItem(ItemsCompanion item, List<ItemConversionsCompanion> convs) => transaction(() async {
+    int id;
+    if (item.id.present) {
+      id = item.id.value;
+      await (update(items)..where((i) => i.id.equals(id))).write(item);
+    } else {
+      id = await into(items).insert(item);
+    }
+    await (delete(itemConversions)..where((c) => c.itemId.equals(id))).go();
+    for (final c in convs) {
+      await into(itemConversions).insert(c.copyWith(itemId: Value(id)));
+    }
+    return id;
+  });
+
+  Future<void> setStandardCost(int itemId, Rational? cost) =>
+      (update(items)..where((i) => i.id.equals(itemId))).write(ItemsCompanion(standardCost: Value(cost)));
+
+  Future<void> setGstRate(int itemId, Rational rate) =>
+      (update(items)..where((i) => i.id.equals(itemId))).write(ItemsCompanion(gstRate: Value(rate)));
+
+  /// Sets "1 pcs = [grams] g" on an item (replacing any previous piece
+  /// weight). null removes it.
+  Future<void> setPieceWeight(int itemId, Rational? grams) => transaction(() async {
+    await (delete(
+      itemConversions,
+    )..where((c) => c.itemId.equals(itemId) & c.fromUnit.equals('pcs') & c.toUnit.equals('g'))).go();
+    if (grams != null && grams > zero) {
+      await into(itemConversions).insert(
+        ItemConversionsCompanion.insert(itemId: itemId, fromQty: one, fromUnit: 'pcs', toQty: grams, toUnit: 'g'),
+      );
+    }
+  });
+
+  // ---------- suppliers ----------
+  Stream<List<SupplierRow>> watchSuppliers() =>
+      (select(suppliers)
+            ..where((s) => s.archived.equals(false))
+            ..orderBy([(s) => OrderingTerm.asc(s.name)]))
+          .watch();
+
+  Future<int> saveSupplier(SuppliersCompanion s) async {
+    if (s.id.present) {
+      await (update(suppliers)..where((x) => x.id.equals(s.id.value))).write(s);
+      return s.id.value;
+    }
+    return into(suppliers).insert(s);
+  }
+
+  // ---------- formulas ----------
+  Stream<List<FormulaRow>> watchFormulas() => select(formulas).watch();
+  Stream<List<FormulaLineRow>> watchFormulaLines() =>
+      (select(formulaLines)..orderBy([(l) => OrderingTerm.asc(l.sortOrder)])).watch();
+  Stream<List<DirectCostRow>> watchDirectCosts() =>
+      (select(formulaDirectCosts)..orderBy([(l) => OrderingTerm.asc(l.sortOrder)])).watch();
+
+  Future<int> createFormula(int outputItemId, Rational outputQty, String outputUnit) =>
+      into(formulas)
+          .insert(FormulasCompanion.insert(outputItemId: outputItemId, outputQty: outputQty, outputUnit: outputUnit));
+
+  Future<void> updateFormula(int id, FormulasCompanion f) => (update(formulas)..where((x) => x.id.equals(id))).write(f);
+
+  Future<void> deleteFormula(int id) => (delete(formulas)..where((x) => x.id.equals(id))).go();
+
+  Future<int> _nextOrder(
+    TableInfo t,
+    GeneratedColumn<int> formulaCol,
+    GeneratedColumn<int> orderCol,
+    int formulaId,
+  ) async {
+    final maxExpr = orderCol.max();
+    final row =
+        await (selectOnly(t)
+              ..addColumns([maxExpr])
+              ..where(formulaCol.equals(formulaId)))
+            .getSingle();
+    return (row.read(maxExpr) ?? 0) + 1;
+  }
+
+  Future<int> addFormulaLine(int formulaId, int itemId, Rational qty, String unit) async {
+    final order = await _nextOrder(formulaLines, formulaLines.formulaId, formulaLines.sortOrder, formulaId);
+    return into(formulaLines).insert(
+      FormulaLinesCompanion.insert(formulaId: formulaId, sortOrder: order, itemId: itemId, qty: qty, unit: unit),
+    );
+  }
+
+  Future<void> updateFormulaLine(int id, FormulaLinesCompanion l) =>
+      (update(formulaLines)..where((x) => x.id.equals(id))).write(l);
+
+  Future<void> deleteFormulaLine(int id) => (delete(formulaLines)..where((x) => x.id.equals(id))).go();
+
+  Future<int> addDirectCost(int formulaId, String name, Rational amount, bool perUnit) async {
+    final order = await _nextOrder(
+      formulaDirectCosts,
+      formulaDirectCosts.formulaId,
+      formulaDirectCosts.sortOrder,
+      formulaId,
+    );
+    return into(formulaDirectCosts).insert(
+      FormulaDirectCostsCompanion.insert(
+        formulaId: formulaId,
+        sortOrder: order,
+        name: name,
+        amount: amount,
+        perUnit: Value(perUnit),
+      ),
+    );
+  }
+
+  Future<void> updateDirectCost(int id, FormulaDirectCostsCompanion c) =>
+      (update(formulaDirectCosts)..where((x) => x.id.equals(id))).write(c);
+
+  Future<void> deleteDirectCost(int id) => (delete(formulaDirectCosts)..where((x) => x.id.equals(id))).go();
+}

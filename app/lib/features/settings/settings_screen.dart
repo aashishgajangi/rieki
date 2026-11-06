@@ -1,0 +1,185 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/material.dart';
+import 'package:rieki_core/rieki_core.dart';
+
+import '../../data/db.dart';
+import '../../data/store.dart';
+import '../../widgets/common.dart';
+
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({super.key});
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  late final store = AppScope.read(context);
+  late final BusinessRow b = store.business!;
+  late final name = TextEditingController(text: b.name);
+  late final gstin = TextEditingController(text: b.gstin ?? '');
+  late BusinessType type = b.type;
+  late String packId = b.packId;
+  late GstScheme scheme = b.gstScheme;
+  late String stateCode = b.stateCode;
+  String? gstinError;
+  String? dbPath;
+  bool saved = false;
+
+  @override
+  void initState() {
+    super.initState();
+    AppDatabase.databaseFilePath()
+        .then((p) {
+          if (mounted) setState(() => dbPath = p);
+        })
+        .catchError((_) {});
+  }
+
+  @override
+  void dispose() {
+    name.dispose();
+    gstin.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final g = gstin.text.trim().toUpperCase();
+    final err = g.isEmpty ? null : validateGstin(g);
+    if (name.text.trim().isEmpty || err != null) {
+      setState(() => gstinError = err);
+      return;
+    }
+    await store.db.saveBusiness(
+      BusinessesCompanion(
+        name: Value(name.text.trim()),
+        type: Value(type),
+        gstScheme: Value(scheme),
+        stateCode: Value(stateCode),
+        gstin: Value(scheme == GstScheme.unregistered || g.isEmpty ? null : g),
+        packId: Value(packId),
+      ),
+    );
+    setState(() => saved = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    Widget section(String s) => Padding(
+      padding: const EdgeInsets.only(top: 24, bottom: 10),
+      child: Text(s, style: t.textTheme.titleSmall?.copyWith(color: t.colorScheme.primary)),
+    );
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        PageHeader(
+          title: 'Settings',
+          subtitle: 'Business profile, GST and data',
+          action: FilledButton.icon(onPressed: _save, icon: const Icon(Icons.check), label: const Text('Save')),
+        ),
+        if (saved)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text('Saved', style: TextStyle(color: t.colorScheme.primary)),
+          ),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              section('Business'),
+              TextField(
+                controller: name,
+                onChanged: (_) => setState(() => saved = false),
+                decoration: const InputDecoration(labelText: 'Business name'),
+              ),
+              const SizedBox(height: 12),
+              SegmentedButton<BusinessType>(
+                segments: const [
+                  ButtonSegment(value: BusinessType.manufacturer, label: Text('Make')),
+                  ButtonSegment(value: BusinessType.reseller, label: Text('Resell')),
+                  ButtonSegment(value: BusinessType.hybrid, label: Text('Both')),
+                ],
+                selected: {type},
+                onSelectionChanged: (s) => setState(() {
+                  type = s.first;
+                  saved = false;
+                }),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: packId,
+                decoration: const InputDecoration(labelText: 'Industry'),
+                items: [for (final p in industryPacks) DropdownMenuItem(value: p.id, child: Text(p.name))],
+                onChanged: (v) => setState(() {
+                  packId = v!;
+                  saved = false;
+                }),
+              ),
+              section('GST'),
+              SegmentedButton<GstScheme>(
+                segments: const [
+                  ButtonSegment(value: GstScheme.regular, label: Text('Regular')),
+                  ButtonSegment(value: GstScheme.composition, label: Text('Composition')),
+                  ButtonSegment(value: GstScheme.unregistered, label: Text('Not registered')),
+                ],
+                selected: {scheme},
+                onSelectionChanged: (s) => setState(() {
+                  scheme = s.first;
+                  saved = false;
+                }),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'Changing the scheme affects new purchases only. Posted bills keep the scheme they were posted with.',
+                  style: t.textTheme.bodySmall,
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (scheme != GstScheme.unregistered)
+                TextField(
+                  controller: gstin,
+                  maxLength: 15,
+                  textCapitalization: TextCapitalization.characters,
+                  onChanged: (v) {
+                    final g = v.trim().toUpperCase();
+                    setState(() {
+                      saved = false;
+                      gstinError = g.isEmpty ? null : validateGstin(g);
+                      if (gstinError == null && g.length == 15) stateCode = g.substring(0, 2);
+                    });
+                  },
+                  decoration: InputDecoration(labelText: 'GSTIN', errorText: gstinError),
+                ),
+              DropdownButtonFormField<String>(
+                key: ValueKey(stateCode),
+                initialValue: stateCode,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'State'),
+                items: [for (final s in gstStates) DropdownMenuItem(value: s.code, child: Text(s.toString()))],
+                onChanged: (v) => setState(() {
+                  stateCode = v!;
+                  saved = false;
+                }),
+              ),
+              section('Data'),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.storage_outlined),
+                title: const Text('Stored on this device, works offline'),
+                subtitle: SelectableText(dbPath ?? '…'),
+              ),
+              const ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.cloud_off_outlined),
+                title: Text('Backup & sync between devices'),
+                subtitle: Text('Planned (M6). Until then, copy the file above to back up.'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

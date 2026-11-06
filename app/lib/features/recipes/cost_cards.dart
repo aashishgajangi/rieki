@@ -1,0 +1,235 @@
+import 'package:flutter/material.dart';
+import 'package:rieki_core/rieki_core.dart';
+
+import '../../theme.dart';
+import '../../widgets/decimal_field.dart';
+
+enum PriceMode { margin, markup }
+
+class CostSummaryCard extends StatelessWidget {
+  final String unit;
+  final FormulaCost cost;
+
+  /// Extra "cost per …" lines, e.g. ('pcs', 10.05).
+  final List<(String, Rational)> perUnit;
+
+  /// Unit shown as the big headline number (defaults to [unit]).
+  final (String, Rational)? headline;
+  const CostSummaryCard({super.key, required this.unit, required this.cost, this.perUnit = const [], this.headline});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return Card(
+      color: t.colorScheme.primary,
+      child: Padding(
+        padding: const EdgeInsets.all(22),
+        child: DefaultTextStyle.merge(
+          style: TextStyle(color: t.colorScheme.onPrimary),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Cost per ${headline?.$1 ?? unit}',
+                style: TextStyle(color: t.colorScheme.onPrimary.withValues(alpha: 0.8)),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                inr(headline?.$2 ?? cost.unitCost, scale: 2),
+                style: t.textTheme.displaySmall?.copyWith(
+                  color: t.colorScheme.onPrimary,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: tabular.fontFeatures,
+                ),
+              ),
+              Text(
+                'exact: ₹${fixed(headline?.$2 ?? cost.unitCost, 6)}',
+                style: TextStyle(fontSize: 12, color: t.colorScheme.onPrimary.withValues(alpha: 0.7)),
+              ),
+              for (final (u, c) in perUnit)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    '${inr(c)} per $u',
+                    style: t.textTheme.titleMedium?.copyWith(
+                      color: t.colorScheme.onPrimary,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: tabular.fontFeatures,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 18),
+              _kv('Materials', inr(cost.materialCost)),
+              _kv('  of which wastage', inr(cost.wastageCost)),
+              _kv('Direct costs', inr(cost.directCost)),
+              Divider(color: t.colorScheme.onPrimary.withValues(alpha: 0.25)),
+              _kv('Batch total (${qtyText(cost.outputStockQty)} $unit)', inr(cost.total), bold: true),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _kv(String k, String v, {bool bold = false}) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      children: [
+        Expanded(child: Text(k)),
+        Text(v, style: tabular.copyWith(fontWeight: bold ? FontWeight.w700 : FontWeight.w500)),
+      ],
+    ),
+  );
+}
+
+class PricingCard extends StatelessWidget {
+  final Rational unitCost, overhead, target, gstRate;
+  final Rational? roundStep;
+  final String unitLabel;
+  final PriceMode mode;
+  final ValueChanged<PriceMode> onMode;
+  final ValueChanged<Rational> onTarget, onGst;
+  final ValueChanged<Rational?> onRound;
+
+  /// Units the product can be priced in (e.g. kg, pcs) and the chosen one.
+  final List<String> sellUnits;
+  final ValueChanged<String>? onSellUnit;
+
+  const PricingCard({
+    super.key,
+    required this.unitCost,
+    required this.overhead,
+    required this.unitLabel,
+    required this.mode,
+    required this.target,
+    required this.roundStep,
+    required this.gstRate,
+    required this.onMode,
+    required this.onTarget,
+    required this.onRound,
+    required this.onGst,
+    this.sellUnits = const [],
+    this.onSellUnit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final fullCost = unitCost + overhead;
+    Rational? raw;
+    if (mode == PriceMode.markup) {
+      raw = priceForMarkup(fullCost, target);
+    } else if (target < hundred) {
+      raw = priceForMargin(fullCost, target);
+    }
+    final price = raw == null ? null : (roundStep == null ? raw : PriceRounding(roundStep!).apply(raw));
+
+    Widget kv(String k, String v, {Color? color, bool bold = false}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(child: Text(k)),
+          Text(
+            v,
+            style: tabular.copyWith(color: color, fontWeight: bold ? FontWeight.w700 : FontWeight.w500),
+          ),
+        ],
+      ),
+    );
+
+    final contribution = price == null ? null : price - unitCost;
+    final profit = price == null ? null : price - fullCost;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text('Price suggestion', style: t.textTheme.titleMedium)),
+                if (sellUnits.length > 1)
+                  SegmentedButton<String>(
+                    showSelectedIcon: false,
+                    segments: [for (final u in sellUnits) ButtonSegment(value: u, label: Text('per $u'))],
+                    selected: {unitLabel},
+                    onSelectionChanged: (s) => onSellUnit?.call(s.first),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SegmentedButton<PriceMode>(
+                  segments: const [
+                    ButtonSegment(value: PriceMode.margin, label: Text('Margin')),
+                    ButtonSegment(value: PriceMode.markup, label: Text('Markup')),
+                  ],
+                  selected: {mode},
+                  onSelectionChanged: (s) => onMode(s.first),
+                ),
+                DecimalField(value: target, suffix: '%', width: 90, onChanged: onTarget),
+                DropdownButton<Rational?>(
+                  value: roundStep,
+                  underline: const SizedBox(),
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text('No rounding')),
+                    for (final s in [1, 5, 10]) DropdownMenuItem(value: di(s), child: Text('Round up to ₹$s')),
+                  ],
+                  onChanged: onRound,
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            kv('Product cost', inr(unitCost, scale: 4)),
+            kv('Overhead share (rent, salaries…)', inr(overhead)),
+            kv('Full cost', inr(fullCost, scale: 4), bold: true),
+            const Divider(height: 24),
+            if (price == null)
+              Text('Margin must be below 100%', style: TextStyle(color: t.colorScheme.error))
+            else ...[
+              Row(
+                children: [
+                  Expanded(child: Text('Selling price (ex-GST) per $unitLabel', style: t.textTheme.titleSmall)),
+                  Text(
+                    inr(price),
+                    style: t.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: tabular.fontFeatures,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              kv('Achieved margin', '${fixed(marginPctOf(price, fullCost), 2)}%'),
+              kv('Achieved markup', '${fixed(markupPctOf(price, fullCost), 2)}%'),
+              kv(
+                'Contribution (price − product cost)',
+                inr(contribution!),
+                color: contribution >= zero ? RiekiColors.profit : RiekiColors.loss,
+              ),
+              kv(
+                'Profit after overhead',
+                inr(profit!),
+                color: profit >= zero ? RiekiColors.profit : RiekiColors.loss,
+                bold: true,
+              ),
+              const Divider(height: 24),
+              Row(
+                children: [
+                  const Expanded(child: Text('GST rate')),
+                  DecimalField(value: gstRate, suffix: '%', width: 80, onChanged: onGst),
+                ],
+              ),
+              kv('Price incl. GST', inr(roundMoney(price * (one + pct(gstRate)))), bold: true),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

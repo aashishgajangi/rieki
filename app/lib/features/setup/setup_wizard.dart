@@ -1,0 +1,355 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/material.dart';
+import 'package:rieki_core/rieki_core.dart';
+
+import '../../data/db.dart';
+import '../../data/sample_data.dart';
+import '../../data/store.dart';
+
+/// First-launch wizard: business type → industry → GST → start.
+class SetupWizard extends StatefulWidget {
+  const SetupWizard({super.key});
+  @override
+  State<SetupWizard> createState() => _SetupWizardState();
+}
+
+class _SetupWizardState extends State<SetupWizard> {
+  int step = 0;
+  final name = TextEditingController();
+  BusinessType type = BusinessType.manufacturer;
+  IndustryPack pack = foodPack;
+  GstScheme scheme = GstScheme.regular;
+  String stateCode = '27';
+  final gstin = TextEditingController();
+  String? gstinError;
+  bool sample = true;
+  bool saving = false;
+
+  @override
+  void dispose() {
+    name.dispose();
+    gstin.dispose();
+    super.dispose();
+  }
+
+  bool get _canNext => switch (step) {
+    0 => name.text.trim().isNotEmpty,
+    2 => scheme == GstScheme.unregistered || gstin.text.trim().isEmpty || gstinError == null,
+    _ => true,
+  };
+
+  void _onGstin(String v) {
+    final g = v.trim().toUpperCase();
+    setState(() {
+      gstinError = g.isEmpty ? null : validateGstin(g);
+      if (gstinError == null && g.length == 15) stateCode = g.substring(0, 2);
+    });
+  }
+
+  Future<void> _finish() async {
+    setState(() => saving = true);
+    final db = AppScope.read(context).db;
+    final g = gstin.text.trim().toUpperCase();
+    if (sample && pack.id == 'food') await loadSampleBakery(db);
+    await db.saveBusiness(
+      BusinessesCompanion.insert(
+        id: const Value(1),
+        name: name.text.trim(),
+        type: type,
+        gstScheme: scheme,
+        stateCode: stateCode,
+        gstin: Value(scheme == GstScheme.unregistered || g.isEmpty ? null : g),
+        packId: pack.id,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final steps = [_businessStep, _industryStep, _gstStep, _startStep];
+    final titles = ['Your business', 'Industry', 'GST', 'Get started'];
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 620),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 20,
+                        backgroundColor: t.colorScheme.primary,
+                        child: Text(
+                          'R',
+                          style: TextStyle(color: t.colorScheme.onPrimary, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text('Welcome to Rieki', style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Four quick questions so Rieki fits your business. You can change these later.',
+                    style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      for (var i = 0; i < titles.length; i++)
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                AnimatedContainer(
+                                  duration: const Duration(milliseconds: 250),
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                    color: i <= step ? t.colorScheme.primary : t.colorScheme.outlineVariant,
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  titles[i],
+                                  style: t.textTheme.labelMedium?.copyWith(
+                                    color: i == step ? t.colorScheme.primary : t.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(22),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 200),
+                        child: KeyedSubtree(key: ValueKey(step), child: steps[step]()),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      if (step > 0) TextButton(onPressed: () => setState(() => step--), child: const Text('Back')),
+                      const Spacer(),
+                      FilledButton(
+                        onPressed: !_canNext || saving
+                            ? null
+                            : step == steps.length - 1
+                            ? _finish
+                            : () => setState(() => step++),
+                        child: Text(step == steps.length - 1 ? 'Start using Rieki' : 'Continue'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _choice<T>(T value, T group, String title, String subtitle, IconData icon, ValueChanged<T> on) {
+    final t = Theme.of(context);
+    final selected = value == group;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => on(value),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            color: selected ? t.colorScheme.primaryContainer.withValues(alpha: 0.5) : null,
+            border: Border.all(
+              color: selected ? t.colorScheme.primary : t.colorScheme.outlineVariant,
+              width: selected ? 1.6 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, color: selected ? t.colorScheme.primary : t.colorScheme.onSurfaceVariant),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: t.textTheme.titleSmall),
+                    Text(subtitle, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                  ],
+                ),
+              ),
+              if (selected) Icon(Icons.check_circle, color: t.colorScheme.primary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _businessStep() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      TextField(
+        controller: name,
+        autofocus: true,
+        onChanged: (_) => setState(() {}),
+        decoration: const InputDecoration(labelText: 'Business name', hintText: 'e.g. Sai Bakers'),
+      ),
+      const SizedBox(height: 18),
+      Text('What do you do?', style: Theme.of(context).textTheme.titleSmall),
+      const SizedBox(height: 10),
+      _choice(
+        BusinessType.manufacturer,
+        type,
+        'I make products',
+        'Buy raw material, produce, sell',
+        Icons.precision_manufacturing_outlined,
+        _setType,
+      ),
+      _choice(
+        BusinessType.reseller,
+        type,
+        'I resell products',
+        'Buy finished goods and sell with margin',
+        Icons.storefront_outlined,
+        _setType,
+      ),
+      _choice(BusinessType.hybrid, type, 'Both', 'Make some products, resell others', Icons.sync_alt, _setType),
+    ],
+  );
+
+  void _setType(BusinessType v) => setState(() {
+    type = v;
+    if (v == BusinessType.reseller) {
+      pack = resellerPack;
+    } else if (pack == resellerPack) {
+      pack = foodPack;
+    }
+  });
+
+  Widget _industryStep() {
+    final options = type == BusinessType.reseller ? [resellerPack] : industryPacks.where((p) => p.production).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Which industry fits best?', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 10),
+        for (final p in options)
+          _choice(
+            p,
+            pack,
+            p.name,
+            p.description,
+            p.id == 'food'
+                ? Icons.bakery_dining_outlined
+                : p.id == 'electronics'
+                ? Icons.memory_outlined
+                : Icons.storefront_outlined,
+            (v) => setState(() => pack = v),
+          ),
+        const SizedBox(height: 4),
+        Text(
+          'More industries are coming. Choose the closest one for now.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+    );
+  }
+
+  Widget _gstStep() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('GST registration', style: Theme.of(context).textTheme.titleSmall),
+      const SizedBox(height: 10),
+      _choice(
+        GstScheme.regular,
+        scheme,
+        'Regular GST',
+        'GST paid on purchases is claimed back, so it is not part of cost',
+        Icons.verified_outlined,
+        (v) => setState(() => scheme = v),
+      ),
+      _choice(
+        GstScheme.composition,
+        scheme,
+        'Composition scheme',
+        'GST on purchases cannot be claimed, so it is added to cost',
+        Icons.percent,
+        (v) => setState(() => scheme = v),
+      ),
+      _choice(
+        GstScheme.unregistered,
+        scheme,
+        'Not registered',
+        'Purchase GST is added to cost; bills show no GST',
+        Icons.block_outlined,
+        (v) => setState(() => scheme = v),
+      ),
+      const SizedBox(height: 8),
+      if (scheme != GstScheme.unregistered) ...[
+        TextField(
+          controller: gstin,
+          onChanged: _onGstin,
+          textCapitalization: TextCapitalization.characters,
+          maxLength: 15,
+          decoration: InputDecoration(
+            labelText: 'GSTIN (optional)',
+            hintText: '27ABCDE1234F1Z5',
+            errorText: gstinError,
+            helperText: 'Checked for format and check digit',
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
+      DropdownButtonFormField<String>(
+        initialValue: stateCode,
+        isExpanded: true,
+        decoration: const InputDecoration(labelText: 'State (decides CGST+SGST or IGST)'),
+        items: [for (final s in gstStates) DropdownMenuItem(value: s.code, child: Text(s.toString()))],
+        onChanged: (v) => setState(() => stateCode = v!),
+      ),
+    ],
+  );
+
+  Widget _startStep() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (pack.id == 'food') ...[
+        _choice(
+          true,
+          sample,
+          'Start with a sample bakery',
+          'Maida, sugar, dough and bread recipes — explore, then delete or edit',
+          Icons.auto_awesome_outlined,
+          (v) => setState(() => sample = v),
+        ),
+        _choice(
+          false,
+          sample,
+          'Start empty',
+          'Add your own items and recipes',
+          Icons.inventory_2_outlined,
+          (v) => setState(() => sample = v),
+        ),
+      ] else
+        Text('You are all set. Add your items first, then your ${pack.formulaTerm.toLowerCase()}s.'),
+    ],
+  );
+}

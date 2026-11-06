@@ -1,0 +1,144 @@
+import 'package:flutter/material.dart';
+import 'package:rieki_core/rieki_core.dart';
+
+import '../../data/db.dart';
+import '../../data/store.dart';
+import '../../theme.dart';
+import '../../widgets/common.dart';
+import 'item_editor.dart';
+
+String kindLabel(ItemKind k) => switch (k) {
+  ItemKind.purchased => 'Purchased',
+  ItemKind.manufactured => 'Made here',
+  ItemKind.both => 'Made & bought',
+};
+
+class ItemsScreen extends StatefulWidget {
+  const ItemsScreen({super.key});
+  @override
+  State<ItemsScreen> createState() => _ItemsScreenState();
+}
+
+class _ItemsScreenState extends State<ItemsScreen> {
+  String query = '';
+  String? category;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.of(context);
+    final t = Theme.of(context);
+    final all = store.activeItems;
+    final categories = {...store.pack.categories, ...all.map((i) => i.category)}.where((c) => c.isNotEmpty).toList();
+    final shown = all
+        .where((i) => category == null || i.category == category)
+        .where((i) => query.isEmpty || i.name.toLowerCase().contains(query.toLowerCase()))
+        .toList();
+
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        PageHeader(
+          title: 'Items',
+          subtitle: 'Raw materials, packing, semi-finished and finished goods',
+          action: FilledButton.icon(
+            onPressed: () => showEditor(context, const ItemEditor()),
+            icon: const Icon(Icons.add),
+            label: const Text('New item'),
+          ),
+        ),
+        const SizedBox(height: 18),
+        TextField(
+          onChanged: (v) => setState(() => query = v),
+          decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search items'),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ChoiceChip(
+              label: const Text('All'),
+              selected: category == null,
+              onSelected: (_) => setState(() => category = null),
+            ),
+            for (final c in categories)
+              ChoiceChip(label: Text(c), selected: category == c, onSelected: (_) => setState(() => category = c)),
+          ],
+        ),
+        const SizedBox(height: 16),
+        if (all.isEmpty)
+          EmptyState(
+            icon: Icons.category_outlined,
+            title: 'No items yet',
+            message: 'Add your raw materials first — maida, sugar, oil, packing pouches…',
+            action: FilledButton(
+              onPressed: () => showEditor(context, const ItemEditor()),
+              child: const Text('Add first item'),
+            ),
+          )
+        else
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (final (i, item) in shown.indexed) ...[
+                  if (i > 0) Divider(height: 1, color: t.colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                  _ItemTile(item: item, store: store),
+                ],
+                if (shown.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('No items match')),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ItemTile extends StatelessWidget {
+  final ItemRow item;
+  final RiekiStore store;
+  const _ItemTile({required this.item, required this.store});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final hasFormula = store.formulaForItem(item.id) != null;
+    String costText;
+    if (item.kind == ItemKind.manufactured || (item.kind == ItemKind.both && hasFormula)) {
+      try {
+        costText = '${inr(FormulaCoster(store).unitCostOf('${item.id}'))}/${item.stockUnit}';
+      } catch (_) {
+        costText = hasFormula ? 'check recipe' : 'no recipe';
+      }
+    } else {
+      costText = item.standardCost == null ? 'no cost' : '${inr(item.standardCost!)}/${item.stockUnit}';
+    }
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+      onTap: () => showEditor(context, ItemEditor(item: item)),
+      leading: CircleAvatar(
+        backgroundColor: t.colorScheme.primaryContainer,
+        child: Text(
+          item.name.characters.first.toUpperCase(),
+          style: TextStyle(color: t.colorScheme.onPrimaryContainer, fontWeight: FontWeight.w600),
+        ),
+      ),
+      title: Text(item.name),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          children: [
+            Pill(kindLabel(item.kind)),
+            if (item.category.isNotEmpty) Pill(item.category, color: t.colorScheme.tertiary),
+            if (item.expiryTracked) const Pill('Expiry', color: Colors.deepOrange),
+            if (item.warrantyTracked) const Pill('Warranty', color: Colors.indigo),
+            Pill('GST ${fixed(item.gstRate, item.gstRate.isInteger ? 0 : 2)}%', color: t.colorScheme.outline),
+          ],
+        ),
+      ),
+      trailing: Text(costText, style: t.textTheme.titleSmall?.merge(tabular)),
+    );
+  }
+}

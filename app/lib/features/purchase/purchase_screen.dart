@@ -1,0 +1,945 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/material.dart';
+import 'package:rieki_core/rieki_core.dart';
+
+import '../../data/db.dart';
+import '../../data/stock_service.dart';
+import '../../data/store.dart';
+import '../../theme.dart';
+import '../../widgets/common.dart';
+import '../../widgets/decimal_field.dart';
+import 'qr_scan.dart';
+
+class PurchaseScreen extends StatelessWidget {
+  const PurchaseScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.of(context);
+    final t = Theme.of(context);
+    void openNew() =>
+        Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => const PurchaseEditor()));
+    final suppliers = {for (final s in store.suppliers) s.id: s.name};
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        PageHeader(
+          title: 'Purchases',
+          subtitle: 'Every bill adds stock at its true landed cost',
+          action: FilledButton.icon(onPressed: openNew, icon: const Icon(Icons.add), label: const Text('New purchase')),
+        ),
+        const SizedBox(height: 18),
+        if (store.purchaseBills.isEmpty)
+          EmptyState(
+            icon: Icons.receipt_long_outlined,
+            title: 'No purchases yet',
+            message: 'Enter a supplier bill — freight and GST are spread into each item\'s cost automatically.',
+            action: FilledButton(onPressed: openNew, child: const Text('Enter first bill')),
+          )
+        else
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (final (i, b) in store.purchaseBills.indexed) ...[
+                  if (i > 0) Divider(height: 1, color: t.colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+                    onTap: () => showEditor(context, BillDetail(billId: b.id)),
+                    leading: CircleAvatar(
+                      backgroundColor: t.colorScheme.secondaryContainer,
+                      child: Icon(Icons.receipt_long, color: t.colorScheme.onSecondaryContainer, size: 20),
+                    ),
+                    title: Text(
+                      suppliers[b.supplierId] ?? 'Cash purchase',
+                      style: b.reversed ? const TextStyle(decoration: TextDecoration.lineThrough) : null,
+                    ),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          Pill(fmtDate(b.billDate)),
+                          if (b.billNo.isNotEmpty) Pill('Bill ${b.billNo}', color: t.colorScheme.tertiary),
+                          Pill(
+                            '${store.purchaseLines.where((l) => l.billId == b.id).length} items',
+                            color: t.colorScheme.outline,
+                          ),
+                          if (b.reversed) Pill('Reversed', color: t.colorScheme.error),
+                        ],
+                      ),
+                    ),
+                    trailing: Text(inr(b.payable), style: t.textTheme.titleSmall?.merge(tabular)),
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// New purchase bill with live landed-cost preview.
+class PurchaseEditor extends StatefulWidget {
+  const PurchaseEditor({super.key});
+  @override
+  State<PurchaseEditor> createState() => _PurchaseEditorState();
+}
+
+class _PurchaseEditorState extends State<PurchaseEditor> {
+  final draft = PurchaseDraft();
+  final billNo = TextEditingController();
+  String? error;
+  bool posting = false;
+  int _keySeed = 0;
+  final _lineKeys = <PurchaseLineDraft, int>{};
+
+  int _key(PurchaseLineDraft l) => _lineKeys.putIfAbsent(l, () => _keySeed++);
+
+  @override
+  void dispose() {
+    billNo.dispose();
+    super.dispose();
+  }
+
+  Future<void> _post(RiekiStore store) async {
+    draft.billNo = billNo.text;
+    final lines = draft.lines.where((l) => l.itemId != null).toList();
+    if (lines.isEmpty) return setState(() => error = 'Add at least one item');
+    for (final l in lines) {
+      final name = store.item(l.itemId!)!.name;
+      if (l.rate == null) return setState(() => error = 'Enter the rate for $name');
+      if (store.item(l.itemId!)!.expiryTracked && l.expiry == null) {
+        return setState(() => error = 'Enter the expiry date for $name (or turn off expiry for this item)');
+      }
+    }
+    draft.lines.removeWhere((l) => l.itemId == null);
+    final warnings = _warnings(store);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(warnings.isEmpty ? 'Post this bill?' : 'Please check before posting'),
+        content: SizedBox(
+          width: 440,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final w in warnings) Padding(padding: const EdgeInsets.only(bottom: 8), child: Banner2(w)),
+              const Text(
+                'Stock is added at the landed cost shown. Posted bills cannot be edited — if something is wrong you can reverse the bill and enter it again.',
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Check again')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Post bill')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() => posting = true);
+    try {
+      await store.stock.postPurchase(draft);
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      setState(() {
+        posting = false;
+        error = e is ArgumentError ? '${e.message}' : '$e';
+      });
+    }
+  }
+
+  /// Problems worth a second look before posting.
+  List<String> _warnings(RiekiStore store) {
+    draft.billNo = billNo.text;
+    final out = <String>[];
+    final dup = store.stock.findDuplicate(draft);
+    if (dup != null) {
+      out.add('This looks already entered: bill ${dup.billNo} on ${fmtDate(dup.billDate)} (${inr(dup.payable)}).');
+    }
+    final e = draft.eInvoice;
+    if (e != null) {
+      LandedCostResult? r;
+      try {
+        r = store.stock.preview(draft);
+      } catch (_) {}
+      if (r != null && e.totalValue != null) {
+        final m = compareTotals(r.payable, e.totalValue!);
+        if (m == TotalMatch.mismatch) {
+          out.add(
+            'Bill total ${inr(r.payable)} does not match the e-invoice total ${inr(e.totalValue!)} '
+            '(difference ${inr((r.payable - e.totalValue!).abs())}). Check rates, quantities, GST and charges.',
+          );
+        }
+      }
+      final n = draft.lines.where((l) => l.itemId != null).length;
+      if (e.itemCount != null && e.itemCount != n) {
+        out.add('The e-invoice has ${e.itemCount} item line(s); you entered $n.');
+      }
+      out.addAll(_qrNotes(store, e));
+    }
+    return out;
+  }
+
+  List<String> _qrNotes(RiekiStore store, EInvoiceQr e) {
+    final mine = store.business?.gstin;
+    return [
+      ...e.problems,
+      if (e.isCreditNote) 'This QR is a CREDIT NOTE, not a purchase bill.',
+      if (mine != null && e.buyerGstin.isNotEmpty && e.buyerGstin != 'URP' && e.buyerGstin != mine)
+        'This bill is addressed to GSTIN ${e.buyerGstin}, not yours ($mine).',
+    ];
+  }
+
+  Future<void> _scan(RiekiStore store) async {
+    final raw = await scanQr(context);
+    if (raw == null || !mounted) return;
+    EInvoiceQr e;
+    try {
+      e = parseEInvoiceQr(raw);
+    } on EInvoiceQrError catch (err) {
+      setState(() => error = err.message);
+      return;
+    }
+    // Supplier by GSTIN — offer to create if new (the QR has no name).
+    var supplier = store.suppliers.where((s) => s.gstin == e.sellerGstin).firstOrNull;
+    if (supplier == null && e.sellerGstin.isNotEmpty && validateGstin(e.sellerGstin) == null) {
+      final name = await _askSupplierName(e.sellerGstin);
+      if (name != null) {
+        final id = await store.db.saveSupplier(
+          SuppliersCompanion.insert(
+            name: name,
+            gstin: Value(e.sellerGstin),
+            stateCode: Value(e.sellerGstin.substring(0, 2)),
+          ),
+        );
+        supplier = SupplierRow(
+          id: id,
+          name: name,
+          phone: '',
+          gstin: e.sellerGstin,
+          stateCode: e.sellerGstin.substring(0, 2),
+          address: '',
+          leadDays: 2,
+          notes: '',
+          archived: false,
+        );
+      }
+    }
+    setState(() {
+      draft.eInvoice = e;
+      if (supplier != null) draft.supplierId = supplier.id;
+      billNo.text = e.docNo;
+      if (e.docDate != null) draft.date = e.docDate!;
+      error = null;
+    });
+  }
+
+  Future<String?> _askSupplierName(String gstin) {
+    final c = TextEditingController();
+    final state = gstStateByCode(gstin.substring(0, 2));
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('New supplier'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('GSTIN $gstin${state == null ? '' : ' · ${state.name}'}'),
+            const SizedBox(height: 4),
+            const Text('The QR does not contain the supplier name — type it once, Rieki remembers it.'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: c,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Supplier name'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Skip')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, c.text.trim().isEmpty ? null : c.text.trim()),
+            child: const Text('Save supplier'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  bool get _linesEmpty => draft.lines.every((l) => l.itemId == null);
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.of(context);
+    final t = Theme.of(context);
+    final scheme = store.business?.gstScheme ?? GstScheme.regular;
+    final inter = store.stock.isInterStateSupplier(draft.supplierId);
+    LandedCostResult? preview;
+    String? previewError;
+    try {
+      preview = store.stock.preview(draft);
+    } catch (e) {
+      previewError = e is UnitConversionError ? 'Unit problem: ${e.message}' : '$e';
+    }
+    final previewByLine = <PurchaseLineDraft, LandedLine>{};
+    if (preview != null) {
+      final complete = draft.lines
+          .where((l) => l.itemId != null && l.rate != null && l.qty > zero && l.unit.isNotEmpty)
+          .toList();
+      for (var i = 0; i < complete.length; i++) {
+        previewByLine[complete[i]] = preview.lines[i];
+      }
+    }
+    final buyable = store.activeItems.where((i) => i.kind != ItemKind.manufactured).toList();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('New purchase'),
+        actions: [
+          IconButton(
+            tooltip: 'Scan e-invoice QR',
+            onPressed: posting ? null : () => _scan(store),
+            icon: const Icon(Icons.qr_code_scanner),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: FilledButton.icon(
+              onPressed: posting ? null : () => _post(store),
+              icon: const Icon(Icons.check),
+              label: const Text('Post bill'),
+            ),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+        children: [
+          if (error != null) ...[Banner2(error!), const SizedBox(height: 12)],
+          if (draft.eInvoice != null) ...[
+            _EInvoiceCard(e: draft.eInvoice!, notes: _qrNotes(store, draft.eInvoice!)),
+            const SizedBox(height: 12),
+          ],
+          if (draft.eInvoice == null && _linesEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: OutlinedButton.icon(
+                onPressed: () => _scan(store),
+                icon: const Icon(Icons.qr_code_scanner),
+                label: const Text('Scan e-invoice QR to fill supplier, bill no., date and total'),
+              ),
+            ),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 260,
+                    child: DropdownButtonFormField<int?>(
+                      initialValue: draft.supplierId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Supplier'),
+                      items: [
+                        const DropdownMenuItem(value: null, child: Text('Cash / no supplier')),
+                        for (final s in store.suppliers) DropdownMenuItem(value: s.id, child: Text(s.name)),
+                      ],
+                      onChanged: (v) => setState(() => draft.supplierId = v),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 240,
+                    child: TextField(
+                      controller: billNo,
+                      decoration: const InputDecoration(labelText: 'Bill no.'),
+                    ),
+                  ),
+                  DateButton(
+                    value: draft.date,
+                    label: 'Bill date',
+                    onChanged: (d) => setState(() => draft.date = d ?? draft.date),
+                  ),
+                  Pill(
+                    inter ? 'Inter-state · IGST' : 'Same state · CGST+SGST',
+                    color: inter ? Colors.indigo : Colors.teal,
+                  ),
+                  Pill(switch (scheme) {
+                    GstScheme.regular => 'Regular GST: purchase GST is claimed back, not in cost',
+                    GstScheme.composition => 'Composition: purchase GST is added to cost',
+                    GstScheme.unregistered => 'Unregistered: purchase GST is added to cost',
+                  }, color: t.colorScheme.outline),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          if (draft.supplierId != null &&
+              _linesEmpty &&
+              store.purchaseBills.any((b) => b.supplierId == draft.supplierId && !b.reversed))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: FilledButton.tonalIcon(
+                onPressed: () => setState(() {
+                  draft.lines
+                    ..clear()
+                    ..addAll(store.stock.repeatLastBill(draft.supplierId!, draft.date));
+                  if (draft.lines.isEmpty) draft.lines.add(PurchaseLineDraft());
+                }),
+                icon: const Icon(Icons.replay),
+                label: const Text('Repeat last bill from this supplier'),
+              ),
+            ),
+          for (final l in draft.lines)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _LineCard(
+                key: ValueKey(_key(l)),
+                line: l,
+                store: store,
+                items: buyable,
+                billDate: draft.date,
+                landed: previewByLine[l],
+                onChanged: () => setState(() => error = null),
+                onRemove: draft.lines.length > 1 ? () => setState(() => draft.lines.remove(l)) : null,
+              ),
+            ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() => draft.lines.add(PurchaseLineDraft())),
+              icon: const Icon(Icons.add),
+              label: const Text('Add item'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Freight, loading & other charges', style: t.textTheme.titleSmall),
+                  Text('Shared across items by value — part of their cost.', style: t.textTheme.bodySmall),
+                  const SizedBox(height: 10),
+                  for (final (i, c) in draft.charges.indexed)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        children: [
+                          Expanded(child: Text(c.$1)),
+                          DecimalField(
+                            value: c.$2,
+                            prefix: '₹',
+                            width: 130,
+                            onChanged: (v) => setState(() => draft.charges[i] = (c.$1, v)),
+                          ),
+                          IconButton(
+                            onPressed: () => setState(() => draft.charges.removeAt(i)),
+                            icon: const Icon(Icons.close, size: 18),
+                          ),
+                        ],
+                      ),
+                    ),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final n in ['Freight', 'Loading / unloading', 'Other'])
+                        ActionChip(
+                          avatar: const Icon(Icons.add, size: 16),
+                          label: Text(n),
+                          onPressed: () => setState(() => draft.charges.add((n, zero))),
+                        ),
+                    ],
+                  ),
+                  const Divider(height: 28),
+                  Row(
+                    children: [
+                      const Expanded(child: Text('Bill discount (before GST)')),
+                      DecimalField(
+                        value: draft.billDiscount,
+                        prefix: '₹',
+                        width: 130,
+                        onChanged: (v) => setState(() => draft.billDiscount = v),
+                      ),
+                      const SizedBox(width: 40),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          if (previewError != null) Banner2(previewError),
+          if (preview != null) _Totals(result: preview, interState: inter, eInvoiceTotal: draft.eInvoice?.totalValue),
+        ],
+      ),
+    );
+  }
+}
+
+class _LineCard extends StatelessWidget {
+  final PurchaseLineDraft line;
+  final RiekiStore store;
+  final List<ItemRow> items;
+  final DateTime billDate;
+  final LandedLine? landed;
+  final VoidCallback onChanged;
+  final VoidCallback? onRemove;
+
+  const _LineCard({
+    super.key,
+    required this.line,
+    required this.store,
+    required this.items,
+    required this.billDate,
+    required this.landed,
+    required this.onChanged,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final l = line;
+    final item = l.itemId == null ? null : store.item(l.itemId!);
+    final units = item == null ? <String>[] : store.converter(item.id).usableUnits().map((u) => u.code).toList();
+
+    // Price alert vs last purchase (landed cost per stock unit).
+    Widget? alert;
+    if (landed != null && item != null) {
+      final last = store.lastPurchaseLine(item.id);
+      if (last != null) {
+        final lastCost = last.landedValue / last.stockQty;
+        final ch = changePct(lastCost, landed!.landedUnitCost);
+        if (ch != null && ch != zero) {
+          final up = ch > zero;
+          alert = Pill(
+            '${up ? '+' : '−'}${fixed(ch.abs(), 1)}% vs last (${inr(lastCost)}/${item.stockUnit})',
+            color: up ? RiekiColors.loss : RiekiColors.profit,
+          );
+        }
+      }
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownMenu<int>(
+                    initialSelection: l.itemId,
+                    expandedInsets: EdgeInsets.zero,
+                    enableFilter: true,
+                    requestFocusOnTap: true,
+                    label: const Text('Item'),
+                    dropdownMenuEntries: [for (final i in items) DropdownMenuEntry(value: i.id, label: i.name)],
+                    onSelected: (id) {
+                      if (id == null) return;
+                      final it = store.item(id)!;
+                      l.itemId = id;
+                      l.unit = it.stockUnit;
+                      l.gstRate = it.gstRate;
+                      if (it.expiryTracked && it.shelfLifeDays != null && l.expiry == null) {
+                        l.expiry = billDate.add(Duration(days: it.shelfLifeDays!));
+                      }
+                      onChanged();
+                    },
+                  ),
+                ),
+                if (onRemove != null)
+                  IconButton(onPressed: onRemove, icon: const Icon(Icons.close), tooltip: 'Remove line'),
+              ],
+            ),
+            if (item != null) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 12,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      DecimalField(
+                        value: l.qty,
+                        allowZero: false,
+                        width: 90,
+                        onChanged: (v) {
+                          l.qty = v;
+                          onChanged();
+                        },
+                      ),
+                      PopupMenuButton<String>(
+                        tooltip: 'Unit',
+                        onSelected: (u) {
+                          l.unit = u;
+                          onChanged();
+                        },
+                        itemBuilder: (_) => [for (final u in units) PopupMenuItem(value: u, child: Text(u))],
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                l.unit,
+                                style: TextStyle(color: t.colorScheme.primary, fontWeight: FontWeight.w600),
+                              ),
+                              Icon(Icons.arrow_drop_down, size: 18, color: t.colorScheme.primary),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('Rate '),
+                      DecimalField.optional(
+                        value: l.rate,
+                        prefix: '₹',
+                        suffix: '/${l.unit}',
+                        hint: 'rate',
+                        width: 140,
+                        onOptionalChanged: (v) {
+                          l.rate = v;
+                          onChanged();
+                        },
+                      ),
+                    ],
+                  ),
+                  FilterChip(
+                    label: const Text('Rate incl. GST'),
+                    selected: l.rateIncludesTax,
+                    onSelected: (v) {
+                      l.rateIncludesTax = v;
+                      onChanged();
+                    },
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('GST '),
+                      DecimalField(
+                        value: l.gstRate,
+                        suffix: '%',
+                        width: 80,
+                        onChanged: (v) {
+                          l.gstRate = v;
+                          onChanged();
+                        },
+                      ),
+                    ],
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('Discount '),
+                      DecimalField(
+                        value: l.discount,
+                        prefix: '₹',
+                        width: 110,
+                        onChanged: (v) {
+                          l.discount = v;
+                          onChanged();
+                        },
+                      ),
+                    ],
+                  ),
+                  SizedBox(
+                    width: 150,
+                    child: TextFormField(
+                      initialValue: l.batchNo,
+                      decoration: const InputDecoration(labelText: 'Batch no. (optional)'),
+                      onChanged: (v) => l.batchNo = v,
+                    ),
+                  ),
+                  if (item.expiryTracked)
+                    DateButton(
+                      value: l.expiry,
+                      label: 'Expiry date',
+                      onChanged: (d) {
+                        l.expiry = d;
+                        onChanged();
+                      },
+                    ),
+                ],
+              ),
+              if (landed != null) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text('Landed cost ', style: t.textTheme.bodyMedium),
+                    Text(
+                      '${inr(landed!.landedUnitCost, scale: 4)}/${item.stockUnit}',
+                      style: t.textTheme.titleSmall?.merge(tabular).copyWith(color: t.colorScheme.primary),
+                    ),
+                    Text(
+                      '· ${qtyText(landed!.stockQty)} ${item.stockUnit} · taxable ${inr(landed!.taxable)}'
+                      '${landed!.chargeShare > zero ? ' · charges ${inr(landed!.chargeShare)}' : ''}'
+                      '${landed!.gstInCost ? ' · GST in cost ${inr(landed!.gst)}' : ''}',
+                      style: t.textTheme.bodySmall,
+                    ),
+                    ?alert,
+                  ],
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Totals extends StatelessWidget {
+  final LandedCostResult result;
+  final bool interState;
+  final Rational? eInvoiceTotal;
+  const _Totals({required this.result, required this.interState, this.eInvoiceTotal});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    Widget kv(String k, String v, {bool bold = false}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Expanded(child: Text(k, style: bold ? t.textTheme.titleMedium : null)),
+          Text(v, style: (bold ? t.textTheme.titleLarge : t.textTheme.bodyLarge)?.merge(tabular)),
+        ],
+      ),
+    );
+    final (c, s) = splitIntraState(result.totalGst);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          children: [
+            kv('Taxable value', inr(result.totalTaxable)),
+            if (interState)
+              kv('IGST', inr(roundMoney(result.totalGst)))
+            else ...[
+              kv('CGST', inr(c)),
+              kv('SGST', inr(s)),
+            ],
+            if (result.totalCharges > zero) kv('Charges', inr(result.totalCharges)),
+            const Divider(height: 20),
+            kv('Bill total', inr(result.payable), bold: true),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: eInvoiceTotal == null
+                  ? Text('Match this with the supplier\'s bill before posting.', style: t.textTheme.bodySmall)
+                  : switch (compareTotals(result.payable, eInvoiceTotal!)) {
+                      TotalMatch.exact => Pill(
+                        'Matches e-invoice total ${inr(eInvoiceTotal!)}',
+                        color: RiekiColors.profit,
+                      ),
+                      TotalMatch.roundOff => Pill(
+                        'Matches e-invoice ${inr(eInvoiceTotal!)} (round-off ${inr((eInvoiceTotal! - result.payable))})',
+                        color: RiekiColors.profit,
+                      ),
+                      TotalMatch.mismatch => Pill(
+                        'e-invoice says ${inr(eInvoiceTotal!)} — differs by ${inr((result.payable - eInvoiceTotal!).abs())}',
+                        color: RiekiColors.loss,
+                      ),
+                    },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Posted bill: lines, landed costs, reverse.
+class BillDetail extends StatelessWidget {
+  final int billId;
+  const BillDetail({super.key, required this.billId});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.of(context);
+    final t = Theme.of(context);
+    final b = store.purchaseBills.where((x) => x.id == billId).firstOrNull;
+    if (b == null) return const Scaffold(body: Center(child: Text('Bill not found')));
+    final lines = store.purchaseLines.where((l) => l.billId == billId).toList();
+    final supplier = store.suppliers.where((s) => s.id == b.supplierId).firstOrNull;
+    final (c, s) = splitIntraState(b.gst);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(supplier?.name ?? 'Cash purchase'),
+        actions: [
+          if (!b.reversed)
+            TextButton.icon(
+              icon: const Icon(Icons.undo),
+              label: const Text('Reverse'),
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Reverse this bill?'),
+                    content: const Text(
+                      'Its stock is removed again. The bill stays in history marked “Reversed”. Only possible if none of its stock has been used yet.',
+                    ),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                      FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Reverse')),
+                    ],
+                  ),
+                );
+                if (ok != true || !context.mounted) return;
+                try {
+                  await store.stock.reversePurchase(billId);
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text(e is ArgumentError ? '${e.message}' : '$e')));
+                  }
+                }
+              },
+            ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              Pill(fmtDate(b.billDate)),
+              if (b.billNo.isNotEmpty) Pill('Bill ${b.billNo}', color: t.colorScheme.tertiary),
+              Pill(b.interState ? 'IGST' : 'CGST+SGST', color: t.colorScheme.outline),
+              if (b.reversed) Pill('Reversed', color: t.colorScheme.error),
+            ],
+          ),
+          const SizedBox(height: 16),
+          for (final l in lines) ...[
+            Builder(
+              builder: (_) {
+                final it = store.item(l.itemId);
+                final lot = store.lot(l.lotId);
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(it?.name ?? '?'),
+                  subtitle: Text(
+                    '${qtyText(l.qty)} ${l.unit} × ${inr(l.rate)}${l.rateIncludesTax ? ' incl. GST' : ''} · GST ${qtyText(l.gstRate)}%'
+                    '${lot != null && lot.batchNo.isNotEmpty ? ' · batch ${lot.batchNo}' : ''}'
+                    '${lot?.expiry != null ? ' · exp ${fmtDate(lot!.expiry!)}' : ''}',
+                  ),
+                  trailing: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(inr(l.landedValue), style: tabular),
+                      Text(
+                        '${inr(l.landedValue / l.stockQty, scale: 4)}/${it?.stockUnit ?? ''}',
+                        style: t.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+            const Divider(height: 1),
+          ],
+          const SizedBox(height: 12),
+          _kv(context, 'Taxable value', inr(b.taxable)),
+          if (b.interState)
+            _kv(context, 'IGST', inr(roundMoney(b.gst)))
+          else ...[
+            _kv(context, 'CGST', inr(c)),
+            _kv(context, 'SGST', inr(s)),
+          ],
+          if (b.charges > zero) _kv(context, 'Charges', inr(b.charges)),
+          _kv(context, 'Bill total', inr(b.payable), bold: true),
+        ],
+      ),
+    );
+  }
+
+  Widget _kv(BuildContext context, String k, String v, {bool bold = false}) {
+    final t = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Expanded(child: Text(k, style: bold ? t.textTheme.titleMedium : null)),
+          Text(v, style: (bold ? t.textTheme.titleMedium : t.textTheme.bodyLarge)?.merge(tabular)),
+        ],
+      ),
+    );
+  }
+}
+
+/// What the scanned e-invoice QR says.
+class _EInvoiceCard extends StatelessWidget {
+  final EInvoiceQr e;
+  final List<String> notes;
+  const _EInvoiceCard({required this.e, required this.notes});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.qr_code_2, color: RiekiColors.profit),
+                const SizedBox(width: 8),
+                Expanded(child: Text('From e-invoice QR', style: t.textTheme.titleSmall)),
+                if (e.irn.isNotEmpty)
+                  Text(
+                    'IRN …${e.irn.substring(e.irn.length > 8 ? e.irn.length - 8 : 0)}',
+                    style: t.textTheme.bodySmall,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                Pill('Seller ${e.sellerGstin}'),
+                Pill('Bill ${e.docNo}', color: t.colorScheme.tertiary),
+                if (e.docDate != null) Pill(fmtDate(e.docDate!)),
+                if (e.totalValue != null) Pill('Total ${inr(e.totalValue!)}', color: RiekiColors.profit),
+                if (e.itemCount != null) Pill('${e.itemCount} item line(s)', color: t.colorScheme.outline),
+                if (e.mainHsn.isNotEmpty) Pill('Main HSN ${e.mainHsn}', color: t.colorScheme.outline),
+              ],
+            ),
+            for (final n in notes) Padding(padding: const EdgeInsets.only(top: 8), child: Banner2(n)),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'The QR has no item details — add the items below. Rieki checks your total against the QR.',
+                style: t.textTheme.bodySmall,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

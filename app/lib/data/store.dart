@@ -1,0 +1,258 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart' show OrderingTerm;
+import 'package:flutter/widgets.dart';
+import 'package:rieki_core/rieki_core.dart';
+
+import 'db.dart';
+import 'production_service.dart';
+import 'stock_service.dart';
+
+/// Live, in-memory snapshot of the database. Every table is watched; any
+/// change anywhere notifies listeners so all screens recalculate instantly.
+/// Implements [CostCatalog] so the engine reads directly from it.
+class RiekiStore extends ChangeNotifier implements CostCatalog {
+  final AppDatabase db;
+  final _subs = <StreamSubscription>[];
+
+  BusinessRow? business;
+  List<ItemRow> items = [];
+  List<ConversionRow> conversions = [];
+  List<SupplierRow> suppliers = [];
+  List<FormulaRow> formulas = [];
+  List<FormulaLineRow> formulaLines = [];
+  List<DirectCostRow> directCosts = [];
+  List<LotRow> lots = [];
+  List<MovementRow> movements = [];
+  List<PurchaseBillRow> purchaseBills = [];
+  List<PurchaseLineRow> purchaseLines = [];
+  List<RunRow> runs = [];
+  List<RunLineRow> runLines = [];
+
+  final _loaded = <String>{};
+  bool get ready => _loaded.length == 13;
+
+  late final stock = StockService(db, this);
+  late final production = ProductionService(db, this);
+
+  Inventory? _inventory;
+
+  /// Stock ledger rebuilt from the saved history (docs R3).
+  Inventory get inventory => _inventory ??= Inventory.replay(lots.map(toLotInfo), movements.map(toMovement));
+
+  Map<String, LotRow>? _lotById;
+  LotRow? lot(String id) => (_lotById ??= {for (final l in lots) l.id: l})[id];
+
+  RiekiStore(this.db) {
+    void on<T>(String key, Stream<T> s, void Function(T) apply) {
+      _subs.add(
+        s.listen((v) {
+          apply(v);
+          _loaded.add(key);
+          _itemById = null;
+          _inventory = null;
+          _lotById = null;
+          notifyListeners();
+        }),
+      );
+    }
+
+    on('b', db.watchBusiness(), (v) => business = v);
+    on('i', db.watchItems(includeArchived: true), (v) => items = v);
+    on('c', db.watchConversions(), (v) => conversions = v);
+    on('s', db.watchSuppliers(), (v) => suppliers = v);
+    on('f', db.watchFormulas(), (v) => formulas = v);
+    on('l', db.watchFormulaLines(), (v) => formulaLines = v);
+    on('d', db.watchDirectCosts(), (v) => directCosts = v);
+    on('lots', db.select(db.lots).watch(), (v) => lots = v);
+    on('mv', (db.select(db.stockMovements)..orderBy([(m) => OrderingTerm.asc(m.id)])).watch(), (v) => movements = v);
+    on(
+      'pb',
+      (db.select(
+        db.purchaseBills,
+      )..orderBy([(b) => OrderingTerm.desc(b.billDate), (b) => OrderingTerm.desc(b.id)])).watch(),
+      (v) => purchaseBills = v,
+    );
+    on(
+      'runs',
+      (db.select(
+        db.productionRuns,
+      )..orderBy([(r) => OrderingTerm.desc(r.runDate), (r) => OrderingTerm.desc(r.id)])).watch(),
+      (v) => runs = v,
+    );
+    on('rl', db.select(db.productionRunLines).watch(), (v) => runLines = v);
+    on('pl', db.select(db.purchaseBillLines).watch(), (v) => purchaseLines = v);
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    super.dispose();
+  }
+
+  IndustryPack get pack => packById(business?.packId ?? 'food');
+
+  Map<int, ItemRow>? _itemById;
+  ItemRow? item(int id) => (_itemById ??= {for (final i in items) i.id: i})[id];
+
+  List<ItemRow> get activeItems => items.where((i) => !i.archived).toList();
+
+  UnitConverter converter(int itemId) {
+    final it = item(itemId);
+    if (it == null) throw ArgumentError('unknown item $itemId');
+    final convs = [
+      for (final c in conversions.where((c) => c.itemId == itemId))
+        ItemConversion(c.fromQty, Units.parse(c.fromUnit), c.toQty, Units.parse(c.toUnit)),
+    ];
+    // Counted-pieces recipes: derive "N pcs = batch weight" unless the user
+    // set an explicit piece weight (which then wins). docs R5a.
+    final hasPieceWeight = convs.any(
+      (c) =>
+          (c.fromUnit == Units.pcs && c.toUnit.dimension == Dimension.mass) ||
+          (c.toUnit == Units.pcs && c.fromUnit.dimension == Dimension.mass),
+    );
+    if (!hasPieceWeight) {
+      final derived = _countedConversion(itemId);
+      if (derived != null) convs.add(derived);
+    }
+    return UnitConverter(Units.parse(it.stockUnit), convs);
+  }
+
+  final _deriving = <int>{};
+
+  ItemConversion? _countedConversion(int itemId) {
+    final f = formulaForItem(itemId);
+    if (f == null || f.outputMode != OutputMode.counted || f.outputQty <= zero) return null;
+    if (!_deriving.add(itemId)) return null; // guard against recipe loops
+    try {
+      final grams = inputGramsOf(_lines(f), this) * pct(f.yieldPct);
+      return grams > zero ? ItemConversion(f.outputQty, Units.pcs, grams, Units.g) : null;
+    } on Object {
+      return null;
+    } finally {
+      _deriving.remove(itemId);
+    }
+  }
+
+  /// Estimated weight per piece for a counted recipe, in grams.
+  Rational? countedPieceGrams(FormulaRow f) {
+    if (f.outputMode != OutputMode.counted || f.outputQty <= zero) return null;
+    final grams = inputGramsOf(_lines(f), this) * pct(f.yieldPct);
+    return grams > zero ? grams / f.outputQty : null;
+  }
+
+  FormulaRow? formulaForItem(int itemId) {
+    for (final f in formulas) {
+      if (f.outputItemId == itemId) return f;
+    }
+    return null;
+  }
+
+  List<FormulaLineRow> linesOf(int formulaId) => formulaLines.where((l) => l.formulaId == formulaId).toList();
+
+  List<DirectCostRow> directCostsOf(int formulaId) => directCosts.where((c) => c.formulaId == formulaId).toList();
+
+  List<FormulaLine> _lines(FormulaRow f) => [
+    for (final l in linesOf(f.id)) FormulaLine('${l.itemId}', l.qty, Units.parse(l.unit), wastagePct: l.wastagePct),
+  ];
+
+  /// Batch output in the formula's output unit. In "from ingredients" mode
+  /// it is ingredient weight × yield % (docs R5a); otherwise as entered.
+  Rational outputQtyOf(FormulaRow f) {
+    if (f.outputMode != OutputMode.fromIngredients) return f.outputQty;
+    final grams = inputGramsOf(_lines(f), this);
+    if (grams == zero) {
+      throw ArgumentError('Add ingredients with a weight to calculate the batch output');
+    }
+    return outputForYield(grams, f.yieldPct, Units.parse(f.outputUnit), converter(f.outputItemId));
+  }
+
+  Formula buildFormula(FormulaRow f) => Formula(
+    id: 'f${f.id}',
+    outputItemId: '${f.outputItemId}',
+    outputQty: outputQtyOf(f),
+    outputUnit: Units.parse(f.outputUnit),
+    lines: _lines(f),
+    directCosts: [for (final c in directCostsOf(f.id)) DirectCost(c.name, c.amount, perOutputUnit: c.perUnit)],
+  );
+
+  /// Explicit piece weight in grams ("1 pcs = 30 g") set by the user.
+  Rational? pieceGrams(int itemId) {
+    for (final c in conversions.where((c) => c.itemId == itemId)) {
+      if (c.fromUnit == 'pcs' && c.toUnit == 'g') return c.toQty / c.fromQty;
+    }
+    try {
+      final explicit = UnitConverter(Units.parse(item(itemId)!.stockUnit), [
+        for (final c in conversions.where((c) => c.itemId == itemId))
+          ItemConversion(c.fromQty, Units.parse(c.fromUnit), c.toQty, Units.parse(c.toUnit)),
+      ]);
+      return explicit.factor(Units.pcs, Units.g);
+    } on UnitConversionError {
+      return null;
+    }
+  }
+
+  // ---- CostCatalog ----
+  @override
+  UnitConverter converterFor(String itemId) => converter(int.parse(itemId));
+
+  @override
+  Formula? formulaFor(String itemId) {
+    final f = formulaForItem(int.parse(itemId));
+    return f == null ? null : buildFormula(f);
+  }
+
+  /// docs R4: on-hand average → last purchase → standard cost. Purchases
+  /// arrive in M2; until then the user-entered standard cost is used.
+  @override
+  Rational? purchasedUnitCost(String itemId) =>
+      inventory.averageCost(itemId) ?? inventory.lastUnitCost(itemId) ?? item(int.parse(itemId))?.standardCost;
+
+  /// Where the planning cost comes from — shown to the user.
+  String costSource(String itemId) {
+    if (inventory.averageCost(itemId) != null) return 'stock average';
+    if (inventory.lastUnitCost(itemId) != null) return 'last purchase';
+    if (item(int.parse(itemId))?.standardCost != null) return 'typed cost';
+    return 'missing';
+  }
+
+  /// Last purchase line for an item (latest bill date), for price alerts.
+  PurchaseLineRow? lastPurchaseLine(int itemId, {int? excludingBill}) {
+    final bills = {for (final b in purchaseBills) b.id: b};
+    PurchaseLineRow? best;
+    DateTime? bestDate;
+    for (final l in purchaseLines) {
+      if (l.itemId != itemId || l.billId == excludingBill) continue;
+      final b = bills[l.billId];
+      if (b == null || b.reversed) continue;
+      if (bestDate == null || b.billDate.isAfter(bestDate) || (b.billDate == bestDate && l.id > best!.id)) {
+        best = l;
+        bestDate = b.billDate;
+      }
+    }
+    return best;
+  }
+
+  /// Earliest expiry among lots that still have stock.
+  DateTime? nearestExpiry(int itemId) {
+    DateTime? e;
+    for (final l in inventory.lotsOf('$itemId')) {
+      if (l.remainingQty <= zero || l.expiry == null) continue;
+      if (e == null || l.expiry!.isBefore(e)) e = l.expiry;
+    }
+    return e;
+  }
+
+  String nameOf(String itemId) => item(int.parse(itemId))?.name ?? '?';
+}
+
+/// Gives every widget access to the database and the live store.
+class AppScope extends InheritedNotifier<RiekiStore> {
+  const AppScope({super.key, required RiekiStore store, required super.child}) : super(notifier: store);
+
+  static RiekiStore of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppScope>()!.notifier!;
+
+  static RiekiStore read(BuildContext context) => context.getInheritedWidgetOfExactType<AppScope>()!.notifier!;
+}

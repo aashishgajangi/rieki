@@ -1,0 +1,224 @@
+// Renders key screens to PNG for visual review.
+// Run: flutter test --update-goldens --tags screenshots
+// Output: test/screens/*.png (git-ignored)
+@Tags(['screenshots'])
+library;
+
+import 'dart:io';
+
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rieki/data/db.dart';
+import 'package:rieki/data/sample_data.dart';
+import 'package:rieki/data/production_service.dart';
+import 'package:rieki/data/stock_service.dart';
+import 'package:rieki/data/store.dart';
+import 'package:rieki/main.dart';
+import 'package:rieki_core/rieki_core.dart';
+
+Future<void> _loadFonts() async {
+  final root = Platform.environment['FLUTTER_ROOT'] ??
+      '${Platform.environment['HOME']}/development/flutter';
+  final dir = '$root/bin/cache/artifacts/material_fonts';
+  Future<void> load(String family, List<String> files) async {
+    final loader = FontLoader(family);
+    for (final f in files) {
+      final bytes = File('$dir/$f').readAsBytesSync();
+      loader.addFont(Future.value(ByteData.view(bytes.buffer)));
+    }
+    await loader.load();
+  }
+
+  await load('Roboto', ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf']);
+  await load('MaterialIcons', ['MaterialIcons-Regular.otf']);
+}
+
+void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+
+  Future<RiekiStore> pumpApp(WidgetTester tester, {bool sample = true, Size size = const Size(1440, 960)}) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(_loadFonts);
+    final db = AppDatabase(NativeDatabase.memory());
+    final store = RiekiStore(db);
+    await tester.pumpWidget(RiekiApp(store: store));
+    if (sample) {
+      // Started in the test zone (like a button tap) and flushed below.
+      loadSampleBakery(db).then((_) => db.saveBusiness(BusinessesCompanion.insert(
+          name: 'Sai Bakers',
+          type: BusinessType.manufacturer,
+          gstScheme: GstScheme.regular,
+          stateCode: '27',
+          packId: 'food')));
+    }
+    for (var i = 0; i < 12; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.pump(const Duration(milliseconds: 500));
+    return store;
+  }
+
+  Future<void> teardown(WidgetTester tester, RiekiStore store) async {
+    await tester.pumpWidget(const SizedBox());
+    store.dispose();
+    await tester.pump(Duration.zero);
+  }
+
+  Future<void> goTo(WidgetTester tester, String label) async {
+    await tester.tap(find.descendant(of: find.byType(NavigationRail), matching: find.text(label)));
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+
+  testWidgets('wizard', (tester) async {
+    final store = await pumpApp(tester, sample: false);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/01_wizard.png'));
+    await teardown(tester, store);
+  });
+
+  testWidgets('screens', (tester) async {
+    final store = await pumpApp(tester);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/02_home.png'));
+    await goTo(tester, 'Items');
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/03_items.png'));
+    await tester.tap(find.text('Refined oil'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Edit item'), findsOneWidget);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/04_item_editor.png'));
+    await tester.tapAt(const Offset(200, 500)); // close panel
+    await tester.pump(const Duration(milliseconds: 500));
+    await goTo(tester, 'Recipes');
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Bread dough'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/05_recipe_dough.png'));
+    await tester.tap(find.text('Counted pieces'));
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.enterText(find.byKey(const ValueKey('cnt1')), '50');
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/05c_counted.png'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Bread loaf 400 g'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/05b_recipe_bread.png'));
+    await goTo(tester, 'Suppliers');
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/06_suppliers.png'));
+
+    // Post a purchase: maida 2 bags (one batch expiring soon) + sugar, freight.
+    final maida = store.items.firstWhere((i) => i.name == 'Maida').id;
+    final sugar = store.items.firstWhere((i) => i.name == 'Sugar').id;
+    final draft = PurchaseDraft()
+      ..supplierId = store.suppliers.first.id
+      ..billNo = 'SFM-1042'
+      ..date = DateTime.now().subtract(const Duration(days: 2));
+    draft.lines
+      ..clear()
+      ..add(PurchaseLineDraft()
+        ..itemId = maida
+        ..qty = di(2)
+        ..unit = 'bag'
+        ..rate = di(1560)
+        ..gstRate = di(5)
+        ..batchNo = 'M-7781'
+        ..expiry = DateTime.now().add(const Duration(days: 5)))
+      ..add(PurchaseLineDraft()
+        ..itemId = sugar
+        ..qty = di(50)
+        ..unit = 'kg'
+        ..rate = d('44.10')
+        ..rateIncludesTax = true
+        ..gstRate = di(5)
+        ..expiry = DateTime.now().add(const Duration(days: 300)));
+    draft.charges.add(('Freight', di(250)));
+    for (final (name, qty, rate) in [
+      ('Yeast', '1', '200'),
+      ('Salt', '5', '20'),
+      ('Refined oil', '5', '150'),
+      ('Water', '50', '0'),
+      ('Bread pouch', '200', '1.5'),
+    ]) {
+      final it = store.items.firstWhere((i) => i.name == name);
+      draft.lines.add(PurchaseLineDraft()
+        ..itemId = it.id
+        ..qty = d(qty)
+        ..unit = it.stockUnit
+        ..rate = d(rate)
+        ..gstRate = it.gstRate
+        ..expiry = it.expiryTracked ? DateTime.now().add(const Duration(days: 200)) : null);
+    }
+    store.stock.postPurchase(draft);
+    for (var i = 0; i < 8; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await goTo(tester, 'Purchase');
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/08_purchases.png'));
+    await tester.tap(find.widgetWithText(FilledButton, 'New purchase'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Post bill'), findsOneWidget);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/09_purchase_editor.png'));
+    Navigator.of(tester.element(find.text('Post bill'))).pop();
+    await tester.pump(const Duration(milliseconds: 600));
+    await goTo(tester, 'Stock');
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/10_stock.png'));
+    await tester.tap(find.text('Maida').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/11_stock_detail.png'));
+    await tester.tapAt(const Offset(200, 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    await goTo(tester, 'Recipes');
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Bread dough'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/12_recipe_stock_costs.png'));
+    // Production: open the editor for bread (dough will be made on the fly)
+    await goTo(tester, 'Production');
+    await tester.tap(find.widgetWithText(FilledButton, 'New batch'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Bread loaf 400 g'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/14_production_editor.png'));
+    Navigator.of(tester.element(find.text('Record').last)).pop();
+    await tester.pump(const Duration(milliseconds: 600));
+    final breadF = store.formulaForItem(store.items.firstWhere((i) => i.name == 'Bread loaf 400 g').id)!;
+    store.production.post(RunDraft(breadF.id)..outputQty = di(38));
+    for (var i = 0; i < 8; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/15_production_list.png'));
+    await tester.tap(find.textContaining('Bread loaf 400 g ·').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/16_production_detail.png'));
+    await tester.tapAt(const Offset(200, 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    await goTo(tester, 'Settings');
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/13_settings.png'));
+    await teardown(tester, store);
+  });
+
+  testWidgets('phone', (tester) async {
+    final store = await pumpApp(tester, size: const Size(400, 860));
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.byIcon(Icons.more_horiz)));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.descendant(of: find.byType(ListTile), matching: find.text('Recipes')));
+    await tester.pump(const Duration(milliseconds: 500));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/07_phone_recipe.png'));
+    await teardown(tester, store);
+  });
+}

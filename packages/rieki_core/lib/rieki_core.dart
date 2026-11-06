@@ -1,0 +1,18 @@
+/// Rieki costing engine. Pure Dart, exact arithmetic.
+/// Rules: docs/03-costing-rules.md
+library;
+
+export 'src/num.dart';
+export 'src/units.dart';
+export 'src/purchase.dart';
+export 'src/ledger.dart';
+export 'src/formula.dart';
+export 'src/pricing.dart';
+export 'src/gst_invoice.dart';
+export 'src/reorder.dart';
+export 'src/india.dart';
+export 'src/packs.dart';
+export 'src/yield.dart';
+export 'src/production.dart';
+export 'src/einvoice.dart';
+export 'src/sales.dart';

@@ -1,0 +1,69 @@
+# Rieki — rules for every AI coding session
+
+Rieki is an offline-first costing, purchase, production and POS app for Indian
+small businesses (food manufacturing first, then other industries via packs).
+The owner reviews behaviour and numbers, not code — so tests are the contract.
+
+Read `docs/` before changing anything non-trivial:
+- `docs/01-product-spec.md` — what we build and for whom
+- `docs/02-core-model.md` — the industry-neutral building blocks
+- `docs/03-costing-rules.md` — exact maths and rounding (source of truth)
+- `docs/04-industry-packs.md` — how industries are configured
+- `docs/05-roadmap.md` — milestones and current status
+
+## Non-negotiable rules
+
+1. **No floating point for money or quantity. Ever.** Use `Rational`
+   (`package:rational`, via helpers in `rieki_core/lib/src/num.dart`). `double` must not appear in `packages/rieki_core`
+   except in UI formatting code outside the core.
+2. **All maths lives in `packages/rieki_core`** (pure Dart, no Flutter imports).
+   The app only calls it. Never re-implement a calculation in UI code.
+3. **Rounding happens only where `docs/03-costing-rules.md` says it does.**
+   Intermediate values stay exact (Rational) or at 6-decimal scale.
+4. **The stock ledger is append-only.** Stock is derived from movements.
+   Corrections are reversal movements, never edits or deletes.
+5. **No industry-specific code in the core.** No `if (industry == ...)`.
+   If an industry needs something, add a general capability and switch it on
+   from an industry pack (`docs/04-industry-packs.md`).
+6. **Golden cases are owned by the business owner.** Files in
+   `packages/rieki_core/test/golden/` hold hand-verified expected numbers.
+   Never change an expected value to make a test pass. If you think a golden
+   value is wrong, stop and ask.
+7. Every change to the core needs tests. Run `dart test` in
+   `packages/rieki_core` before declaring work done, and report failures honestly.
+8. Indian conventions: ₹, paise, lakh/crore grouping in display, GST
+   (CGST+SGST intra-state, IGST inter-state), HSN codes.
+
+## Layout
+
+```
+packages/rieki_core/   pure Dart engine (money, units, ledger, costing, pricing, GST)
+app/                    Flutter app (Linux, Windows, Android; iOS/web later)
+docs/                   specs — update them when behaviour changes
+```
+
+## Commands
+
+```
+cd packages/rieki_core && dart pub get && dart test
+cd app && flutter pub get && flutter run -d linux
+cd app && dart run build_runner build          # after changing lib/data/db.dart
+cd app && flutter test --tags screenshots --run-skipped --update-goldens   # PNGs in test/screens/
+```
+
+## Testing notes
+- Widget tests with Drift: create the database in the test zone, start DB
+  writes without awaiting, and flush with `tester.runAsync(Future.delayed)` +
+  `pump()`. Do not `await` DB work inside `runAsync` on a test-zone database,
+  and do not `close()` it (both hang). Tear down with `pumpWidget(SizedBox())`,
+  `store.dispose()`, `pump(Duration.zero)`.
+
+## Android
+```bash
+# The global ~/.gradle/gradle.properties enables the configuration cache, which
+# breaks Flutter's Android build — disable it per build (don't edit the global file):
+cd app && GRADLE_OPTS="-Dorg.gradle.configuration-cache=false" flutter build apk --release
+adb install -r build/app/outputs/flutter-apk/app-release.apk
+```
+Flutter uses the SDK at ~/Android/Sdk (`flutter config --android-sdk`).
+Release APK is signed with the debug key — fine for testing, not for Play Store.
