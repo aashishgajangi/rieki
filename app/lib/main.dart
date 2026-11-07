@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
+import 'data/backup_service.dart';
 import 'data/db.dart';
 import 'data/store.dart';
 import 'features/setup/setup_wizard.dart';
@@ -8,7 +11,45 @@ import 'theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(RiekiApp(store: RiekiStore(AppDatabase())));
+  runApp(const AppHost());
+}
+
+/// Owns the database; can swap it after a restore without restarting the app.
+class AppHost extends StatefulWidget {
+  const AppHost({super.key});
+
+  static AppHostState? of(BuildContext context) => context.findAncestorStateOfType<AppHostState>();
+
+  @override
+  State<AppHost> createState() => AppHostState();
+}
+
+class AppHostState extends State<AppHost> {
+  RiekiStore store = RiekiStore(AppDatabase());
+
+  @override
+  void initState() {
+    super.initState();
+    // Daily automatic copy on the device (keeps 7). Never blocks the UI.
+    Future<void>.delayed(const Duration(seconds: 5), () async {
+      try {
+        await BackupService(store.db).autoBackupIfDue();
+      } catch (_) {}
+    });
+  }
+
+  /// Safety copy → close → replace the database file → reopen.
+  Future<void> restoreFrom(File backup) async {
+    final old = store;
+    await BackupService(old.db).safetyCopy();
+    old.dispose();
+    await old.db.close();
+    await BackupService.replaceDatabaseFile(backup);
+    setState(() => store = RiekiStore(AppDatabase()));
+  }
+
+  @override
+  Widget build(BuildContext context) => RiekiApp(key: ObjectKey(store), store: store);
 }
 
 class RiekiApp extends StatelessWidget {

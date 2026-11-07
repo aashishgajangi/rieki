@@ -6,6 +6,7 @@ import '../../shell.dart' show ShellNav;
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/help_texts.dart';
+import '../../data/backup_service.dart';
 import '../items/item_editor.dart';
 import '../items/set_price_dialog.dart';
 import '../production/production_screen.dart' show RunEditor;
@@ -117,7 +118,13 @@ class DashboardScreen extends StatelessWidget {
     );
     final today = _TodayPanel(
       tiles: [
-        ('Today\'s sales', inr(todaySales), '${todays.length} bill${todays.length == 1 ? '' : 's'}', null, () => go('Billing')),
+        (
+          'Today\'s sales',
+          inr(todaySales),
+          '${todays.length} bill${todays.length == 1 ? '' : 's'}',
+          null,
+          () => go('Billing'),
+        ),
         ('Today\'s profit', inr(todayProfit), 'after cost of goods', RiekiColors.profit, null),
         (
           'To collect',
@@ -145,6 +152,10 @@ class DashboardScreen extends StatelessWidget {
           const SizedBox(height: 18),
           if (!allDone) ...[_Checklist(steps: steps, done: doneCount), const SizedBox(height: 18)],
           today,
+          if (store.purchaseBills.isNotEmpty || store.sales.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            _BackupReminder(onTap: () => go('Settings')),
+          ],
         ],
       ),
     );
@@ -342,6 +353,39 @@ class _TodayPanel extends StatelessWidget {
               ],
             ),
           ],
+        );
+      },
+    );
+  }
+}
+
+/// Reminds the owner to share a backup at least once a week.
+class _BackupReminder extends StatelessWidget {
+  final VoidCallback onTap;
+  const _BackupReminder({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return FutureBuilder<DateTime?>(
+      future: BackupService.lastShared(),
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) return const SizedBox.shrink();
+        final last = snap.data;
+        if (last != null && DateTime.now().difference(last).inDays < 7) return const SizedBox.shrink();
+        return Card(
+          color: t.colorScheme.tertiaryContainer,
+          child: ListTile(
+            leading: Icon(Icons.backup_outlined, color: t.colorScheme.onTertiaryContainer),
+            title: Text('Back up your data', style: TextStyle(color: t.colorScheme.onTertiaryContainer)),
+            subtitle: Text(
+              last == null
+                  ? 'Never backed up. If this phone is lost, your records are lost too.'
+                  : 'Last backup shared ${fmtDate(last)}. Share a fresh one.',
+              style: TextStyle(color: t.colorScheme.onTertiaryContainer),
+            ),
+            trailing: FilledButton.tonal(onPressed: onTap, child: const Text('Back up')),
+          ),
         );
       },
     );

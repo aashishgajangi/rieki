@@ -5,6 +5,7 @@ import 'package:rieki_core/rieki_core.dart';
 import '../../data/db.dart';
 import '../../data/store.dart';
 import '../../widgets/common.dart';
+import 'backup_panel.dart';
 import '../../widgets/decimal_field.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -199,18 +200,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   label: const Text('Add channel'),
                 ),
               ),
+              section('Backup & restore'),
+              const BackupPanel(),
               section('Data'),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.storage_outlined),
                 title: const Text('Stored on this device, works offline'),
                 subtitle: SelectableText(dbPath ?? '…'),
-              ),
-              const ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.cloud_off_outlined),
-                title: Text('Backup & sync between devices'),
-                subtitle: Text('Planned (M6). Until then, copy the file above to back up.'),
               ),
             ],
           ),

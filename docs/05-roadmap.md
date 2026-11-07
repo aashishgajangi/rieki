@@ -93,6 +93,19 @@ orders → one bill screen with a **channel** field; tracks credit (udhaar).
   found in counts never counted as profit (conservative) — both tested
 - ○ Export to Excel/PDF for accountant; Tally export (M6)
 
+## Backup & restore (2026-11-07)
+- ✅ Consistent snapshots (SQLite VACUUM INTO); automatic daily copy on device
+  (last 7) + safety copy before every restore
+- ✅ "Back up now" shares a .rieki file (WhatsApp / Drive / email); Home
+  reminder when not shared for 7 days
+- ✅ Restore from file or device copy: checks file type, integrity, Rieki
+  tables and version; shows contents; app reloads without restart
+- ✅ Tested on the owner's Pixel (real restore of own data, share sheet)
+
+## Testing on device
+- `integration_test/full_flow_test.dart` — full journey on a real phone with a
+  temporary DB. ALWAYS run with `--no-uninstall` (default uninstall = data loss).
+
 ## M6 — Growth
 - Reorder guidance, Excel import, Tally XML sync, AI invoice capture,
   cloud sync (PowerSync + Postgres), owner dashboard (web), Android release

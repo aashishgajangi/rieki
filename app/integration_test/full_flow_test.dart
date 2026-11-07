@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:rieki/data/backup_service.dart';
 import 'package:rieki/data/db.dart';
 import 'package:rieki/data/production_service.dart';
 import 'package:rieki/data/stock_service.dart';
@@ -182,6 +183,13 @@ void main() {
     expect(find.text('Profit & loss'), findsOneWidget);
     expect(find.text('Rent'), findsWidgets);
     expect(find.text('Net loss').evaluate().isNotEmpty || find.text('Net profit').evaluate().isNotEmpty, isTrue);
+
+    // 11b. Backup snapshot on the device's own SQLite (test DB only)
+    final bk = await BackupService(store.db).snapshotTo(File('${dbFile.path}.backup'));
+    final info = BackupService.inspect(bk, currentSchema: store.db.schemaVersion);
+    expect(info.business, 'E2E Bakery');
+    expect(info.sales, 1);
+    bk.deleteSync();
 
     // 12. Stock screen and Back to Home
     await goTo(t, 'Stock');

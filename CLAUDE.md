@@ -67,3 +67,13 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 ```
 Flutter uses the SDK at ~/Android/Sdk (`flutter config --android-sdk`).
 Release APK is signed with the debug key — fine for testing, not for Play Store.
+
+## On-device tests (owner's phone)
+```bash
+cd app && GRADLE_OPTS="-Dorg.gradle.configuration-cache=false" \
+  flutter test integration_test/full_flow_test.dart -d 59211FDCH000FS --no-uninstall
+```
+**Never omit `--no-uninstall`** — the default uninstalls the app and deletes the
+owner's real data. Back up first: install the debug APK, then
+`adb exec-out run-as in.rieki.rieki cat files/rieki.sqlite > backup.sqlite`.
+Afterwards reinstall the release APK.
