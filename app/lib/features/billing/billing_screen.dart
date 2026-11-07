@@ -88,7 +88,10 @@ class _BillingScreenState extends State<BillingScreen> {
     try {
       final id = await store.salesSvc.post(draft);
       if (!mounted) return;
-      final sale = store.sales.where((s) => s.id == id).firstOrNull;
+      // Read the saved bill from the database itself: the live list may not
+      // have refreshed yet (found on a real phone: "Bill  saved" with no number).
+      final sale = await (store.db.select(store.db.sales)..where((s) => s.id.equals(id))).getSingleOrNull();
+      if (!mounted) return;
       setState(() {
         draft = SaleDraft()
           ..channelId = draft.channelId

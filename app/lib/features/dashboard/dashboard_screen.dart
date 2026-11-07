@@ -117,7 +117,7 @@ class DashboardScreen extends StatelessWidget {
     );
     final today = _TodayPanel(
       tiles: [
-        ('Today\'s sales', inr(todaySales), '${todays.length} bills', null, () => go('Billing')),
+        ('Today\'s sales', inr(todaySales), '${todays.length} bill${todays.length == 1 ? '' : 's'}', null, () => go('Billing')),
         ('Today\'s profit', inr(todayProfit), 'after cost of goods', RiekiColors.profit, null),
         (
           'To collect',

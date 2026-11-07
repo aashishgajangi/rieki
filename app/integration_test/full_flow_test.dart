@@ -1,0 +1,202 @@
+// End-to-end test on a real device. Uses its OWN temporary database — the
+// owner's real data is never touched.
+//
+// Run:  flutter test integration_test/full_flow_test.dart -d <device> --no-uninstall
+// (--no-uninstall is REQUIRED: the default uninstalls the app = data loss.)
+import 'dart:io';
+
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:rieki/data/db.dart';
+import 'package:rieki/data/production_service.dart';
+import 'package:rieki/data/stock_service.dart';
+import 'package:rieki/data/store.dart';
+import 'package:rieki/features/billing/invoice_pdf.dart';
+import 'package:rieki/main.dart';
+import 'package:rieki_core/rieki_core.dart';
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  late RiekiStore store;
+  late File dbFile;
+
+  Future<void> settle(WidgetTester t, [int ms = 600]) async {
+    await t.pump(Duration(milliseconds: ms));
+    await t.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 10));
+  }
+
+  /// Like a person: close the keyboard, scroll the target into view, tap.
+  Future<void> tapFinder(WidgetTester t, Finder f) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await settle(t, 400);
+    await t.ensureVisible(f);
+    await settle(t, 200);
+    await t.tap(f);
+    await settle(t);
+  }
+
+  Future<void> tapText(WidgetTester t, String text, {bool last = false}) async {
+    final f = find.text(text);
+    expect(f, findsWidgets, reason: 'looking for "$text"');
+    await tapFinder(t, last ? f.last : f.first);
+  }
+
+  /// Bottom bar on phones: first four tabs + More grid.
+  Future<void> goTo(WidgetTester t, String label) async {
+    final inBar = find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+    if (inBar.evaluate().isNotEmpty) {
+      await t.tap(inBar.first);
+      await settle(t);
+      return;
+    }
+    await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.byIcon(Icons.more_horiz)));
+    await settle(t);
+    await t.tap(find.descendant(of: find.byType(GridView), matching: find.text(label)));
+    await settle(t);
+  }
+
+  testWidgets('full owner journey on the phone', (t) async {
+    final dir = await getTemporaryDirectory();
+    dbFile = File('${dir.path}/rieki_e2e_${DateTime.now().millisecondsSinceEpoch}.sqlite');
+    store = RiekiStore(AppDatabase(NativeDatabase(dbFile)));
+    // Always remove the test database, even if a step fails.
+    addTearDown(() async {
+      for (final suffix in ['', '-wal', '-shm', '-journal']) {
+        final f = File('${dbFile.path}$suffix');
+        if (f.existsSync()) f.deleteSync();
+      }
+    });
+    await t.pumpWidget(RiekiApp(store: store));
+    await settle(t, 1500);
+
+    // 1. Setup wizard
+    expect(find.text('Welcome to Rieki'), findsOneWidget);
+    await t.enterText(find.byType(TextField).first, 'E2E Bakery');
+    await settle(t);
+    for (var i = 0; i < 3; i++) {
+      await tapText(t, 'Continue');
+    }
+    expect(find.text('Start with a sample bakery'), findsOneWidget);
+    await tapText(t, 'Start using Rieki');
+    await settle(t, 2000);
+    expect(find.text('Namaste, E2E Bakery'), findsOneWidget);
+    expect(find.text('Getting started'), findsOneWidget);
+    expect(find.text('2 of 6 done'), findsOneWidget);
+
+    // 2. Help sheet opens and closes
+    await tapFinder(t, find.byTooltip('How does this work?').first);
+    expect(find.text('Got it'), findsOneWidget);
+    await tapText(t, 'Got it');
+
+    // 3. Back button: section → Home → "press again"
+    await tapText(t, 'Money received');
+    expect(find.text('Getting started'), findsNothing);
+    await t.binding.handlePopRoute();
+    await settle(t);
+    expect(find.text('Getting started'), findsOneWidget);
+
+    // 4. Stock in via a purchase (service — UI entry is covered by other tests)
+    final ids = {for (final i in store.items) i.name: i.id};
+    final pd = PurchaseDraft()..date = DateTime.now();
+    pd.lines.clear();
+    for (final (n, q, r) in [
+      ('Maida', '50', '30'),
+      ('Sugar', '10', '42'),
+      ('Yeast', '1', '200'),
+      ('Salt', '5', '20'),
+      ('Refined oil', '5', '150'),
+      ('Water', '50', '0'),
+      ('Bread pouch', '200', '1.5'),
+    ]) {
+      pd.lines.add(
+        PurchaseLineDraft()
+          ..itemId = ids[n]
+          ..qty = d(q)
+          ..unit = store.item(ids[n]!)!.stockUnit
+          ..rate = d(r)
+          ..gstRate = di(5)
+          ..expiry = DateTime.now().add(const Duration(days: 90)),
+      );
+    }
+    await store.stock.postPurchase(pd);
+    await settle(t, 1000);
+
+    // 5. Production: 1 batch of bread (dough made on the fly)
+    final breadF = store.formulaForItem(ids['Bread loaf 400 g']!)!;
+    await store.production.post(RunDraft(breadF.id));
+    await settle(t, 1000);
+    expect(store.inventory.onHand('${ids['Bread loaf 400 g']}'), di(40));
+
+    // 6. Production screen shows the batch
+    await goTo(t, 'Production');
+    expect(find.textContaining('Bread loaf 400 g ·'), findsWidgets);
+
+    // 7. Billing: tap bread (no price yet) → set-price dialog → 30% margin → save
+    await goTo(t, 'Billing');
+    await tapFinder(t, find.widgetWithText(ListTile, 'Bread loaf 400 g').first);
+    expect(find.textContaining('Your cost'), findsOneWidget);
+    await tapFinder(t, find.textContaining('30% →'));
+    await tapText(t, 'Save price');
+    await settle(t, 1000);
+    // product added after pricing; add 2 more
+    for (var i = 0; i < 2; i++) {
+      await t.tap(find.widgetWithText(ListTile, 'Bread loaf 400 g').first);
+      await settle(t, 300);
+    }
+    await tapFinder(t, find.textContaining('Save bill'));
+    await settle(t, 1500);
+    expect(find.text('Bill INV/${financialYear(DateTime.now())}/0001 saved'), findsOneWidget);
+    await tapText(t, 'New bill');
+    expect(store.sales.single.total > zero, isTrue);
+    expect(store.inventory.onHand('${ids['Bread loaf 400 g']}'), di(37));
+
+    // 8. Invoice PDF builds on the device (₹ font, amount in words)
+    final pdf = await buildInvoicePdf(store, store.sales.single.id);
+    expect(pdf.length, greaterThan(1000));
+
+    // 9. Settings: add a sales channel with commission
+    await goTo(t, 'Settings');
+    await tapText(t, 'Add channel');
+    await t.enterText(find.widgetWithText(TextField, 'Name'), 'Website');
+    await settle(t);
+    await tapText(t, 'Save', last: true);
+    await settle(t, 800);
+    expect(store.channels.any((c) => c.name == 'Website'), isTrue);
+
+    // 10. Expenses: add rent
+    await goTo(t, 'Expenses');
+    await tapText(t, 'Add');
+    await tapText(t, 'Rent');
+    await t.enterText(find.byType(TextField).first, '6000');
+    await settle(t);
+    await tapText(t, 'Save', last: true);
+    await settle(t, 800);
+    expect(store.expenses.single.amount, di(6000));
+
+    // 11. Reports show the sale and the rent
+    await goTo(t, 'Reports');
+    expect(find.text('Profit & loss'), findsOneWidget);
+    expect(find.text('Rent'), findsWidgets);
+    expect(find.text('Net loss').evaluate().isNotEmpty || find.text('Net profit').evaluate().isNotEmpty, isTrue);
+
+    // 12. Stock screen and Back to Home
+    await goTo(t, 'Stock');
+    expect(find.text('Stock'), findsWidgets);
+    await t.binding.handlePopRoute(); // Back from any section → Home
+    await settle(t);
+    expect(find.textContaining('Namaste'), findsOneWidget);
+    await t.binding.handlePopRoute(); // on Home → asks to press again
+    await settle(t, 300);
+    expect(find.text('Press back again to exit'), findsOneWidget);
+
+    // Clean up the test database (owner data untouched).
+    await t.pumpWidget(const SizedBox());
+    store.dispose();
+    await store.db.close();
+    if (dbFile.existsSync()) dbFile.deleteSync();
+  });
+}

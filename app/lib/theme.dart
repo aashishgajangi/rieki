@@ -15,31 +15,52 @@ ThemeData buildTheme(Brightness brightness) {
     tertiary: RiekiColors.accent,
   );
   final isDark = brightness == Brightness.dark;
-  final surface = isDark ? const Color(0xFF111614) : const Color(0xFFF6F7F5);
+  final surface = isDark ? const Color(0xFF121413) : const Color(0xFFF7F6F3);
+  // No mint fills: highlights use a warm neutral "stone" with deep green text.
+  final stone = isDark ? const Color(0xFF2B2E2C) : const Color(0xFFECE9E2);
+  final stoneStrong = isDark ? const Color(0xFF363A37) : const Color(0xFFE2DED4);
+  final ink = isDark ? const Color(0xFFCFE3D9) : const Color(0xFF1B4A3C);
+  final colors = scheme.copyWith(
+    surface: surface,
+    primaryContainer: stone,
+    onPrimaryContainer: ink,
+    secondaryContainer: stoneStrong,
+    onSecondaryContainer: ink,
+    tertiaryContainer: isDark ? const Color(0xFF3A3222) : const Color(0xFFF5E9D3),
+    onTertiaryContainer: isDark ? const Color(0xFFF2D9A6) : const Color(0xFF6B4A12),
+  );
   return ThemeData(
     useMaterial3: true,
-    colorScheme: scheme.copyWith(surface: surface),
+    colorScheme: colors,
     scaffoldBackgroundColor: surface,
     visualDensity: VisualDensity.standard,
     cardTheme: CardThemeData(
       elevation: 0,
       margin: EdgeInsets.zero,
-      color: isDark ? const Color(0xFF1A211E) : Colors.white,
+      color: isDark ? const Color(0xFF1A1C1B) : Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.6)),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       isDense: true,
       filled: true,
-      fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.35),
+      fillColor: isDark ? const Color(0xFF1E2120) : const Color(0xFFF0EEE9),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
     ),
     navigationRailTheme: NavigationRailThemeData(
-      backgroundColor: isDark ? const Color(0xFF0C110F) : Colors.white,
-      indicatorColor: scheme.primaryContainer,
+      backgroundColor: isDark ? const Color(0xFF0E100F) : Colors.white,
+      indicatorColor: stoneStrong,
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: isDark ? const Color(0xFF0E100F) : Colors.white,
+      indicatorColor: stoneStrong,
+    ),
+    chipTheme: ChipThemeData(
+      selectedColor: stoneStrong,
+      side: BorderSide(color: colors.outlineVariant),
     ),
     textTheme: const TextTheme().apply(
       fontFamilyFallback: const ['Noto Sans', 'Noto Sans Devanagari', 'Noto Sans CJK JP'],

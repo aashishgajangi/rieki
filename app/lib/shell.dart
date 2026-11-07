@@ -75,8 +75,7 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _index = 0;
 
-  /// Sections visited, so Android Back returns to the previous one instead
-  /// of closing the app.
+  /// Sections visited (kept short; Back goes to Home, see _onBack).
   final List<int> _history = [];
   DateTime? _lastBackOnHome;
 
@@ -90,12 +89,12 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _onBack() {
-    if (_history.isNotEmpty) {
-      setState(() => _index = _history.removeLast());
-      return;
-    }
+    // Android standard for bottom navigation: Back from any section → Home.
     if (_index != 0) {
-      setState(() => _index = 0);
+      setState(() {
+        _history.clear();
+        _index = 0;
+      });
       return;
     }
     // On Home: ask for a second Back within 2 seconds to exit.
