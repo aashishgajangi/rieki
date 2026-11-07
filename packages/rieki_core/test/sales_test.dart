@@ -30,4 +30,12 @@ void main() {
     expect(creditPart(d('1260'), [d('500'), d('260')]), d('500'));
     expect(() => creditPart(d('100'), [d('150')]), throwsArgumentError);
   });
+
+  test('amount in words, Indian system', () {
+    expect(amountInWords(d('1260')), 'Rupees One Thousand Two Hundred Sixty Only');
+    expect(amountInWords(d('2887.50')), 'Rupees Two Thousand Eight Hundred Eighty Seven and Fifty Paise Only');
+    expect(amountInWords(d('12345678')), 'Rupees One Crore Twenty Three Lakh Forty Five Thousand Six Hundred Seventy Eight Only');
+    expect(amountInWords(d('100000')), 'Rupees One Lakh Only');
+    expect(amountInWords(zero), 'Rupees Zero Only');
+  });
 }

@@ -47,3 +47,41 @@ Rational creditPart(Rational total, Iterable<Rational> paid) {
   if (p > total) throw ArgumentError('Paid ${fixed(p, 2)} is more than the bill ${fixed(total, 2)}');
   return total - p;
 }
+
+const _ones = [
+  '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve',
+  'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen',
+];
+const _tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+String _below100(int n) => n < 20 ? _ones[n] : '${_tens[n ~/ 10]}${n % 10 > 0 ? ' ${_ones[n % 10]}' : ''}';
+
+String _below1000(int n) {
+  final h = n ~/ 100, r = n % 100;
+  return [if (h > 0) '${_ones[h]} Hundred', if (r > 0) _below100(r)].join(' ');
+}
+
+String _indianWords(BigInt n) {
+  if (n == BigInt.zero) return 'Zero';
+  final parts = <String>[];
+  final crore = n ~/ BigInt.from(10000000);
+  var rest = (n % BigInt.from(10000000)).toInt();
+  if (crore > BigInt.zero) parts.add('${_indianWords(crore)} Crore');
+  final lakh = rest ~/ 100000;
+  rest %= 100000;
+  final thousand = rest ~/ 1000;
+  rest %= 1000;
+  if (lakh > 0) parts.add('${_below100(lakh)} Lakh');
+  if (thousand > 0) parts.add('${_below100(thousand)} Thousand');
+  if (rest > 0) parts.add(_below1000(rest));
+  return parts.join(' ');
+}
+
+/// "Rupees One Thousand Two Hundred Sixty Only", with paise when present.
+String amountInWords(Rational amount) {
+  final r = roundMoney(amount.abs());
+  final rupees = r.floor();
+  final paise = ((r - Rational(rupees)) * hundred).round().toInt();
+  final words = 'Rupees ${_indianWords(rupees)}${paise > 0 ? ' and ${_below100(paise)} Paise' : ''} Only';
+  return amount < zero ? 'Minus $words' : words;
+}

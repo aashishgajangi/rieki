@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'data/store.dart';
+import 'features/billing/billing_screen.dart';
+import 'features/billing/customers_screen.dart';
 import 'features/dashboard/dashboard_screen.dart';
 import 'features/items/items_screen.dart';
 import 'features/production/production_screen.dart';
@@ -21,6 +23,7 @@ class _Destination {
 
 List<_Destination> _destinations(RiekiStore store) => [
   _Destination('Home', Icons.space_dashboard_outlined, Icons.space_dashboard, (_) => const DashboardScreen()),
+  _Destination('Billing', Icons.point_of_sale_outlined, Icons.point_of_sale, (_) => const BillingScreen()),
   if (store.pack.production)
     _Destination(
       'Production',
@@ -37,14 +40,9 @@ List<_Destination> _destinations(RiekiStore store) => [
       Icons.science,
       (_) => const RecipeCostingScreen(),
     ),
+  _Destination('Customers', Icons.people_outline, Icons.people, (_) => const CustomersScreen()),
   _Destination('Items', Icons.category_outlined, Icons.category, (_) => const ItemsScreen()),
   _Destination('Suppliers', Icons.local_shipping_outlined, Icons.local_shipping, (_) => const SuppliersScreen()),
-  _Destination(
-    'Billing',
-    Icons.point_of_sale_outlined,
-    Icons.point_of_sale,
-    (_) => const ComingSoon('Billing', 'Fast GST POS with thermal printing', 'M4'),
-  ),
   _Destination(
     'Reports',
     Icons.insights_outlined,

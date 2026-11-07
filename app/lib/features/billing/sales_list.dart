@@ -1,0 +1,219 @@
+import 'package:flutter/material.dart';
+import 'package:rieki_core/rieki_core.dart';
+
+import '../../data/store.dart';
+import '../../theme.dart';
+import '../../widgets/common.dart';
+import 'billing_screen.dart' show channelLabel, payLabel;
+import 'invoice_pdf.dart';
+
+/// All bills, newest first.
+class SalesListScreen extends StatelessWidget {
+  const SalesListScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.of(context);
+    final t = Theme.of(context);
+    final svc = store.salesSvc;
+    final today = DateTime.now();
+    final todays = store.sales.where(
+      (s) => !s.cancelled && s.date.year == today.year && s.date.month == today.month && s.date.day == today.day,
+    );
+    return Scaffold(
+      appBar: AppBar(title: const Text('Bills')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Pill('Today: ${todays.length} bills · ${inr(sumOf(todays.map((s) => s.total)))}'),
+              Pill(
+                'Today\'s profit ${inr(sumOf(todays.map((s) => s.taxable - s.costOfGoods)))}',
+                color: RiekiColors.profit,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (store.sales.isEmpty)
+            const EmptyState(
+              icon: Icons.receipt_long_outlined,
+              title: 'No bills yet',
+              message: 'Saved bills appear here.',
+            ),
+          for (final s in store.sales)
+            Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                onTap: () => showEditor(context, SaleDetail(saleId: s.id)),
+                title: Text(
+                  '${s.invoiceNo} · ${s.customerName}',
+                  style: s.cancelled ? const TextStyle(decoration: TextDecoration.lineThrough) : null,
+                ),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      Pill(fmtDate(s.date)),
+                      Pill(channelLabel(s.channel), color: t.colorScheme.tertiary),
+                      if (s.cancelled)
+                        Pill('Cancelled', color: t.colorScheme.error)
+                      else if (svc.paidOnSale(s.id) < s.total && s.customerId != null)
+                        Pill('Due ${inr(s.total - svc.paidOnSale(s.id))}', color: RiekiColors.loss)
+                      else
+                        const Pill('Paid', color: RiekiColors.profit),
+                    ],
+                  ),
+                ),
+                trailing: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(inr(s.total), style: t.textTheme.titleSmall?.merge(tabular)),
+                    if (!s.cancelled)
+                      Text(
+                        'profit ${inr(s.taxable - s.costOfGoods)}',
+                        style: t.textTheme.bodySmall?.copyWith(color: RiekiColors.profit),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One bill: lines, GST, profit, payments; share PDF or cancel.
+class SaleDetail extends StatelessWidget {
+  final int saleId;
+  const SaleDetail({super.key, required this.saleId});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.of(context);
+    final t = Theme.of(context);
+    final s = store.sales.where((x) => x.id == saleId).firstOrNull;
+    if (s == null) return const Scaffold(body: Center(child: Text('Bill not found')));
+    final lines = store.saleLines.where((l) => l.saleId == saleId).toList();
+    final pays = store.payments.where((p) => p.saleId == saleId).toList();
+    final profit = SaleProfit(s.taxable, s.costOfGoods);
+    Widget kv(String k, String v, {bool bold = false, Color? color}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Expanded(child: Text(k, style: bold ? t.textTheme.titleMedium : null)),
+          Text(
+            v,
+            style: (bold ? t.textTheme.titleMedium : t.textTheme.bodyLarge)?.merge(tabular).copyWith(color: color),
+          ),
+        ],
+      ),
+    );
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(s.invoiceNo),
+        actions: [
+          IconButton(
+            tooltip: 'Share PDF',
+            onPressed: () => shareInvoicePdf(store, saleId),
+            icon: const Icon(Icons.share_outlined),
+          ),
+          IconButton(
+            tooltip: 'Print',
+            onPressed: () => printInvoicePdf(store, saleId),
+            icon: const Icon(Icons.print_outlined),
+          ),
+          if (!s.cancelled)
+            IconButton(
+              tooltip: 'Cancel bill',
+              onPressed: () async {
+                final reason = TextEditingController();
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (c) => AlertDialog(
+                    title: const Text('Cancel this bill?'),
+                    content: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'Stock goes back and payments on this bill are cancelled. '
+                          'The bill number stays in your records marked "Cancelled" (GST rule: no gaps).',
+                        ),
+                        TextField(
+                          controller: reason,
+                          decoration: const InputDecoration(labelText: 'Reason'),
+                        ),
+                      ],
+                    ),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep')),
+                      FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Cancel bill')),
+                    ],
+                  ),
+                );
+                if (ok == true) await store.salesSvc.cancel(saleId, reason: reason.text.trim());
+              },
+              icon: const Icon(Icons.block),
+            ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              Pill(fmtDate(s.date)),
+              Pill(channelLabel(s.channel), color: t.colorScheme.tertiary),
+              Pill(
+                s.interState ? 'IGST · place of supply ${s.placeOfSupply}' : 'CGST+SGST',
+                color: t.colorScheme.outline,
+              ),
+              if (s.cancelled) Pill('Cancelled', color: t.colorScheme.error),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(s.customerName, style: t.textTheme.titleMedium),
+          if (s.customerGstin != null) Text('GSTIN ${s.customerGstin}'),
+          const Divider(height: 24),
+          for (final l in lines)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text(store.item(l.itemId)?.name ?? '?'),
+              subtitle: Text(
+                '${qtyText(l.qty)} ${l.unit} × ${inr(l.price)}${l.priceIncludesTax ? ' incl. GST' : ''}'
+                ' · GST ${qtyText(l.gstRate)}% · cost ${inr(l.cost)}',
+              ),
+              trailing: Text(inr(l.taxable + l.cgst + l.sgst + l.igst), style: tabular),
+            ),
+          const Divider(height: 24),
+          kv('Taxable value', inr(s.taxable)),
+          if (s.igst > zero) kv('IGST', inr(s.igst)),
+          if (s.cgst > zero) ...[kv('CGST', inr(s.cgst)), kv('SGST', inr(s.sgst))],
+          if (s.roundOff != zero) kv('Round off', inr(s.roundOff)),
+          kv('Total', inr(s.total), bold: true),
+          const SizedBox(height: 6),
+          kv('Cost of goods', inr(s.costOfGoods)),
+          kv(
+            'Profit${profit.marginPct == null ? '' : ' (${fixed(profit.marginPct!, 1)}%)'}',
+            inr(profit.grossProfit),
+            color: profit.grossProfit >= zero ? RiekiColors.profit : RiekiColors.loss,
+          ),
+          const Divider(height: 24),
+          Text('Payments', style: t.textTheme.titleSmall),
+          for (final p in pays) kv('${payLabel(p.mode)}${p.cancelled ? ' (cancelled)' : ''}', inr(p.amount)),
+          if (pays.isEmpty) const Text('None at billing — on credit'),
+          if (s.notes.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(s.notes)),
+        ],
+      ),
+    );
+  }
+}

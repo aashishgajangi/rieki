@@ -52,30 +52,23 @@ Status legend: ✅ done · 🔨 in progress · ⏳ next · ○ later
   batches (and their sub-batches)
 - ⏳ Production planning (how many batches can I make with current stock?)
 
-## M4 — Billing / POS  🔨 IN PROGRESS (stopped here 2026-11-06)
-Owner's choices: no printer yet (support all: PDF share now, Bluetooth
-thermal later); sells B2C counter, B2B dealers, online (Swiggy/Zomato/site)
-and orders/events → one bill screen with a **channel** field; **track credit
-(udhaar)** per customer.
-
-Done so far:
-- ✅ Core `sales.dart`: FY invoice numbers (INV/26-27/0001, no gaps,
-  cancelled keep number), SaleProfit on taxable value, creditPart — tested
-- ✅ DB schema v6 tables: customers, sales, sale_lines, payments
-  (+ enums CustomerType, PayMode, SaleChannel). Not used by any screen yet.
-
-Next steps (in order):
-1. `SalesService`: postSale (FEFO sale movements → cost of goods, GST via
-   computeInvoice, place of supply = customer state), cancelSale (reverse
-   movements, keep number, cancel its payments), receivePayment, outstanding
-2. Billing (POS) screen: item search/grid, qty, unit, price (MRP-inclusive
-   toggle for B2C), customer (walk-in / pick / new), channel chips, payment
-   split cash/UPI/card + rest on credit; live profit per bill
-3. Sales list + invoice view; Customers screen with ledger & receive payment
-4. Invoice PDF (bundle Roboto TTF for ₹) → share on WhatsApp / print
-5. Tests incl. golden ladoo sale (80 × ₹15 + 5% = ₹1,260, profit ₹392.47)
-Later: M4c Bluetooth thermal printing (ESC/POS), M4d advance orders &
-per-channel price lists.
+## M4 — Billing / POS
+Owner's choices: no printer yet; sells B2C counter, B2B dealers, online and
+orders → one bill screen with a **channel** field; tracks credit (udhaar).
+- ✅ Core: FY invoice numbers (INV/26-27/0001, no gaps, cancelled keep
+  number), profit on taxable value, credit part, amount in words (lakh/crore)
+- ✅ POS: product search, qty/unit/price, customer (walk-in / new), channel,
+  MRP-inclusive toggle, live GST (CGST+SGST or IGST by customer state),
+  round-off, live profit, payment split cash/UPI/card + credit
+- ✅ Bill of Supply (no GST) for composition / unregistered businesses
+- ✅ Stock out at FEFO batch cost on sale; cancel = stock back, payments
+  cancelled, number kept
+- ✅ Bills list (today's sales & profit), bill detail, Share PDF / Print
+- ✅ Customers: dues, ledger with running balance, receive payment
+- ✅ Invoice PDF (A4, ₹ font bundled): tax summary, amount in words, due
+- ○ M4c Bluetooth thermal printing (ESC/POS 58/80 mm) — when owner has a printer
+- ○ M4d advance orders/bookings; per-channel price lists (Swiggy/Zomato)
+- ○ Sales returns (credit notes); edit business address/phone for invoices
 
 ## M5 — Costs, P&L, ROI
 - Overhead pools, P&L, break-even, ROI/payback dashboard

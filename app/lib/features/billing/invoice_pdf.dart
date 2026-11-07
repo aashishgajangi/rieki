@@ -1,0 +1,216 @@
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+import 'package:rieki_core/rieki_core.dart';
+
+
+import '../../data/store.dart';
+
+pw.ThemeData? _theme;
+
+Future<pw.ThemeData> _fonts() async => _theme ??= pw.ThemeData.withFont(
+  base: pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Regular.ttf')),
+  bold: pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Bold.ttf')),
+);
+
+/// Builds the invoice PDF (A4). Works fully offline.
+Future<Uint8List> buildInvoicePdf(RiekiStore store, int saleId, {pw.ThemeData? theme}) async {
+  final s = store.sales.firstWhere((x) => x.id == saleId);
+  final lines = store.saleLines.where((l) => l.saleId == saleId).toList();
+  final b = store.business!;
+  final taxFree = s.cgst + s.sgst + s.igst == zero && b.gstScheme != GstScheme.regular;
+  final title = taxFree ? 'BILL OF SUPPLY' : 'TAX INVOICE';
+  final paid = store.salesSvc.paidOnSale(saleId);
+  final customer = store.customers.where((c) => c.id == s.customerId).firstOrNull;
+  String state(String code) => gstStateByCode(code)?.name ?? code;
+  final money = PdfColor.fromHex('#1F5C4A');
+
+  pw.Widget cell(String t, {bool bold = false, pw.TextAlign align = pw.TextAlign.left}) => pw.Padding(
+    padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+    child: pw.Text(
+      t,
+      textAlign: align,
+      style: pw.TextStyle(fontSize: 9, fontWeight: bold ? pw.FontWeight.bold : null),
+    ),
+  );
+
+  pw.Widget kv(String k, String v, {bool bold = false}) => pw.Row(
+    children: [
+      pw.Expanded(
+        child: pw.Text(k, style: pw.TextStyle(fontSize: 10, fontWeight: bold ? pw.FontWeight.bold : null)),
+      ),
+      pw.Text(
+        v,
+        style: pw.TextStyle(fontSize: bold ? 12 : 10, fontWeight: bold ? pw.FontWeight.bold : null),
+      ),
+    ],
+  );
+
+  final doc = pw.Document(title: s.invoiceNo, author: b.name, theme: theme ?? await _fonts());
+  doc.addPage(
+    pw.MultiPage(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.all(32),
+      build: (_) => [
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Expanded(
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(
+                    b.name,
+                    style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, color: money),
+                  ),
+                  if (b.gstin != null) pw.Text('GSTIN ${b.gstin}', style: const pw.TextStyle(fontSize: 10)),
+                  pw.Text('State: ${state(b.stateCode)} (${b.stateCode})', style: const pw.TextStyle(fontSize: 10)),
+                ],
+              ),
+            ),
+            pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.end,
+              children: [
+                pw.Text(title, style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+                pw.Text('No. ${s.invoiceNo}', style: const pw.TextStyle(fontSize: 10)),
+                pw.Text(
+                  'Date ${s.date.day.toString().padLeft(2, '0')}/${s.date.month.toString().padLeft(2, '0')}/${s.date.year}',
+                  style: const pw.TextStyle(fontSize: 10),
+                ),
+                if (s.cancelled)
+                  pw.Text(
+                    'CANCELLED',
+                    style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: PdfColors.red),
+                  ),
+              ],
+            ),
+          ],
+        ),
+        pw.SizedBox(height: 14),
+        pw.Container(
+          padding: const pw.EdgeInsets.all(8),
+          decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey400)),
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text('Bill to', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+              pw.Text(s.customerName, style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+              if (s.customerGstin != null) pw.Text('GSTIN ${s.customerGstin}', style: const pw.TextStyle(fontSize: 10)),
+              if (customer != null && customer.address.isNotEmpty)
+                pw.Text(customer.address, style: const pw.TextStyle(fontSize: 10)),
+              if (customer != null && customer.phone.isNotEmpty)
+                pw.Text('Phone ${customer.phone}', style: const pw.TextStyle(fontSize: 10)),
+              pw.Text(
+                'Place of supply: ${state(s.placeOfSupply)} (${s.placeOfSupply})',
+                style: const pw.TextStyle(fontSize: 10),
+              ),
+            ],
+          ),
+        ),
+        pw.SizedBox(height: 12),
+        pw.Table(
+          border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+          columnWidths: {
+            0: const pw.FixedColumnWidth(20),
+            1: const pw.FlexColumnWidth(4),
+            2: const pw.FixedColumnWidth(42),
+            3: const pw.FixedColumnWidth(48),
+            4: const pw.FixedColumnWidth(58),
+            5: const pw.FixedColumnWidth(66),
+            if (!taxFree) 6: const pw.FixedColumnWidth(34),
+            if (!taxFree) 7: const pw.FixedColumnWidth(54),
+            (taxFree ? 6 : 8): const pw.FixedColumnWidth(70),
+          },
+          children: [
+            pw.TableRow(
+              decoration: const pw.BoxDecoration(color: PdfColors.grey200),
+              children: [
+                cell('#', bold: true),
+                cell('Item', bold: true),
+                cell('HSN', bold: true),
+                cell('Qty', bold: true, align: pw.TextAlign.right),
+                cell('Rate', bold: true, align: pw.TextAlign.right),
+                cell('Taxable', bold: true, align: pw.TextAlign.right),
+                if (!taxFree) cell('GST', bold: true, align: pw.TextAlign.right),
+                if (!taxFree) cell('Tax', bold: true, align: pw.TextAlign.right),
+                cell('Amount', bold: true, align: pw.TextAlign.right),
+              ],
+            ),
+            for (final (i, l) in lines.indexed)
+              pw.TableRow(
+                children: [
+                  cell('${i + 1}'),
+                  cell(store.item(l.itemId)?.name ?? '?'),
+                  cell(l.hsn),
+                  cell('${qtyText(l.qty)} ${l.unit}', align: pw.TextAlign.right),
+                  // Rate shown before GST so the columns add up.
+                  cell(fixed(l.taxable / l.qty, 2), align: pw.TextAlign.right),
+                  cell(fixed(l.taxable, 2), align: pw.TextAlign.right),
+                  if (!taxFree) cell('${qtyText(l.gstRate)}%', align: pw.TextAlign.right),
+                  if (!taxFree) cell(fixed(l.cgst + l.sgst + l.igst, 2), align: pw.TextAlign.right),
+                  cell(fixed(l.taxable + l.cgst + l.sgst + l.igst, 2), align: pw.TextAlign.right),
+                ],
+              ),
+          ],
+        ),
+        pw.SizedBox(height: 10),
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Expanded(
+              child: pw.Text('Amount in words: ${amountInWords(s.total)}', style: const pw.TextStyle(fontSize: 9)),
+            ),
+            pw.SizedBox(width: 20),
+            pw.SizedBox(
+              width: 210,
+              child: pw.Column(
+                children: [
+                  kv('Taxable value', inr(s.taxable)),
+                  if (s.igst > zero) kv('IGST', inr(s.igst)),
+                  if (s.cgst > zero) kv('CGST', inr(s.cgst)),
+                  if (s.sgst > zero) kv('SGST', inr(s.sgst)),
+                  if (s.roundOff != zero) kv('Round off', inr(s.roundOff)),
+                  pw.Divider(color: PdfColors.grey400),
+                  kv('Total', inr(s.total), bold: true),
+                  if (s.customerId != null) ...[
+                    kv('Paid', inr(paid)),
+                    if (s.total - paid != zero) kv('Balance due', inr(s.total - paid), bold: true),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+        pw.SizedBox(height: 24),
+        if (b.gstScheme == GstScheme.composition)
+          pw.Text(
+            'Composition taxable person, not eligible to collect tax on supplies.',
+            style: const pw.TextStyle(fontSize: 9),
+          ),
+        pw.SizedBox(height: 30),
+        pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          children: [
+            pw.Text('Thank you for your business!', style: const pw.TextStyle(fontSize: 10)),
+            pw.Text('For ${b.name}', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
+          ],
+        ),
+      ],
+    ),
+  );
+  return doc.save();
+}
+
+String _fileName(RiekiStore store, int saleId) =>
+    '${store.sales.firstWhere((s) => s.id == saleId).invoiceNo.replaceAll('/', '-')}.pdf';
+
+/// Share sheet (WhatsApp, email…) on phones; save/share on desktop.
+Future<void> shareInvoicePdf(RiekiStore store, int saleId) async =>
+    Printing.sharePdf(bytes: await buildInvoicePdf(store, saleId), filename: _fileName(store, saleId));
+
+/// System print dialog (any printer the device supports, or "Save as PDF").
+Future<void> printInvoicePdf(RiekiStore store, int saleId) async =>
+    Printing.layoutPdf(name: _fileName(store, saleId), onLayout: (_) async => buildInvoicePdf(store, saleId));

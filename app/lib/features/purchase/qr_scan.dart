@@ -44,9 +44,8 @@ Future<String?> pickQrImage(BuildContext context) async {
   if (file == null) return null;
   final v = await compute(decodeQrFromBytes, await file.readAsBytes());
   if (v == null && context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('No QR code found in that image. Try a closer or clearer photo.')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('No QR code found in that image. Try a closer or clearer photo.')));
   }
   return v;
 }

@@ -11,6 +11,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:rieki/data/db.dart';
 import 'package:rieki/data/sample_data.dart';
 import 'package:rieki/data/production_service.dart';
@@ -207,6 +208,20 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/16_production_detail.png'));
     await tester.tapAt(const Offset(200, 500));
     await tester.pump(const Duration(milliseconds: 500));
+    // Billing: bread has a selling price; add 3 loaves
+    final breadId = store.items.firstWhere((i) => i.name == 'Bread loaf 400 g').id;
+    (store.db.update(store.db.items)..where((i) => i.id.equals(breadId)))
+        .write(ItemsCompanion(salePrice: Value(di(30))));
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await goTo(tester, 'Billing');
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.widgetWithText(ListTile, 'Bread loaf 400 g').first);
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/17_billing.png'));
     await goTo(tester, 'Settings');
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/13_settings.png'));
     await teardown(tester, store);

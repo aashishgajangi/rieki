@@ -6,6 +6,7 @@ import 'package:rieki_core/rieki_core.dart';
 
 import 'db.dart';
 import 'production_service.dart';
+import 'sales_service.dart';
 import 'stock_service.dart';
 
 /// Live, in-memory snapshot of the database. Every table is watched; any
@@ -28,12 +29,17 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
   List<PurchaseLineRow> purchaseLines = [];
   List<RunRow> runs = [];
   List<RunLineRow> runLines = [];
+  List<CustomerRow> customers = [];
+  List<SaleRow> sales = [];
+  List<SaleLineRow> saleLines = [];
+  List<PaymentRow> payments = [];
 
   final _loaded = <String>{};
-  bool get ready => _loaded.length == 13;
+  bool get ready => _loaded.length == 17;
 
   late final stock = StockService(db, this);
   late final production = ProductionService(db, this);
+  late final salesSvc = SalesService(db, this);
 
   Inventory? _inventory;
 
@@ -81,6 +87,14 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
       (v) => runs = v,
     );
     on('rl', db.select(db.productionRunLines).watch(), (v) => runLines = v);
+    on('cust', (db.select(db.customers)..orderBy([(c) => OrderingTerm.asc(c.name)])).watch(), (v) => customers = v);
+    on(
+      'sales',
+      (db.select(db.sales)..orderBy([(x) => OrderingTerm.desc(x.date), (x) => OrderingTerm.desc(x.id)])).watch(),
+      (v) => sales = v,
+    );
+    on('sl', db.select(db.saleLines).watch(), (v) => saleLines = v);
+    on('pay', (db.select(db.payments)..orderBy([(p) => OrderingTerm.asc(p.date)])).watch(), (v) => payments = v);
     on('pl', db.select(db.purchaseBillLines).watch(), (v) => purchaseLines = v);
   }
 
