@@ -7,6 +7,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rieki/data/db.dart';
 import 'package:rieki/data/production_service.dart';
+import 'package:rieki/data/purchase_returns_service.dart';
 import 'package:rieki/data/returns_service.dart';
 import 'package:rieki/data/sales_service.dart';
 import 'package:rieki/data/sample_data.dart';
@@ -93,6 +94,21 @@ Future<void> runStress(int seed, int ops) async {
       final seqs = nos.map((n) => int.parse(n.split('/').last)).toList()..sort();
       expect(seqs, List.generate(seqs.length, (i) => i + 1), reason: '$prefix numbers have gaps $why');
     }
+    // 4b. supplier returns never exceed what the bill brought in; loss ≥ 0
+    for (final l in store.purchaseLines) {
+      final r = store.debitNoteLines.where((x) => x.billLineId == l.id);
+      expect(sumOf(r.map((x) => x.qty)) <= l.qty, isTrue, reason: 'supplier return qty $why');
+      expect(sumOf(r.map((x) => x.stockQty)) <= l.stockQty, isTrue, reason: 'supplier return stock $why');
+      expect(sumOf(r.map((x) => x.taxable)) <= l.taxable, isTrue, reason: 'supplier return value $why');
+    }
+    for (final n in store.debitNotes) {
+      expect(n.loss >= zero, isTrue, reason: 'negative loss ${n.noteNo} $why');
+      expect(n.total, roundMoney(n.taxable + n.gst), reason: 'debit note total $why');
+    }
+    {
+      final seqs = store.debitNotes.map((n) => int.parse(n.noteNo.split('/').last)).toList()..sort();
+      expect(seqs, List.generate(seqs.length, (i) => i + 1), reason: 'DN numbers have gaps $why');
+    }
     // 5. production: batch value = its cost
     for (final r in store.runs) {
       expect(r.totalCost, r.materialCost + r.directCost, reason: 'run ${r.id} $why');
@@ -108,13 +124,13 @@ Future<void> runStress(int seed, int ops) async {
 
   /// Runs [op]; if it throws, nothing may have been written.
   Future<void> attempt(String name, Future<void> Function() op) async {
-    final before = (store.movements.length, store.sales.length, store.creditNotes.length, store.runs.length, store.purchaseBills.length);
+    final before = (store.movements.length, store.sales.length, store.creditNotes.length, store.runs.length, store.purchaseBills.length, store.debitNotes.length);
     try {
       await op();
       count('$name ok');
     } on Object catch (e) {
       await settle();
-      final after = (store.movements.length, store.sales.length, store.creditNotes.length, store.runs.length, store.purchaseBills.length);
+      final after = (store.movements.length, store.sales.length, store.creditNotes.length, store.runs.length, store.purchaseBills.length, store.debitNotes.length);
       expect(after, before, reason: '$name failed ($e) but changed data (seed $seed)');
       count('$name refused');
     }
@@ -212,16 +228,43 @@ Future<void> runStress(int seed, int ops) async {
         if (live.isEmpty) throw ArgumentError('no batches');
         await store.production.reverse(live[rnd.nextInt(live.length)].id);
       });
-    } else if (roll < 91) {
+    } else if (roll < 89) {
       await attempt('write-off', () async {
         final it = store.item(id(raw[rnd.nextInt(raw.length)]))!;
         await store.stock.writeOff(it.id, d('0.${1 + rnd.nextInt(999)}'));
       });
-    } else if (roll < 96) {
+    } else if (roll < 93) {
       await attempt('count', () async {
         final it = store.item(id(raw[rnd.nextInt(raw.length)]))!;
         final now = store.inventory.onHand('${it.id}');
         await store.stock.recordCount(it.id, maxR(zero, now + d('${rnd.nextInt(5) - 2}.5')));
+      });
+    } else if (roll < 98) {
+      await attempt('supplier return', () async {
+        final live = store.purchaseBills.where((b) => !b.reversed).toList();
+        if (live.isEmpty) throw ArgumentError('no bills');
+        final b = live[rnd.nextInt(live.length)];
+        final ls = store.purchaseLines.where((l) => l.billId == b.id).toList();
+        final l = ls[rnd.nextInt(ls.length)];
+        final left = store.purchaseReturns.returnableQty(l);
+        final q = rnd.nextInt(5) == 0
+            ? left + one // must be refused
+            : (left <= zero ? one : roundTo(left * d('0.${1 + rnd.nextInt(9)}'), 3));
+        await store.purchaseReturns.post(
+          PurchaseReturnDraft(b.id)
+            ..date = day
+            ..lines[l.id] = (PurchaseReturnLineDraft(l.id)..qty = q),
+        );
+      });
+    } else if (roll < 99) {
+      await attempt('opening stock', () async {
+        final it = store.item(id(raw[rnd.nextInt(raw.length)]))!;
+        await store.stock.postOpeningStock([
+          OpeningLine(it.id)
+            ..qty = d('${rnd.nextInt(20)}.${rnd.nextInt(1000)}')
+            ..unitCost = d('${1 + rnd.nextInt(200)}.${rnd.nextInt(100)}')
+            ..expiry = day.add(Duration(days: 30 + rnd.nextInt(100))),
+        ], date: day);
       });
     } else {
       await attempt('payment', () async {
@@ -248,7 +291,7 @@ Future<void> runStress(int seed, int ops) async {
   // ignore: avoid_print
   print('seed $seed: ${counts.entries.map((e) => '${e.key} ${e.value}').join(', ')}');
   // each kind of operation must actually have happened
-  for (final k in ['purchase ok', 'production ok', 'sale ok', 'return ok']) {
+  for (final k in ['purchase ok', 'production ok', 'sale ok', 'return ok', 'supplier return ok']) {
     expect(counts[k] ?? 0, greaterThan(0), reason: '$k never happened (seed $seed)');
   }
   store.dispose();

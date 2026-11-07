@@ -9,6 +9,7 @@ import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/help_texts.dart';
 import '../../widgets/decimal_field.dart';
+import 'purchase_return_editor.dart';
 import 'qr_scan.dart';
 
 class PurchaseScreen extends StatelessWidget {
@@ -69,6 +70,11 @@ class PurchaseScreen extends StatelessWidget {
                             color: t.colorScheme.outline,
                           ),
                           if (b.reversed) Pill('Reversed', color: t.colorScheme.error),
+                          if (store.purchaseReturns.hasReturns(b.id))
+                            Pill(
+                              'Returned ${inr(sumOf(store.debitNotes.where((n) => n.billId == b.id).map((n) => n.total)))}',
+                              color: Colors.deepOrange,
+                            ),
                         ],
                       ),
                     ),
@@ -788,7 +794,18 @@ class BillDetail extends StatelessWidget {
       appBar: AppBar(
         title: Text(supplier?.name ?? 'Cash purchase'),
         actions: [
-          if (!b.reversed)
+          if (!b.reversed &&
+              store.purchaseLines
+                  .where((l) => l.billId == billId)
+                  .any((l) => store.purchaseReturns.returnableQty(l) > zero))
+            IconButton(
+              tooltip: 'Return to supplier',
+              onPressed: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => PurchaseReturnEditor(billId: billId))),
+              icon: const Icon(Icons.assignment_return_outlined),
+            ),
+          if (!b.reversed && !store.purchaseReturns.hasReturns(billId))
             TextButton.icon(
               icon: const Icon(Icons.undo),
               label: const Text('Reverse'),
@@ -872,6 +889,31 @@ class BillDetail extends StatelessWidget {
           ],
           if (b.charges > zero) _kv(context, 'Charges', inr(b.charges)),
           _kv(context, 'Bill total', inr(b.payable), bold: true),
+          if (store.purchaseReturns.hasReturns(billId)) ...[
+            const Divider(height: 24),
+            Text('Returned to supplier (debit notes)', style: t.textTheme.titleSmall),
+            for (final n in store.debitNotes.where((n) => n.billId == billId))
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text('${n.noteNo} · ${fmtDate(n.date)}${n.reason.isNotEmpty ? ' · ${n.reason}' : ''}'),
+                subtitle: Text(
+                  '${n.settlement == 'adjust' ? 'Adjust in next bill' : 'Refund'}'
+                  '${n.loss > zero ? ' · loss ${inr(n.loss)}' : ''}',
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('−${inr(n.total)}', style: tabular),
+                    IconButton(
+                      tooltip: 'Share debit note',
+                      onPressed: () => shareDebitNotePdf(store, n.id),
+                      icon: const Icon(Icons.share_outlined, size: 18),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ],
       ),
     );

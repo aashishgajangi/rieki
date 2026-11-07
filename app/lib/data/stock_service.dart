@@ -249,6 +249,9 @@ class StockService {
   Future<void> reversePurchase(int billId, {String note = ''}) => db.transaction(() async {
     final bill = await (db.select(db.purchaseBills)..where((b) => b.id.equals(billId))).getSingle();
     if (bill.reversed) throw ArgumentError('This bill is already reversed');
+    if ((await (db.select(db.debitNotes)..where((n) => n.billId.equals(billId))).get()).isNotEmpty) {
+      throw ArgumentError('Items from this bill were returned to the supplier, so the bill cannot be reversed.');
+    }
     final inv = await _loadInventory();
     final receipts = inv.movements.where((m) => m.ref == 'PB$billId' && m.type == MovementType.purchase).toList();
     final out = <StockMovement>[];
@@ -313,4 +316,52 @@ class StockService {
     await _writeMovements(r.movements, note: note);
     return r.cost;
   });
+
+  /// Stock already on the shelf when starting with Rieki (docs R14).
+  /// Not a purchase and never profit: movement type "opening".
+  Future<void> postOpeningStock(List<OpeningLine> lines, {DateTime? date}) => db.transaction(() async {
+    final at = date ?? DateTime.now();
+    final valid = lines.where((l) => l.qty > zero).toList();
+    if (valid.isEmpty) throw ArgumentError('Enter a quantity for at least one item');
+    for (final l in valid) {
+      if (l.unitCost == null) {
+        throw ArgumentError('Enter the cost per unit for ${store.item(l.itemId)?.name}');
+      }
+    }
+    final inv = await _loadInventory();
+    for (final l in valid) {
+      final lotId = newLotId();
+      await db
+          .into(db.lots)
+          .insert(
+            LotsCompanion.insert(
+              id: lotId,
+              itemId: l.itemId,
+              receivedAt: at,
+              expiry: Value(l.expiry),
+              batchNo: Value(l.batchNo.trim()),
+            ),
+          );
+      inv.receive(
+        itemId: '${l.itemId}',
+        qty: l.qty,
+        value: l.qty * l.unitCost!,
+        at: at,
+        lotId: lotId,
+        expiry: l.expiry,
+        type: MovementType.opening,
+        ref: 'OPEN',
+      );
+      await _writeMovements([inv.movements.last], note: 'Opening stock');
+    }
+  });
+}
+
+class OpeningLine {
+  final int itemId;
+  Rational qty = zero;
+  Rational? unitCost;
+  DateTime? expiry;
+  String batchNo = '';
+  OpeningLine(this.itemId);
 }

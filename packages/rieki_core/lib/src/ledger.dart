@@ -13,6 +13,11 @@ enum MovementType {
   returnIn,
   returnOut,
   reversal,
+
+  /// Stock already on the shelf when the business starts using Rieki.
+  /// A known cost (like a purchase) but never income or loss. Stored by
+  /// name — always append new values at the end.
+  opening,
 }
 
 bool _isInbound(MovementType t) => const {
@@ -20,6 +25,7 @@ bool _isInbound(MovementType t) => const {
       MovementType.productionIn,
       MovementType.adjustmentIn,
       MovementType.returnIn,
+      MovementType.opening,
     }.contains(t);
 
 class Lot {
@@ -185,7 +191,9 @@ class Inventory {
     for (var i = _movements.length - 1; i >= 0; i--) {
       final m = _movements[i];
       if (m.itemId != itemId || reversed.contains(m.seq)) continue;
-      if (m.type == MovementType.purchase || m.type == MovementType.productionIn) return m.value / m.qty;
+      if (m.type == MovementType.purchase || m.type == MovementType.productionIn || m.type == MovementType.opening) {
+        return m.value / m.qty;
+      }
     }
     return null;
   }

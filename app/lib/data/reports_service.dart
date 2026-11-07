@@ -69,6 +69,8 @@ class ReportsService {
       exp[e.category] = (exp[e.category] ?? zero) + e.amount;
     }
     final cns = returnsIn(p).toList();
+    // Purchase returns: freight share etc. not recovered from the supplier.
+    losses += sumOf(store.debitNotes.where((n) => p.contains(n.date)).map((n) => n.loss));
     return ProfitAndLoss(
       // Net of returns (credit notes dated in the period).
       sales: sumOf(sales.map((s) => s.taxable)) - sumOf(cns.map((c) => c.taxable)),
@@ -88,7 +90,9 @@ class ReportsService {
     final out =
         sumOf(salesIn(p).map((s) => s.cgst + s.sgst + s.igst)) -
         sumOf(returnsIn(p).map((c) => c.cgst + c.sgst + c.igst));
-    final inp = sumOf(store.purchaseBills.where((b) => !b.reversed && p.contains(b.billDate)).map((b) => b.gst));
+    final inp =
+        sumOf(store.purchaseBills.where((b) => !b.reversed && p.contains(b.billDate)).map((b) => b.gst)) -
+        sumOf(store.debitNotes.where((n) => p.contains(n.date)).map((n) => n.gst));
     return (out, inp);
   }
 

@@ -116,6 +116,16 @@ orders → one bill screen with a **channel** field; tracks credit (udhaar).
 - ✅ Stress test: 10 seeds × 300 random operations with invariants after each
   (found & fixed: quantity-scale mismatch stranding value in empty batches)
 
+## Purchase returns & opening position (2026-11-08)
+- ✅ Return to supplier from a bill's own batch → debit note (PDF), refund or
+  adjust; freight share not recovered shown as loss; input GST net
+- ✅ Opening stock screen (Stock → Opening stock; Home checklist step)
+- ✅ Customer opening dues (customer form; first ledger line)
+- ⏳ Supplier payables: what you owe suppliers, payments to suppliers, supplier
+  ledger (gap found while designing opening position)
+- ✅ Stress test extended (supplier returns, opening stock); device E2E covers
+  both through the screens
+
 ## Testing on device
 - `integration_test/full_flow_test.dart` — full journey on a real phone with a
   temporary DB. ALWAYS run with `--no-uninstall` (default uninstall = data loss).

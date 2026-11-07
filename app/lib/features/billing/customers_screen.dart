@@ -109,6 +109,7 @@ class _CustomerEditorState extends State<CustomerEditor> {
   late final gstin = TextEditingController(text: c?.gstin ?? '');
   late final address = TextEditingController(text: c?.address ?? '');
   late CustomerType type = c?.type ?? CustomerType.retail;
+  late Rational openingDue = c?.openingDue ?? zero;
   late String? stateCode = c?.stateCode ?? AppScope.read(context).business?.stateCode;
   String? gstinError, error;
 
@@ -132,6 +133,7 @@ class _CustomerEditorState extends State<CustomerEditor> {
       stateCode: Value(stateCode),
       address: Value(address.text.trim()),
       type: Value(g.isNotEmpty ? CustomerType.business : type),
+      openingDue: Value(openingDue),
     );
     int id;
     if (c == null) {
@@ -210,6 +212,13 @@ class _CustomerEditorState extends State<CustomerEditor> {
             maxLines: 2,
             decoration: const InputDecoration(labelText: 'Address'),
           ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              const Expanded(child: Text('Already owes you (before Rieki)')),
+              DecimalField(value: openingDue, prefix: '₹', width: 150, onChanged: (v) => openingDue = v),
+            ],
+          ),
         ],
       ),
     );
@@ -238,6 +247,9 @@ class CustomerLedger extends StatelessWidget {
       for (final p in store.payments.where((p) => p.customerId == customerId && !p.cancelled))
         (p.date, 'Paid · ${payLabel(p.mode)}${p.note.isNotEmpty ? ' · ${p.note}' : ''}', zero, p.amount, null),
     ]..sort((a, b) => a.$1.compareTo(b.$1));
+    if (c.openingDue != zero) {
+      entries.insert(0, (DateTime(2000), 'Opening balance (before Rieki)', c.openingDue, zero, null));
+    }
     var bal = zero;
     final rows = <Widget>[];
     for (final e in entries) {
@@ -249,7 +261,7 @@ class CustomerLedger extends StatelessWidget {
           contentPadding: EdgeInsets.zero,
           onTap: e.$5 == null ? null : () => showEditor(context, SaleDetail(saleId: e.$5!)),
           title: Text(e.$2),
-          subtitle: Text(fmtDate(e.$1)),
+          subtitle: Text(e.$1.year == 2000 ? 'before Rieki' : fmtDate(e.$1)),
           trailing: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.end,

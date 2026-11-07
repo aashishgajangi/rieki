@@ -93,6 +93,18 @@ void main() {
     expect(a.onHandValue('m'), zero); // no value stranded in an empty lot
   });
 
+  test('opening stock: known cost for planning, replays, and is inbound', () {
+    final inv = Inventory();
+    inv.receive(itemId: 'g', qty: d('2.5'), value: d('2497.50'), at: day(1), type: MovementType.opening);
+    expect(inv.onHand('g'), d('2.5'));
+    expect(inv.lastUnitCost('g'), d('999'));
+    inv.issue(itemId: 'g', qty: d('2.5'), at: day(2));
+    expect(inv.lastUnitCost('g'), d('999')); // still known after stock is used up
+    final b = Inventory.replay(infoOf(inv, ['g']), inv.movements);
+    expect(b.onHand('g'), zero);
+    expect(b.lastUnitCost('g'), d('999'));
+  });
+
   test('replay order follows seq, not list order', () {
     final a = Inventory();
     a.receive(itemId: 'x', qty: di(10), value: di(100), at: day(1));

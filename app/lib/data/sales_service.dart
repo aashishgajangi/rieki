@@ -296,7 +296,8 @@ class SalesService {
     final credited = sumOf(
       store.creditNotes.where((c) => c.customerId == customerId && c.refundMode == null).map((c) => c.total),
     );
-    return billed - paid - credited;
+    final opening = store.customers.where((c) => c.id == customerId).firstOrNull?.openingDue ?? zero;
+    return opening + billed - paid - credited;
   }
 
   Rational paidOnSale(int saleId) =>

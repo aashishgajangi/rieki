@@ -42,6 +42,13 @@ void main() {
 
   Future<void> tapText(WidgetTester t, String text, {bool last = false}) async {
     final f = find.text(text);
+    if (f.evaluate().isEmpty && find.byType(Scrollable).evaluate().isNotEmpty) {
+      // Off-screen in a lazy list: scroll down like a person until it appears.
+      FocusManager.instance.primaryFocus?.unfocus();
+      await settle(t, 300);
+      await t.scrollUntilVisible(f, 250, scrollable: find.byType(Scrollable).last, maxScrolls: 30);
+      await settle(t, 300);
+    }
     expect(f, findsWidgets, reason: 'looking for "$text"');
     await tapFinder(t, last ? f.last : f.first);
   }
@@ -86,7 +93,7 @@ void main() {
     await settle(t, 2000);
     expect(find.text('Namaste, E2E Bakery'), findsOneWidget);
     expect(find.text('Getting started'), findsOneWidget);
-    expect(find.text('2 of 6 done'), findsOneWidget);
+    expect(find.text('2 of 7 done'), findsOneWidget);
 
     // 2. Help sheet opens and closes
     await tapFinder(t, find.byTooltip('How does this work?').first);
@@ -99,6 +106,21 @@ void main() {
     await t.binding.handlePopRoute();
     await settle(t);
     expect(find.text('Getting started'), findsOneWidget);
+
+    // 3b. Opening stock through the screens: 5 kg sugar already on the shelf
+    await goTo(t, 'Stock');
+    await tapText(t, 'Opening stock');
+    await t.enterText(find.byType(TextField).first, 'Sugar'); // search, like a person would
+    await settle(t);
+    final sugarRow = find.ancestor(of: find.text('Sugar'), matching: find.byType(Card)).first;
+    await t.enterText(find.descendant(of: sugarRow, matching: find.byType(TextField)).first, '5');
+    await settle(t);
+    await tapText(t, 'Save 1');
+    await tapText(t, 'Save', last: true);
+    await settle(t, 1200);
+    expect(store.inventory.onHand('${store.items.firstWhere((i) => i.name == 'Sugar').id}'), di(5));
+    await t.binding.handlePopRoute(); // Stock → Home
+    await settle(t);
 
     // 4. Stock in via a purchase (service — UI entry is covered by other tests)
     final ids = {for (final i in store.items) i.name: i.id};
@@ -174,6 +196,25 @@ void main() {
     await t.binding.handlePopRoute();
     await settle(t);
     await t.binding.handlePopRoute();
+    await settle(t);
+
+    // 7c. Return 1 bag-worth of pouches to the supplier through the screens → debit note
+    await goTo(t, 'Purchase');
+    await tapFinder(t, find.textContaining('Cash purchase').first);
+    await tapFinder(t, find.byTooltip('Return to supplier'));
+    await t.scrollUntilVisible(find.text('Bread pouch'), 200, scrollable: find.byType(Scrollable).last);
+    await settle(t);
+    final pouchCard = find.ancestor(of: find.text('Bread pouch'), matching: find.byType(Card)).first;
+    await t.enterText(find.descendant(of: pouchCard, matching: find.byType(TextField)).first, '10');
+    await settle(t);
+    await tapText(t, 'Damaged');
+    await tapText(t, 'Save return');
+    await settle(t, 1500);
+    expect(find.textContaining('Debit note DN/${financialYear(DateTime.now())}/0001 saved'), findsOneWidget);
+    await tapText(t, 'Done');
+    await settle(t, 800);
+    expect(store.debitNotes.single.stockValue > zero, isTrue);
+    await t.binding.handlePopRoute(); // close bill detail
     await settle(t);
 
     // 8. Invoice PDF builds on the device (₹ font, amount in words)

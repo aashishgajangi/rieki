@@ -8,6 +8,7 @@ import '../../widgets/common.dart';
 import '../../widgets/help_texts.dart';
 import '../../data/backup_service.dart';
 import '../items/item_editor.dart';
+import '../stock/opening_stock_screen.dart';
 import '../items/set_price_dialog.dart';
 import '../production/production_screen.dart' show RunEditor;
 import '../purchase/purchase_screen.dart' show PurchaseEditor;
@@ -41,6 +42,13 @@ class DashboardScreen extends StatelessWidget {
         store.activeItems.any((i) => i.kind != ItemKind.manufactured),
         'Add item',
         () => showEditor(context, const ItemEditor()),
+      ),
+      _Step(
+        'Enter opening stock',
+        'What is on your shelf today, with its cost. Skip if you are starting with no stock.',
+        store.movements.any((m) => m.type == MovementType.opening) || store.purchaseBills.isNotEmpty,
+        'Enter stock',
+        () => push(const OpeningStockScreen()),
       ),
       if (pack.production)
         _Step(

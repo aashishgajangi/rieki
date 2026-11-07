@@ -239,3 +239,23 @@ smallest ratio is shown as "runs out first".
 Quantities are rounded to 6 dp when they enter the stock ledger, so what is
 calculated is exactly what the database stores (no value stranded in empty
 batches after restart).
+
+## R14. Opening position (starting with Rieki)
+- **Opening stock**: what is on the shelf on day one, with cost per unit and
+  expiry → movement type `opening`. A known cost (used for planning like a
+  purchase) but **never income or loss** in reports.
+- **Customer opening dues**: amount owed before Rieki; first line of the
+  ledger; included in dues.
+- Supplier opening dues / payables: not tracked yet (planned).
+
+## R15. Purchase returns (debit notes)
+- DN/FY/0001, gap-free. Goods leave **from that bill's own batch**, at that
+  batch's cost; returnable = min(bought − returned, still left in the batch).
+- Taxable and GST returned in proportion (exact-remainder rule as R13).
+- Supplier gives back taxable + GST. **Loss = stock value out − cost recovered**
+  (recovered = taxable, + GST when GST was part of cost) — usually the freight
+  share; shown under stock losses. Input GST in reports is net of debit notes.
+- A bill with supplier returns cannot be reversed.
+
+Golden R15: P1 bill, return 1 bag maida → refund ₹1,575.00 (1,500 + 75);
+stock out ₹1,523.4375 (50 kg × 30.46875); loss ₹23.4375 (freight share).

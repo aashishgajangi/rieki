@@ -6,6 +6,7 @@ import '../../data/store.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/help_texts.dart';
+import 'opening_stock_screen.dart';
 import '../../widgets/decimal_field.dart';
 
 /// Expiry warning window (days).
@@ -98,6 +99,13 @@ class _StockScreenState extends State<StockScreen> {
           help: Help.stock,
           title: 'Stock',
           subtitle: 'Live quantity, value and expiry — from every purchase and use',
+          action: OutlinedButton.icon(
+            onPressed: () =>
+                Navigator.of(context)
+                    .push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => const OpeningStockScreen())),
+            icon: const Icon(Icons.playlist_add),
+            label: const Text('Opening stock'),
+          ),
         ),
         const SizedBox(height: 16),
         Wrap(
@@ -208,6 +216,7 @@ String movementLabel(MovementType t) => switch (t) {
   MovementType.returnIn => 'Returned in',
   MovementType.returnOut => 'Returned to supplier',
   MovementType.reversal => 'Reversal',
+  MovementType.opening => 'Opening stock',
 };
 
 /// One item: batches, history, count, write-off.

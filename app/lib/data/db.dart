@@ -279,6 +279,9 @@ class Customers extends Table {
   TextColumn get type => textEnum<CustomerType>()();
   TextColumn get notes => text().withDefault(const Constant(''))();
   BoolColumn get archived => boolean().withDefault(const Constant(false))();
+
+  /// Amount the customer already owed before using Rieki (schema v11).
+  TextColumn get openingDue => text().map(_r).withDefault(const Constant('0'))();
 }
 
 @DataClassName('SaleRow')
@@ -421,6 +424,44 @@ class CreditNoteLines extends Table {
   BoolColumn get restocked => boolean()();
 }
 
+// ---------------- Purchase returns / debit notes (schema v11) ----------------
+
+@DataClassName('DebitNoteRow')
+class DebitNotes extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get noteNo => text().unique()();
+  DateTimeColumn get date => dateTime()();
+  IntColumn get billId => integer().references(PurchaseBills, #id)();
+  IntColumn get supplierId => integer().nullable().references(Suppliers, #id)();
+  TextColumn get taxable => text().map(_r)();
+  TextColumn get gst => text().map(_r)();
+
+  /// Amount the supplier gives back (taxable + GST, rounded to paise).
+  TextColumn get total => text().map(_r)();
+
+  /// Stock value that left (landed cost, incl. freight share).
+  TextColumn get stockValue => text().map(_r)();
+
+  /// stockValue − cost recovered (usually the freight share): a loss.
+  TextColumn get loss => text().map(_r)();
+  TextColumn get settlement => text().withDefault(const Constant('refund'))();
+  TextColumn get reason => text().withDefault(const Constant(''))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+@DataClassName('DebitNoteLineRow')
+class DebitNoteLines extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get noteId => integer().references(DebitNotes, #id)();
+  IntColumn get billLineId => integer().references(PurchaseBillLines, #id)();
+  IntColumn get itemId => integer().references(Items, #id)();
+  TextColumn get qty => text().map(_r)();
+  TextColumn get stockQty => text().map(_r)();
+  TextColumn get taxable => text().map(_r)();
+  TextColumn get gst => text().map(_r)();
+  TextColumn get stockValue => text().map(_r)();
+}
+
 @DriftDatabase(
   tables: [
     Businesses,
@@ -445,6 +486,8 @@ class CreditNoteLines extends Table {
     SalesChannels,
     CreditNotes,
     CreditNoteLines,
+    DebitNotes,
+    DebitNoteLines,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -487,7 +530,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
   /// add a column only if it is not there yet.
@@ -513,6 +556,11 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
+      }
+      if (from < 11) {
+        await m.createTable(debitNotes);
+        await m.createTable(debitNoteLines);
+        if (from >= 6) await _addColumnIfMissing(m, customers, customers.openingDue);
       }
       if (from < 10) {
         await m.createTable(creditNotes);
