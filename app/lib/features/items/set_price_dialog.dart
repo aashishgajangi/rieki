@@ -1,0 +1,126 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/material.dart';
+import 'package:rieki_core/rieki_core.dart';
+
+import '../../data/db.dart';
+import '../../data/store.dart';
+import '../../theme.dart';
+import '../../widgets/decimal_field.dart';
+
+/// Current full cost per stock unit (recipe cost + overhead, or purchase cost).
+Rational? fullCostOf(RiekiStore store, ItemRow item) {
+  try {
+    final f = store.formulaForItem(item.id);
+    if (f != null) return FormulaCoster(store).unitCostOf('${item.id}') + f.overheadPerUnit;
+    return store.purchasedUnitCost('${item.id}');
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Quick "what should I charge?" box. Returns true when a price was saved.
+Future<bool?> showSetPrice(BuildContext context, RiekiStore store, ItemRow item) => showDialog<bool>(
+  context: context,
+  builder: (_) => _SetPriceDialog(store: store, item: item),
+);
+
+class _SetPriceDialog extends StatefulWidget {
+  final RiekiStore store;
+  final ItemRow item;
+  const _SetPriceDialog({required this.store, required this.item});
+  @override
+  State<_SetPriceDialog> createState() => _SetPriceDialogState();
+}
+
+class _SetPriceDialogState extends State<_SetPriceDialog> {
+  late Rational? price = widget.item.salePrice;
+  int gen = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final item = widget.item;
+    final cost = fullCostOf(widget.store, item);
+    final gst = widget.store.salesSvc.chargesGst;
+    final u = item.stockUnit;
+    return AlertDialog(
+      title: Text('Selling price · ${item.name}'),
+      content: SizedBox(
+        width: 400,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              cost == null ? 'Cost not known yet (add a recipe or purchase).' : 'Your cost: ${inr(cost)} per $u',
+              style: t.textTheme.titleSmall,
+            ),
+            if (cost != null) ...[
+              const SizedBox(height: 10),
+              const Text('Pick a profit margin:'),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final m in [20, 30, 40, 50])
+                    Builder(
+                      builder: (_) {
+                        final p = ceilToStep(priceForMargin(cost, di(m)), one);
+                        return ActionChip(
+                          label: Text('$m% → ${inr(p)}'),
+                          onPressed: () => setState(() {
+                            price = p;
+                            gen++;
+                          }),
+                        );
+                      },
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(child: Text(gst ? 'Price per $u (before GST)' : 'Price per $u')),
+                DecimalField.optional(
+                  key: ValueKey(gen),
+                  value: price,
+                  prefix: '₹',
+                  width: 140,
+                  onOptionalChanged: (v) => setState(() => price = v),
+                ),
+              ],
+            ),
+            if (price != null && price! > zero) ...[
+              const SizedBox(height: 8),
+              if (gst)
+                Text(
+                  'Customer pays ${inr(roundMoney(price! * (one + pct(item.gstRate))))} incl. ${qtyText(item.gstRate)}% GST',
+                ),
+              if (cost != null)
+                Text(
+                  'Profit ${inr(price! - cost)} per $u (${fixed(marginPctOf(price!, cost), 1)}% margin)',
+                  style: TextStyle(color: price! >= cost ? RiekiColors.profit : RiekiColors.loss),
+                ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: price == null || price! <= zero
+              ? null
+              : () async {
+                  await (widget.store.db.update(
+                    widget.store.db.items,
+                  )..where((i) => i.id.equals(item.id))).write(ItemsCompanion(salePrice: Value(price)));
+                  if (context.mounted) Navigator.pop(context, true);
+                },
+          child: const Text('Save price'),
+        ),
+      ],
+    );
+  }
+}

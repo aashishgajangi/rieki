@@ -5,6 +5,7 @@ import '../../data/db.dart';
 import '../../data/store.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/help_texts.dart';
 import '../../widgets/decimal_field.dart';
 
 /// Expiry warning window (days).
@@ -93,7 +94,11 @@ class _StockScreenState extends State<StockScreen> {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        const PageHeader(title: 'Stock', subtitle: 'Live quantity, value and expiry — from every purchase and use'),
+        PageHeader(
+          help: Help.stock,
+          title: 'Stock',
+          subtitle: 'Live quantity, value and expiry — from every purchase and use',
+        ),
         const SizedBox(height: 16),
         Wrap(
           spacing: 12,

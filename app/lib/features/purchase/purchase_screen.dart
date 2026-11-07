@@ -7,6 +7,7 @@ import '../../data/stock_service.dart';
 import '../../data/store.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/help_texts.dart';
 import '../../widgets/decimal_field.dart';
 import 'qr_scan.dart';
 
@@ -24,6 +25,7 @@ class PurchaseScreen extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       children: [
         PageHeader(
+          help: Help.purchase,
           title: 'Purchases',
           subtitle: 'Every bill adds stock at its true landed cost',
           action: FilledButton.icon(onPressed: openNew, icon: const Icon(Icons.add), label: const Text('New purchase')),

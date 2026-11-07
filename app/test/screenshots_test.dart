@@ -229,6 +229,7 @@ void main() {
 
   testWidgets('phone', (tester) async {
     final store = await pumpApp(tester, size: const Size(400, 860));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/07a_phone_home.png'));
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.byIcon(Icons.more_horiz)));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.descendant(of: find.byType(ListTile), matching: find.text('Recipes')));

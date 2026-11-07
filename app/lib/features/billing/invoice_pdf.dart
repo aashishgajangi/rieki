@@ -6,7 +6,6 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:rieki_core/rieki_core.dart';
 
-
 import '../../data/store.dart';
 
 pw.ThemeData? _theme;

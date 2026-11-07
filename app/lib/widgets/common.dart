@@ -5,7 +5,10 @@ class PageHeader extends StatelessWidget {
   final String title;
   final String subtitle;
   final Widget? action;
-  const PageHeader({super.key, required this.title, required this.subtitle, this.action});
+
+  /// Plain-language help shown from a "?" button next to the title.
+  final List<(String, String)>? help;
+  const PageHeader({super.key, required this.title, required this.subtitle, this.action, this.help});
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +23,18 @@ class PageHeader extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(title, style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(title, style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
+                if (help != null)
+                  IconButton(
+                    tooltip: 'How does this work?',
+                    onPressed: () => showHelp(context, title, help!),
+                    icon: Icon(Icons.help_outline, color: t.colorScheme.primary),
+                  ),
+              ],
+            ),
             const SizedBox(height: 2),
             Text(subtitle, style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
           ],
@@ -177,3 +191,58 @@ class Banner2 extends StatelessWidget {
     );
   }
 }
+
+/// Bottom sheet with simple step-by-step help.
+Future<void> showHelp(BuildContext context, String title, List<(String, String)> points) => showModalBottomSheet(
+  context: context,
+  isScrollControlled: true,
+  showDragHandle: true,
+  builder: (c) {
+    final t = Theme.of(c);
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(c).height * 0.8),
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          children: [
+            Row(
+              children: [
+                Icon(Icons.lightbulb_outline, color: t.colorScheme.tertiary),
+                const SizedBox(width: 8),
+                Text(title, style: t.textTheme.titleLarge),
+              ],
+            ),
+            const SizedBox(height: 12),
+            for (final (i, (head, body)) in points.indexed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CircleAvatar(
+                      radius: 12,
+                      backgroundColor: t.colorScheme.primaryContainer,
+                      child: Text('${i + 1}', style: TextStyle(fontSize: 12, color: t.colorScheme.onPrimaryContainer)),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(head, style: t.textTheme.titleSmall),
+                          const SizedBox(height: 2),
+                          Text(body, style: t.textTheme.bodyMedium),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Got it')),
+          ],
+        ),
+      ),
+    );
+  },
+);

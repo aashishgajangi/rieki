@@ -52,6 +52,17 @@ List<_Destination> _destinations(RiekiStore store) => [
   _Destination('Settings', Icons.settings_outlined, Icons.settings, (_) => const SettingsScreen()),
 ];
 
+/// Lets any screen switch the main section, e.g. ShellNav.go(context, 'Billing').
+class ShellNav extends InheritedWidget {
+  final void Function(String label) go_;
+  const ShellNav({super.key, required this.go_, required super.child});
+
+  static void go(BuildContext context, String label) => context.getInheritedWidgetOfExactType<ShellNav>()?.go_(label);
+
+  @override
+  bool updateShouldNotify(ShellNav old) => false;
+}
+
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
   @override
@@ -67,7 +78,18 @@ class _AppShellState extends State<AppShell> {
     final dests = _destinations(store);
     if (_index >= dests.length) _index = 0;
     final wide = MediaQuery.sizeOf(context).width >= 840;
-    final body = KeyedSubtree(key: ValueKey(_index), child: dests[_index].builder(context));
+    void go(String label) {
+      final i = dests.indexWhere((d) => d.label == label);
+      if (i >= 0) setState(() => _index = i);
+    }
+
+    final body = ShellNav(
+      go_: go,
+      child: KeyedSubtree(
+        key: ValueKey(_index),
+        child: Builder(builder: dests[_index].builder),
+      ),
+    );
     final scheme = Theme.of(context).colorScheme;
 
     if (!wide) {

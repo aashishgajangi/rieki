@@ -6,7 +6,9 @@ import '../../data/sales_service.dart';
 import '../../data/store.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/help_texts.dart';
 import '../../widgets/decimal_field.dart';
+import '../items/set_price_dialog.dart';
 import 'customers_screen.dart' show CustomerEditor;
 import 'invoice_pdf.dart';
 import 'sales_list.dart';
@@ -156,6 +158,11 @@ class _BillingScreenState extends State<BillingScreen> {
       appBar: AppBar(
         title: const Text('Billing'),
         actions: [
+          IconButton(
+            tooltip: 'How does this work?',
+            onPressed: () => showHelp(context, 'Billing', Help.billing),
+            icon: const Icon(Icons.help_outline),
+          ),
           TextButton.icon(
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SalesListScreen())),
             icon: const Icon(Icons.receipt_long_outlined),
@@ -186,7 +193,18 @@ class _BillingScreenState extends State<BillingScreen> {
       for (final i in (wide ? shown : shown.take(query.isEmpty ? 6 : 12)))
         ListTile(
           dense: true,
-          onTap: () => _add(store, i),
+          onTap: () async {
+            // No price yet → set it right here instead of sending the user away.
+            if (i.salePrice == null) {
+              final ok = await showSetPrice(context, store, i);
+              if (ok != true || !mounted) return;
+              await Future<void>.delayed(const Duration(milliseconds: 50));
+              final fresh = store.item(i.id);
+              if (fresh != null && mounted) _add(store, fresh);
+              return;
+            }
+            _add(store, i);
+          },
           title: Text(i.name),
           subtitle: Text(
             'stock ${qtyText(store.inventory.onHand('${i.id}'))} ${i.stockUnit}',
@@ -194,7 +212,7 @@ class _BillingScreenState extends State<BillingScreen> {
           ),
           trailing: Text(
             i.salePrice == null
-                ? 'no price'
+                ? 'set price'
                 : '${inr(store.salesSvc.defaultPrice(i, i.stockUnit, includeTax: draft.pricesIncludeTax)!)}/${i.stockUnit}',
             style: tabular.copyWith(color: i.salePrice == null ? t.colorScheme.error : null),
           ),

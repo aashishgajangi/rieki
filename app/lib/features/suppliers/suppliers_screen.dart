@@ -5,6 +5,7 @@ import 'package:rieki_core/rieki_core.dart';
 import '../../data/db.dart';
 import '../../data/store.dart';
 import '../../widgets/common.dart';
+import '../../widgets/help_texts.dart';
 
 class SuppliersScreen extends StatelessWidget {
   const SuppliersScreen({super.key});
@@ -18,6 +19,7 @@ class SuppliersScreen extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       children: [
         PageHeader(
+          help: Help.suppliers,
           title: 'Suppliers',
           subtitle: 'Who you buy from, their GST state and delivery time',
           action: FilledButton.icon(

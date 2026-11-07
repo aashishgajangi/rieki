@@ -5,6 +5,7 @@ import '../../data/db.dart';
 import '../../data/store.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/help_texts.dart';
 import 'item_editor.dart';
 
 String kindLabel(ItemKind k) => switch (k) {
@@ -38,6 +39,7 @@ class _ItemsScreenState extends State<ItemsScreen> {
       padding: const EdgeInsets.all(24),
       children: [
         PageHeader(
+          help: Help.items,
           title: 'Items',
           subtitle: 'Raw materials, packing, semi-finished and finished goods',
           action: FilledButton.icon(

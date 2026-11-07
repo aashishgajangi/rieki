@@ -204,7 +204,7 @@ class _ItemEditorState extends State<ItemEditor> {
               decoration: const InputDecoration(labelText: 'Category'),
             ),
           ),
-          section('Units'),
+          section('Unit & price'),
           DropdownButtonFormField<String>(
             initialValue: stockUnit,
             decoration: const InputDecoration(
@@ -215,76 +215,25 @@ class _ItemEditorState extends State<ItemEditor> {
             onChanged: (v) => setState(() => stockUnit = v!),
           ),
           const SizedBox(height: 12),
-          for (final (i, c) in convs.indexed)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                children: [
-                  DecimalField(value: c.fromQty, allowZero: false, width: 64, onChanged: (v) => c.fromQty = v),
-                  const SizedBox(width: 6),
-                  SizedBox(
-                    width: 90,
-                    child: TextFormField(
-                      initialValue: c.fromUnit,
-                      decoration: const InputDecoration(hintText: 'bag / l'),
-                      onChanged: (v) => c.fromUnit = v,
-                    ),
-                  ),
-                  const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Text('=')),
-                  DecimalField(value: c.toQty, allowZero: false, width: 80, onChanged: (v) => c.toQty = v),
-                  const SizedBox(width: 6),
-                  DropdownButton<String>(
-                    value: c.toUnit,
-                    underline: const SizedBox(),
-                    items: [for (final u in Units.all) DropdownMenuItem(value: u.code, child: Text(u.code))],
-                    onChanged: (v) => setState(() => c.toUnit = v!),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: () => setState(() => convs.removeAt(i)),
-                    icon: const Icon(Icons.close, size: 18),
-                  ),
-                ],
+          if (_buys)
+            Row(
+              children: [
+                Expanded(
+                  child: Text('Cost per $stockUnit\n(until you enter a purchase bill)', style: t.textTheme.bodyMedium),
+                ),
+                DecimalField.optional(value: stdCost, prefix: '₹', width: 130, onOptionalChanged: (v) => stdCost = v),
+              ],
+            ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Text('Selling price per $stockUnit (before GST, optional)', style: t.textTheme.bodyMedium),
               ),
-            ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => setState(() => convs.add(_ConvDraft(one, '', one, stockUnit))),
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Add conversion (1 bag = 50 kg, 1 l = 0.92 kg…)'),
-            ),
-          ),
-          section('Tracking'),
-          SegmentedButton<Tracking>(
-            segments: [
-              const ButtonSegment(value: Tracking.none, label: Text('Simple')),
-              const ButtonSegment(value: Tracking.batch, label: Text('Batch / lot')),
-              if (pack.serials) const ButtonSegment(value: Tracking.serial, label: Text('Serial no.')),
+              DecimalField.optional(value: salePrice, prefix: '₹', width: 130, onOptionalChanged: (v) => salePrice = v),
             ],
-            selected: {tracking},
-            onSelectionChanged: (s) => setState(() => tracking = s.first),
           ),
-          if (pack.expiry)
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Track expiry'),
-              subtitle: const Text('Older expiry is used first; alerts before it expires'),
-              value: expiry,
-              onChanged: (v) => setState(() => expiry = v),
-            ),
-          if (pack.expiry && expiry)
-            _IntField(label: 'Shelf life (days)', value: shelfLife, onChanged: (v) => shelfLife = v),
-          if (pack.warranty)
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Track warranty'),
-              value: warranty,
-              onChanged: (v) => setState(() => warranty = v),
-            ),
-          if (pack.warranty && warranty)
-            _IntField(label: 'Warranty (months)', value: warrantyMonths, onChanged: (v) => warrantyMonths = v),
-          section('Tax & price'),
+          const SizedBox(height: 12),
           Row(
             children: [
               const Text('GST'),
@@ -306,30 +255,96 @@ class _ItemEditorState extends State<ItemEditor> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: hsn,
-            decoration: const InputDecoration(labelText: 'HSN code (optional)'),
-          ),
-          const SizedBox(height: 12),
-          if (_buys)
-            Row(
+          if (pack.expiry)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Track expiry'),
+              subtitle: const Text('Older expiry is used first; alerts before it expires'),
+              value: expiry,
+              onChanged: (v) => setState(() => expiry = v),
+            ),
+          if (pack.expiry && expiry)
+            _IntField(label: 'Shelf life (days)', value: shelfLife, onChanged: (v) => shelfLife = v),
+          if (pack.warranty)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Track warranty'),
+              value: warranty,
+              onChanged: (v) => setState(() => warranty = v),
+            ),
+          if (pack.warranty && warranty)
+            _IntField(label: 'Warranty (months)', value: warrantyMonths, onChanged: (v) => warrantyMonths = v),
+          const SizedBox(height: 8),
+          Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: EdgeInsets.zero,
+              initiallyExpanded: convs.isNotEmpty || hsn.text.isNotEmpty || tracking == Tracking.serial,
+              title: Text('More options', style: t.textTheme.titleSmall?.copyWith(color: t.colorScheme.primary)),
+              subtitle: const Text('Bag/box conversions, batch tracking, HSN code'),
+              expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: Text(
-                    'Cost per $stockUnit\n(used until purchases are recorded)',
-                    style: t.textTheme.bodyMedium,
+                const SizedBox(height: 12),
+                for (final (i, c) in convs.indexed)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: [
+                        DecimalField(value: c.fromQty, allowZero: false, width: 64, onChanged: (v) => c.fromQty = v),
+                        const SizedBox(width: 6),
+                        SizedBox(
+                          width: 90,
+                          child: TextFormField(
+                            initialValue: c.fromUnit,
+                            decoration: const InputDecoration(hintText: 'bag / l'),
+                            onChanged: (v) => c.fromUnit = v,
+                          ),
+                        ),
+                        const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Text('=')),
+                        DecimalField(value: c.toQty, allowZero: false, width: 80, onChanged: (v) => c.toQty = v),
+                        const SizedBox(width: 6),
+                        DropdownButton<String>(
+                          value: c.toUnit,
+                          underline: const SizedBox(),
+                          items: [for (final u in Units.all) DropdownMenuItem(value: u.code, child: Text(u.code))],
+                          onChanged: (v) => setState(() => c.toUnit = v!),
+                        ),
+                        const Spacer(),
+                        IconButton(
+                          onPressed: () => setState(() => convs.removeAt(i)),
+                          icon: const Icon(Icons.close, size: 18),
+                        ),
+                      ],
+                    ),
+                  ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => setState(() => convs.add(_ConvDraft(one, '', one, stockUnit))),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Add conversion (1 bag = 50 kg, 1 l = 0.92 kg…)'),
                   ),
                 ),
-                DecimalField.optional(value: stdCost, prefix: '₹', width: 130, onOptionalChanged: (v) => stdCost = v),
+                const SizedBox(height: 12),
+                const Text('Tracking'),
+                const SizedBox(height: 6),
+                SegmentedButton<Tracking>(
+                  segments: [
+                    const ButtonSegment(value: Tracking.none, label: Text('Simple')),
+                    const ButtonSegment(value: Tracking.batch, label: Text('Batch / lot')),
+                    if (pack.serials) const ButtonSegment(value: Tracking.serial, label: Text('Serial no.')),
+                  ],
+                  selected: {tracking},
+                  onSelectionChanged: (s) => setState(() => tracking = s.first),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: hsn,
+                  decoration: const InputDecoration(labelText: 'HSN code (optional)'),
+                ),
               ],
             ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(child: Text('Selling price per $stockUnit (ex-GST, optional)', style: t.textTheme.bodyMedium)),
-              DecimalField.optional(value: salePrice, prefix: '₹', width: 130, onOptionalChanged: (v) => salePrice = v),
-            ],
           ),
         ],
       ),

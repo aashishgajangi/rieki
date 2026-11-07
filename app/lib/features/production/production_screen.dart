@@ -6,6 +6,7 @@ import '../../data/production_service.dart';
 import '../../data/store.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/help_texts.dart';
 import '../../widgets/decimal_field.dart';
 import '../recipes/recipe_costing_screen.dart' show explainError;
 import '../stock/stock_screen.dart' show expiryText, expiryColor;
@@ -36,6 +37,7 @@ class ProductionScreen extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       children: [
         PageHeader(
+          help: Help.production,
           title: 'Production',
           subtitle: 'Make a ${term.toLowerCase()}: ingredients leave stock, finished goods arrive at true cost',
           action: FilledButton.icon(

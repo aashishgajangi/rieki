@@ -6,6 +6,7 @@ import '../../data/db.dart';
 import '../../data/store.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/help_texts.dart';
 import '../../widgets/decimal_field.dart';
 import 'cost_cards.dart';
 
@@ -44,6 +45,7 @@ class _RecipeCostingScreenState extends State<RecipeCostingScreen> {
     final f = formulas.where((x) => x.id == selectedId).firstOrNull ?? formulas.firstOrNull;
 
     final header = PageHeader(
+      help: Help.recipes,
       title: '$term costing',
       subtitle: 'Change any quantity, wastage or cost — every number updates instantly.',
       action: FilledButton.icon(

@@ -1,78 +1,193 @@
 import 'package:flutter/material.dart';
-
 import 'package:rieki_core/rieki_core.dart';
 
 import '../../data/store.dart';
+import '../../shell.dart' show ShellNav;
+import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/help_texts.dart';
+import '../items/item_editor.dart';
+import '../items/set_price_dialog.dart';
+import '../production/production_screen.dart' show RunEditor;
+import '../purchase/purchase_screen.dart' show PurchaseEditor;
 
-/// Placeholder dashboard. Real figures arrive once the database lands (M1+).
+/// One step of the getting-started checklist.
+class _Step {
+  final String title;
+  final String why;
+  final bool done;
+  final String action;
+  final VoidCallback onTap;
+  const _Step(this.title, this.why, this.done, this.action, this.onTap);
+}
+
+/// Home: what to do next, quick actions, and today's numbers.
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context);
     final store = AppScope.of(context);
-    // Two columns on phones, fixed-width tiles on larger screens.
-    final screenW = MediaQuery.sizeOf(context).width;
-    final tileWidth = screenW < 600 ? (screenW - 48 - 16) / 2 : 240.0;
-    final tiles = [
-      ('Items', '${store.activeItems.length}', Icons.category_outlined),
-      ('${store.pack.formulaTerm}s', '${store.formulas.length}', Icons.science_outlined),
-      ('Suppliers', '${store.suppliers.length}', Icons.local_shipping_outlined),
-      ('Today\'s sales', '—', Icons.receipt_long_outlined),
-      (
-        'Stock value',
-        inr(sumOf(store.activeItems.map((i) => store.inventory.onHandValue('${i.id}')))),
-        Icons.inventory_2_outlined,
+    final pack = store.pack;
+    void push(Widget w) => Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => w));
+    void go(String label) => ShellNav.go(context, label);
+
+    final products = store.activeItems.where((i) => i.kind != ItemKind.purchased).toList();
+    final steps = <_Step>[
+      _Step(
+        'Add your raw materials',
+        'Maida, ghee, sugar, pouches… with their cost per kg / piece.',
+        store.activeItems.any((i) => i.kind != ItemKind.manufactured),
+        'Add item',
+        () => showEditor(context, const ItemEditor()),
       ),
-      (
-        'Expiring in 7 days',
-        '${store.activeItems.where((i) {
-          final e = store.nearestExpiry(i.id);
-          return e != null && daysFromToday(e) <= 7;
-        }).length}',
-        Icons.schedule_outlined,
+      if (pack.production)
+        _Step(
+          'Create a ${pack.formulaTerm.toLowerCase()}',
+          'Ingredients for one batch → Rieki shows the real cost per kg and per piece.',
+          store.formulas.isNotEmpty,
+          'Open ${pack.formulaTerm.toLowerCase()}s',
+          () => go('${pack.formulaTerm}s'),
+        ),
+      _Step(
+        'Enter a purchase bill',
+        'Your stock and true costs come from real bills (freight included).',
+        store.purchaseBills.any((b) => !b.reversed),
+        'New purchase',
+        () => push(const PurchaseEditor()),
+      ),
+      if (pack.production)
+        _Step(
+          'Record a production ${pack.runTerm.toLowerCase()}',
+          'What you used and what came out — finished goods go into stock.',
+          store.runs.any((r) => !r.reversed),
+          'Record ${pack.runTerm.toLowerCase()}',
+          store.formulas.isEmpty ? () => go('${pack.formulaTerm}s') : () => push(const RunEditor()),
+        ),
+      _Step(
+        'Set selling prices',
+        'Pick a margin — Rieki suggests the price from your cost.',
+        products.isNotEmpty && products.every((i) => i.salePrice != null),
+        'Set price',
+        () async {
+          final next = products.where((i) => i.salePrice == null).firstOrNull;
+          if (next != null) {
+            await showSetPrice(context, store, next);
+          } else {
+            go('Items');
+          }
+        },
+      ),
+      _Step(
+        'Make your first bill',
+        'Sell, share the bill on WhatsApp, and see your profit.',
+        store.sales.isNotEmpty,
+        'Open billing',
+        () => go('Billing'),
       ),
     ];
+    final doneCount = steps.where((s) => s.done).length;
+    final allDone = doneCount == steps.length;
+
+    // Today
+    final now = DateTime.now();
+    bool isToday(DateTime d) => d.year == now.year && d.month == now.month && d.day == now.day;
+    final todays = store.sales.where((s) => !s.cancelled && isToday(s.date)).toList();
+    final todaySales = sumOf(todays.map((s) => s.total));
+    final todayProfit = sumOf(todays.map((s) => s.taxable - s.costOfGoods));
+    final toCollect = sumOf(store.customers.map((c) => maxR(store.salesSvc.outstanding(c.id), zero)));
+    final expiring = store.activeItems.where((i) {
+      final e = store.nearestExpiry(i.id);
+      return e != null && daysFromToday(e) <= 7;
+    }).length;
+
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final quick = _QuickActions(
+      actions: [
+        ('New bill', Icons.point_of_sale, () => go('Billing')),
+        if (pack.production)
+          (
+            'Record ${pack.runTerm.toLowerCase()}',
+            Icons.precision_manufacturing,
+            store.formulas.isEmpty ? () => go('${pack.formulaTerm}s') : () => push(const RunEditor()),
+          ),
+        ('New purchase', Icons.receipt_long, () => push(const PurchaseEditor())),
+        ('Money received', Icons.payments, () => go('Customers')),
+      ],
+    );
+    final today = _TodayPanel(
+      tiles: [
+        ('Today\'s sales', inr(todaySales), '${todays.length} bills', null, () => go('Billing')),
+        ('Today\'s profit', inr(todayProfit), 'after cost of goods', RiekiColors.profit, null),
+        (
+          'To collect',
+          inr(toCollect),
+          'credit given',
+          toCollect > zero ? RiekiColors.loss : null,
+          () => go('Customers'),
+        ),
+        ('Expiring ≤ 7 days', '$expiring', 'items', expiring > 0 ? Colors.deepOrange : null, () => go('Stock')),
+      ],
+    );
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(wide ? 28 : 16),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Namaste, ${store.business?.name ?? ''}',
-            style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
+          PageHeader(
+            title: 'Namaste, ${store.business?.name ?? ''}',
+            subtitle: allDone ? 'Here is your business today.' : 'Let\'s set up Rieki together — one step at a time.',
+            help: Help.home,
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Your business at a glance. Live numbers appear once purchases and sales are recorded.',
-            style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 20),
-          Wrap(
-            spacing: 16,
-            runSpacing: 16,
-            children: [
-              for (final (label, value, icon) in tiles)
-                SizedBox(
-                  width: tileWidth,
-                  child: Card(
+          const SizedBox(height: 18),
+          quick,
+          const SizedBox(height: 18),
+          if (!allDone) ...[_Checklist(steps: steps, done: doneCount), const SizedBox(height: 18)],
+          today,
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickActions extends StatelessWidget {
+  final List<(String, IconData, VoidCallback)> actions;
+  const _QuickActions({required this.actions});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return LayoutBuilder(
+      builder: (context, c) {
+        final perRow = c.maxWidth < 600 ? 2 : actions.length;
+        final w = (c.maxWidth - 12 * (perRow - 1)) / perRow;
+        return Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            for (final (i, (label, icon, onTap)) in actions.indexed)
+              SizedBox(
+                width: w,
+                height: 92,
+                child: Material(
+                  color: i == 0 ? t.colorScheme.primary : t.colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(18),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: onTap,
                     child: Padding(
-                      padding: const EdgeInsets.all(18),
+                      padding: const EdgeInsets.all(14),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Icon(icon, color: t.colorScheme.primary),
-                          const SizedBox(height: 12),
-                          Text(label, style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-                          const SizedBox(height: 4),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              value,
-                              style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+                          Icon(icon, color: i == 0 ? t.colorScheme.onPrimary : t.colorScheme.onPrimaryContainer),
+                          Text(
+                            label,
+                            style: t.textTheme.titleSmall?.copyWith(
+                              color: i == 0 ? t.colorScheme.onPrimary : t.colorScheme.onPrimaryContainer,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
@@ -80,10 +195,155 @@ class DashboardScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-            ],
-          ),
-        ],
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _Checklist extends StatelessWidget {
+  final List<_Step> steps;
+  final int done;
+  const _Checklist({required this.steps, required this.done});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final next = steps.indexWhere((s) => !s.done);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.flag_outlined, color: t.colorScheme.primary),
+                const SizedBox(width: 8),
+                Expanded(child: Text('Getting started', style: t.textTheme.titleMedium)),
+                Text('$done of ${steps.length} done', style: t.textTheme.labelLarge),
+              ],
+            ),
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(value: done / steps.length, minHeight: 6),
+            ),
+            const SizedBox(height: 8),
+            for (final (i, s) in steps.indexed)
+              Container(
+                margin: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  color: i == next ? t.colorScheme.primaryContainer.withValues(alpha: 0.45) : null,
+                  border: Border.all(
+                    color: i == next ? t.colorScheme.primary : t.colorScheme.outlineVariant.withValues(alpha: 0.6),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    s.done
+                        ? const Icon(Icons.check_circle, color: RiekiColors.profit)
+                        : CircleAvatar(
+                            radius: 12,
+                            backgroundColor: i == next ? t.colorScheme.primary : t.colorScheme.outlineVariant,
+                            child: Text(
+                              '${i + 1}',
+                              style: TextStyle(fontSize: 12, color: i == next ? t.colorScheme.onPrimary : null),
+                            ),
+                          ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.title,
+                            style: t.textTheme.titleSmall?.copyWith(
+                              decoration: s.done ? TextDecoration.lineThrough : null,
+                              color: s.done ? t.colorScheme.onSurfaceVariant : null,
+                            ),
+                          ),
+                          if (!s.done) Text(s.why, style: t.textTheme.bodySmall),
+                        ],
+                      ),
+                    ),
+                    if (!s.done)
+                      i == next
+                          ? FilledButton(onPressed: s.onTap, child: Text(s.action))
+                          : TextButton(onPressed: s.onTap, child: Text(s.action)),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+class _TodayPanel extends StatelessWidget {
+  final List<(String, String, String, Color?, VoidCallback?)> tiles;
+  const _TodayPanel({required this.tiles});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return LayoutBuilder(
+      builder: (context, c) {
+        final perRow = c.maxWidth < 600 ? 2 : 4;
+        final w = (c.maxWidth - 12 * (perRow - 1)) / perRow;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Today', style: t.textTheme.titleMedium),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final (label, value, sub, color, onTap) in tiles)
+                  SizedBox(
+                    width: w,
+                    child: Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: onTap,
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                label,
+                                style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                              ),
+                              const SizedBox(height: 4),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  value,
+                                  style: t.textTheme.headlineSmall
+                                      ?.merge(tabular)
+                                      .copyWith(fontWeight: FontWeight.w700, color: color),
+                                ),
+                              ),
+                              Text(sub, style: t.textTheme.bodySmall),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 }

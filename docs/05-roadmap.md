@@ -70,6 +70,17 @@ orders → one bill screen with a **channel** field; tracks credit (udhaar).
 - ○ M4d advance orders/bookings; per-channel price lists (Swiggy/Zomato)
 - ○ Sales returns (credit notes); edit business address/phone for invoices
 
+## UX pass 1 (2026-11-07) — owner: "onboarding and UI need to be best"
+- ✅ Home: quick actions (bill, batch, purchase, money received), getting-
+  started checklist with "do it" buttons, Today panel (sales, profit, to
+  collect, expiring)
+- ✅ "?" help on every screen in plain language (lib/widgets/help_texts.dart,
+  ready for Hindi/Marathi)
+- ✅ Set price from Billing/Home with margin suggestions from real cost
+- ✅ Item form: basics first, advanced under "More options"
+- ✅ POS hides in-between items (dough) used only inside recipes
+- ○ Hindi / Marathi language; bigger-text mode; guided tour on first launch
+
 ## M5 — Costs, P&L, ROI
 - Overhead pools, P&L, break-even, ROI/payback dashboard
 

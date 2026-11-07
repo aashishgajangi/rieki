@@ -6,6 +6,7 @@ import '../../data/db.dart';
 import '../../data/store.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/help_texts.dart';
 import '../../widgets/decimal_field.dart';
 import 'billing_screen.dart' show payLabel;
 import 'sales_list.dart' show SaleDetail;
@@ -23,6 +24,7 @@ class CustomersScreen extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       children: [
         PageHeader(
+          help: Help.customers,
           title: 'Customers',
           subtitle: 'Dealers, shops and regulars — with credit (udhaar) dues',
           action: FilledButton.icon(
