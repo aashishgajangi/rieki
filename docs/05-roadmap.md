@@ -102,6 +102,14 @@ orders → one bill screen with a **channel** field; tracks credit (udhaar).
   tables and version; shows contents; app reloads without restart
 - ✅ Tested on the owner's Pixel (real restore of own data, share sheet)
 
+## Daily operations pack (2026-11-08)
+- ✅ Business address, phone, email, UPI ID, bill note on invoices; UPI
+  "scan to pay" QR with the exact amount due (decoded & verified in test)
+- ✅ Low stock: owner minimum or automatic level from 30-day usage + supplier
+  delivery days; suggested order qty; Stock tile/filter; Home "Stock alerts"
+- ✅ "You can make N batches — X runs out first" on recipe & production
+- ✅ Database upgrades made safe to re-run (add column only if missing)
+
 ## Testing on device
 - `integration_test/full_flow_test.dart` — full journey on a real phone with a
   temporary DB. ALWAYS run with `--no-uninstall` (default uninstall = data loss).

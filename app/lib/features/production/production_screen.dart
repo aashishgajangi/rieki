@@ -5,6 +5,7 @@ import '../../data/db.dart';
 import '../../data/production_service.dart';
 import '../../data/store.dart';
 import '../../theme.dart';
+import '../../widgets/capacity_note.dart';
 import '../../widgets/common.dart';
 import '../../widgets/help_texts.dart';
 import '../../widgets/decimal_field.dart';
@@ -223,6 +224,8 @@ class _RunEditorState extends State<RunEditor> {
             const SizedBox(height: 16),
             if (error != null) ...[Banner2(error!), const SizedBox(height: 12)],
             _header(store, d),
+            const SizedBox(height: 12),
+            CapacityNote(formula: store.formulas.firstWhere((x) => x.id == d.formulaId)),
             const SizedBox(height: 12),
             if (previewError != null) Banner2(previewError),
             _ingredients(store, d, exec),

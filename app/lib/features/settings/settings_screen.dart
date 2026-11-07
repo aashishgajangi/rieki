@@ -19,6 +19,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late final BusinessRow b = store.business!;
   late final name = TextEditingController(text: b.name);
   late final gstin = TextEditingController(text: b.gstin ?? '');
+  late final address = TextEditingController(text: b.address);
+  late final phone = TextEditingController(text: b.phone);
+  late final email = TextEditingController(text: b.email);
+  late final upi = TextEditingController(text: b.upiId);
+  late final note = TextEditingController(text: b.invoiceNote);
   late BusinessType type = b.type;
   late String packId = b.packId;
   late GstScheme scheme = b.gstScheme;
@@ -39,8 +44,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   void dispose() {
-    name.dispose();
-    gstin.dispose();
+    for (final c in [name, gstin, address, phone, email, upi, note]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -54,6 +60,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await store.db.saveBusiness(
       BusinessesCompanion(
         name: Value(name.text.trim()),
+        address: Value(address.text.trim()),
+        phone: Value(phone.text.trim()),
+        email: Value(email.text.trim()),
+        upiId: Value(upi.text.trim()),
+        invoiceNote: Value(note.text.trim()),
         type: Value(type),
         gstScheme: Value(scheme),
         stateCode: Value(stateCode),
@@ -95,6 +106,58 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 controller: name,
                 onChanged: (_) => setState(() => saved = false),
                 decoration: const InputDecoration(labelText: 'Business name'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: address,
+                maxLines: 2,
+                onChanged: (_) => setState(() => saved = false),
+                decoration: const InputDecoration(labelText: 'Address (printed on bills)'),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  SizedBox(
+                    width: 260,
+                    child: TextField(
+                      controller: phone,
+                      keyboardType: TextInputType.phone,
+                      onChanged: (_) => setState(() => saved = false),
+                      decoration: const InputDecoration(labelText: 'Phone'),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 300,
+                    child: TextField(
+                      controller: email,
+                      keyboardType: TextInputType.emailAddress,
+                      onChanged: (_) => setState(() => saved = false),
+                      decoration: const InputDecoration(labelText: 'Email (optional)'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: upi,
+                onChanged: (_) => setState(() => saved = false),
+                decoration: const InputDecoration(
+                  labelText: 'UPI ID (optional)',
+                  hintText: 'yourshop@okicici',
+                  helperText: 'Bills show a "scan to pay" QR with the exact amount',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: note,
+                maxLines: 2,
+                onChanged: (_) => setState(() => saved = false),
+                decoration: const InputDecoration(
+                  labelText: 'Note at the bottom of bills (optional)',
+                  hintText: 'e.g. Goods once sold will not be taken back. Best before 15 days.',
+                ),
               ),
               const SizedBox(height: 12),
               SegmentedButton<BusinessType>(

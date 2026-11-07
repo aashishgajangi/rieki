@@ -101,6 +101,7 @@ class DashboardScreen extends StatelessWidget {
       final e = store.nearestExpiry(i.id);
       return e != null && daysFromToday(e) <= 7;
     }).length;
+    final low = store.lowStockItems.length;
 
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final quick = _QuickActions(
@@ -133,7 +134,13 @@ class DashboardScreen extends StatelessWidget {
           toCollect > zero ? RiekiColors.loss : null,
           () => go('Customers'),
         ),
-        ('Expiring ≤ 7 days', '$expiring', 'items', expiring > 0 ? Colors.deepOrange : null, () => go('Stock')),
+        (
+          'Stock alerts',
+          '${expiring + low}',
+          '$low low · $expiring expiring',
+          expiring + low > 0 ? Colors.deepOrange : null,
+          () => go('Stock'),
+        ),
       ],
     );
 

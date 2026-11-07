@@ -176,6 +176,11 @@ inclusive → taxable 47.62, CGST 1.19, SGST 1.19. Sum 246.42, round-off −0.42
 when on-hand ≤ reorder point suggest `avg × (lead + safety + cover days) − on-hand`.
 Not shown until at least 14 days of history exist.
 
+- If the owner sets a **minimum stock**, it is the alert level and the
+  suggested order tops stock up to 2 × the minimum.
+- Lead days come from the supplier of the item's last purchase (default 2);
+  safety 2 days; cover 7 days.
+
 Golden RO1: avg 40 kg/day, lead 3, safety 2, cover 7, on-hand 150 kg →
 reorder point 200 kg, suggest **330 kg**.
 
@@ -211,3 +216,9 @@ With a 10% + ₹5 channel: commission ₹125.00 → profit ₹267.47.
 Golden R12-1: sales ₹30,000, COGS ₹20,188.25, losses ₹201.88, expenses
 ₹21,500 → gross ₹9,811.75 (32.71%), net −₹11,890.13. Break-even ₹65,737.51
 a month (= 4,383 ladoos at ₹15).
+
+## R6a. Batches possible
+Whole batches from current stock = min over ingredients of ⌊available ÷ need
+per batch⌋ (need includes wastage). A sub-recipe ingredient (dough) counts its
+stock plus what its own recipe can make from stock. The ingredient with the
+smallest ratio is shown as "runs out first".

@@ -62,7 +62,7 @@ class _StockScreenState extends State<StockScreen> {
       if (alertsOnly) {
         final e = store.nearestExpiry(i.id);
         final neg = inv.onHand('${i.id}') < zero;
-        return neg || (e != null && daysFromToday(e) <= expirySoonDays);
+        return neg || (e != null && daysFromToday(e) <= expirySoonDays) || (store.reorderInfo(i.id)?.low ?? false);
       }
       return true;
     }).toList();
@@ -106,6 +106,12 @@ class _StockScreenState extends State<StockScreen> {
           children: [
             tile('Stock value', inr(totalValue), Icons.account_balance_wallet_outlined),
             tile('Expired', '$expired', Icons.dangerous_outlined, color: expired > 0 ? RiekiColors.loss : null),
+            tile(
+              'Low stock',
+              '${store.lowStockItems.length}',
+              Icons.trending_down,
+              color: store.lowStockItems.isNotEmpty ? Colors.deepOrange : null,
+            ),
             tile(
               'Expiring in $expirySoonDays days',
               '$soon',
@@ -157,6 +163,11 @@ class _StockScreenState extends State<StockScreen> {
                             if (avg != null) Pill('avg ${inr(avg)}/${i.stockUnit}', color: t.colorScheme.outline),
                             if (e != null) Pill(expiryText(e), color: expiryColor(e) ?? t.colorScheme.tertiary),
                             if (qty < zero) const Pill('Negative stock', color: RiekiColors.loss),
+                            if (store.reorderInfo(i.id) case final r? when r.low)
+                              Pill(
+                                'Low · buy ~${qtyText(r.suggest, maxScale: 1)} ${i.stockUnit}',
+                                color: Colors.deepOrange,
+                              ),
                           ],
                         ),
                       ),

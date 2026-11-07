@@ -169,7 +169,15 @@ void main() {
 
   test('invoice PDF for golden sale S1 (saved to test/screens/demo_invoice.pdf)', () async {
     await setUpWith(GstScheme.regular);
-    await (db.update(db.businesses)).write(const BusinessesCompanion(gstin: Value('27AAPFU0939F1ZV')));
+    await (db.update(db.businesses)).write(
+      const BusinessesCompanion(
+        gstin: Value('27AAPFU0939F1ZV'),
+        address: Value('Shop 4, Market Road, Pune 411001'),
+        phone: Value('9890000000'),
+        upiId: Value('nisargalahari@okicici'),
+        invoiceNote: Value('Best before 15 days from date of bill. Thank you for choosing homemade.'),
+      ),
+    );
     await (db.update(db.customers)..where((c) => c.id.equals(dealer))).write(
       const CustomersCompanion(gstin: Value('27AAGCB7383J1Z2'), phone: Value('9800000000')),
     );

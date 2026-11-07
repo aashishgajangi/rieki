@@ -65,6 +65,12 @@ Future<Uint8List> buildInvoicePdf(RiekiStore store, int saleId, {pw.ThemeData? t
                     b.name,
                     style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, color: money),
                   ),
+                  if (b.address.isNotEmpty) pw.Text(b.address, style: const pw.TextStyle(fontSize: 10)),
+                  if (b.phone.isNotEmpty || b.email.isNotEmpty)
+                    pw.Text(
+                      [if (b.phone.isNotEmpty) 'Phone ${b.phone}', if (b.email.isNotEmpty) b.email].join(' · '),
+                      style: const pw.TextStyle(fontSize: 10),
+                    ),
                   if (b.gstin != null) pw.Text('GSTIN ${b.gstin}', style: const pw.TextStyle(fontSize: 10)),
                   pw.Text('State: ${state(b.stateCode)} (${b.stateCode})', style: const pw.TextStyle(fontSize: 10)),
                 ],
@@ -183,7 +189,35 @@ Future<Uint8List> buildInvoicePdf(RiekiStore store, int saleId, {pw.ThemeData? t
             ),
           ],
         ),
-        pw.SizedBox(height: 24),
+        pw.SizedBox(height: 16),
+        if (b.upiId.isNotEmpty && !s.cancelled && s.total - paid > zero)
+          pw.Row(
+            children: [
+              pw.BarcodeWidget(
+                barcode: pw.Barcode.qrCode(),
+                data: upiPayLink(b.upiId, b.name, s.total - paid, s.invoiceNo),
+                width: 90,
+                height: 90,
+              ),
+              pw.SizedBox(width: 12),
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(
+                    'Scan to pay ${inr(s.total - paid)}',
+                    style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
+                  ),
+                  pw.Text('Any UPI app · ${b.upiId}', style: const pw.TextStyle(fontSize: 9)),
+                ],
+              ),
+            ],
+          ),
+        if (b.invoiceNote.isNotEmpty)
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(top: 10),
+            child: pw.Text(b.invoiceNote, style: const pw.TextStyle(fontSize: 9)),
+          ),
+        pw.SizedBox(height: 16),
         if (b.gstScheme == GstScheme.composition)
           pw.Text(
             'Composition taxable person, not eligible to collect tax on supplies.',
@@ -213,3 +247,9 @@ Future<void> shareInvoicePdf(RiekiStore store, int saleId) async =>
 /// System print dialog (any printer the device supports, or "Save as PDF").
 Future<void> printInvoicePdf(RiekiStore store, int saleId) async =>
     Printing.layoutPdf(name: _fileName(store, saleId), onLayout: (_) async => buildInvoicePdf(store, saleId));
+
+/// UPI deep link (NPCI format) with the exact amount and bill reference.
+String upiPayLink(String upiId, String payeeName, Rational amount, String note) {
+  String enc(String v) => Uri.encodeComponent(v);
+  return 'upi://pay?pa=${enc(upiId)}&pn=${enc(payeeName)}&am=${fixed(amount, 2)}&cu=INR&tn=${enc('Bill $note')}';
+}

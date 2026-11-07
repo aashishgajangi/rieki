@@ -281,9 +281,82 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
   }
 
   String nameOf(String itemId) => item(int.parse(itemId))?.name ?? '?';
+
+  // ---------------- Low stock & reorder (docs R10) ----------------
+
+  /// Delivery days of the supplier this item was last bought from (default 2).
+  int leadDaysFor(int itemId) {
+    final last = lastPurchaseLine(itemId);
+    if (last == null) return 2;
+    final bill = purchaseBills.where((b) => b.id == last.billId).firstOrNull;
+    return suppliers.where((s) => s.id == bill?.supplierId).firstOrNull?.leadDays ?? 2;
+  }
+
+  /// Alert level for an item: the owner's minimum, else an automatic reorder
+  /// point from the last 30 days of usage (needs ≥ 14 days of history).
+  ReorderInfo? reorderInfo(int itemId) {
+    final it = item(itemId);
+    if (it == null || it.archived) return null;
+    final onHand = inventory.onHand('$itemId');
+    if (it.minStock != null) {
+      final low = onHand <= it.minStock!;
+      return ReorderInfo(it.minStock!, 'your minimum', low, low ? maxR(it.minStock! * di(2) - onHand, zero) : zero);
+    }
+    final avg = averageDailyUsage(inventory, '$itemId', asOf: DateTime.now());
+    if (avg == null || avg <= zero) return null;
+    final a = reorderAdvice(
+      avgDailyUsage: avg,
+      onHand: onHand,
+      leadDays: leadDaysFor(itemId),
+      safetyDays: 2,
+      coverDays: 7,
+    );
+    return ReorderInfo(a.reorderPoint, 'based on usage', a.shouldReorder, a.suggestedQty);
+  }
+
+  List<ItemRow> get lowStockItems => activeItems.where((i) => reorderInfo(i.id)?.low ?? false).toList();
+
+  // ---------------- Batches possible (docs R6a) ----------------
+
+  /// Whole batches of [f] possible from current stock. Sub-recipe items count
+  /// their stock plus what their own recipe could make.
+  BatchCapacity? capacity(FormulaRow f, {int depth = 0}) {
+    if (depth > 6) return null;
+    try {
+      final plan = FormulaCoster(this).cost(buildFormula(f));
+      final need = [for (final l in plan.lines) l.issuedStockQty];
+      final have = <Rational>[];
+      for (final l in plan.lines) {
+        final id = int.parse(l.line.itemId);
+        var avail = maxR(inventory.onHand('$id'), zero);
+        final sub = formulaForItem(id);
+        if (sub != null) {
+          final subCap = capacity(sub, depth: depth + 1);
+          if (subCap != null) {
+            avail += Rational(subCap.batches) * FormulaCoster(this).cost(buildFormula(sub)).outputStockQty;
+          }
+        }
+        have.add(avail);
+      }
+      return batchCapacity(need, have);
+    } catch (_) {
+      return null;
+    }
+  }
 }
 
 /// Gives every widget access to the database and the live store.
+class ReorderInfo {
+  /// Stock level at which to reorder (stock unit).
+  final Rational level;
+  final String source;
+  final bool low;
+
+  /// Suggested quantity to buy now (stock unit).
+  final Rational suggest;
+  ReorderInfo(this.level, this.source, this.low, this.suggest);
+}
+
 class AppScope extends InheritedNotifier<RiekiStore> {
   const AppScope({super.key, required RiekiStore store, required super.child}) : super(notifier: store);
 

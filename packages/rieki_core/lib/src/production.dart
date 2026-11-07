@@ -104,3 +104,41 @@ RunSummary summarizeRun({
     actualOutputQty: actualOutputQty,
   );
 }
+
+/// How many whole batches current stock allows (docs R6a).
+class BatchCapacity {
+  /// Whole batches possible (0 if any ingredient is short).
+  final BigInt batches;
+
+  /// Index of the ingredient that runs out first (null if no ingredients).
+  final int? limitingLine;
+
+  /// Per line: batches that ingredient alone would allow.
+  final List<Rational> perLine;
+  BatchCapacity(this.batches, this.limitingLine, this.perLine);
+}
+
+/// [needPerBatch] and [available] are per recipe line in the same unit
+/// (stock units). Lines that need nothing are ignored.
+BatchCapacity batchCapacity(List<Rational> needPerBatch, List<Rational> available) {
+  if (needPerBatch.length != available.length) throw ArgumentError('one available value per line');
+  BigInt? best;
+  int? limiting;
+  final per = <Rational>[];
+  for (var i = 0; i < needPerBatch.length; i++) {
+    final need = needPerBatch[i];
+    if (need <= zero) {
+      per.add(zero);
+      continue;
+    }
+    final have = maxR(available[i], zero);
+    final r = have / need;
+    per.add(r);
+    final whole = r.floor();
+    if (best == null || whole < best) {
+      best = whole;
+      limiting = i;
+    }
+  }
+  return BatchCapacity(best ?? BigInt.zero, limiting, per);
+}

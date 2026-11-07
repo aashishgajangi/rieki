@@ -201,6 +201,16 @@ void main() {
     expect(c + s, d('10.05'));
   });
 
+  test('batch capacity: limiting ingredient decides', () {
+    // ladoo per batch: besan 1 kg, sugar 0.75 kg, ghee 0.6 kg
+    final c = batchCapacity([di(1), d('0.75'), d('0.6')], [d('5.5'), di(3), d('1.9')]);
+    expect(c.batches, BigInt.from(3)); // ghee 1.9 / 0.6 = 3.17
+    expect(c.limitingLine, 2);
+    expect(fixed(c.perLine[0], 2), '5.50');
+    final none = batchCapacity([di(1)], [d('-2')]);
+    expect(none.batches, BigInt.zero);
+  });
+
   test('GST inter-state uses IGST', () {
     final inv = computeInvoice(
         [SaleLine(name: 'x', qty: di(1), price: di(100), gstRate: di(18))],

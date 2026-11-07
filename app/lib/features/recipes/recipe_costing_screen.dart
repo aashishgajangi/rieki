@@ -5,6 +5,7 @@ import 'package:rieki_core/rieki_core.dart';
 import '../../data/db.dart';
 import '../../data/store.dart';
 import '../../theme.dart';
+import '../../widgets/capacity_note.dart';
 import '../../widgets/common.dart';
 import '../../widgets/help_texts.dart';
 import '../../widgets/decimal_field.dart';
@@ -113,7 +114,9 @@ class _RecipeCostingScreenState extends State<RecipeCostingScreen> {
                     ),
                 ],
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
+              CapacityNote(formula: f),
+              const SizedBox(height: 14),
               if (wide)
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,

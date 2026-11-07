@@ -30,6 +30,15 @@ class Businesses extends Table {
   TextColumn get packId => text()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 
+  /// Printed on invoices (schema v9).
+  TextColumn get address => text().withDefault(const Constant(''))();
+  TextColumn get phone => text().withDefault(const Constant(''))();
+  TextColumn get email => text().withDefault(const Constant(''))();
+
+  /// UPI ID for a "scan to pay" QR on invoices, e.g. shop@okicici.
+  TextColumn get upiId => text().withDefault(const Constant(''))();
+  TextColumn get invoiceNote => text().withDefault(const Constant(''))();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -53,6 +62,10 @@ class Items extends Table {
   TextColumn get standardCost => text().map(_r).nullable()();
   TextColumn get salePrice => text().map(_r).nullable()();
   BoolColumn get archived => boolean().withDefault(const Constant(false))();
+
+  /// Alert when stock falls to this level (stock unit). Null = automatic
+  /// suggestion from usage once there is enough history (schema v9).
+  TextColumn get minStock => text().map(_r).nullable()();
 }
 
 @DataClassName('ConversionRow')
@@ -427,15 +440,23 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
+
+  /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
+  /// add a column only if it is not there yet.
+  Future<void> _addColumnIfMissing(Migrator m, TableInfo table, GeneratedColumn column) async {
+    final cols = await customSelect('PRAGMA table_info(${table.actualTableName})').get();
+    if (cols.any((r) => r.read<String>('name') == column.name)) return;
+    await m.addColumn(table, column);
+  }
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
     onUpgrade: (m, from, to) async {
       if (from < 2) {
-        await m.addColumn(formulas, formulas.outputMode);
-        await m.addColumn(formulas, formulas.yieldPct);
+        await _addColumnIfMissing(m, formulas, formulas.outputMode);
+        await _addColumnIfMissing(m, formulas, formulas.yieldPct);
       }
       if (from < 3) {
         for (final TableInfo t in [purchaseBills, purchaseBillLines, purchaseCharges, lots, stockMovements]) {
@@ -446,12 +467,24 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
       }
+      if (from < 9) {
+        for (final c in [
+          businesses.address,
+          businesses.phone,
+          businesses.email,
+          businesses.upiId,
+          businesses.invoiceNote,
+        ]) {
+          await _addColumnIfMissing(m, businesses, c);
+        }
+        await _addColumnIfMissing(m, items, items.minStock);
+      }
       if (from < 8) {
         await m.createTable(salesChannels);
         if (from >= 6) {
           // Sales existed: add the new columns and carry the old channel names over.
-          await m.addColumn(sales, sales.channelName);
-          await m.addColumn(sales, sales.commission);
+          await _addColumnIfMissing(m, sales, sales.channelName);
+          await _addColumnIfMissing(m, sales, sales.commission);
           for (final (old, label) in const [
             ('counter', 'Counter'),
             ('dealer', 'Dealer / wholesale'),
@@ -474,8 +507,8 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from >= 3 && from < 5) {
         // Bills table existed before v5: add the e-invoice columns.
-        await m.addColumn(purchaseBills, purchaseBills.irn);
-        await m.addColumn(purchaseBills, purchaseBills.eInvoiceTotal);
+        await _addColumnIfMissing(m, purchaseBills, purchaseBills.irn);
+        await _addColumnIfMissing(m, purchaseBills, purchaseBills.eInvoiceTotal);
       }
     },
     beforeOpen: (details) async {

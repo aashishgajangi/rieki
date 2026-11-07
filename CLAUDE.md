@@ -69,6 +69,9 @@ Flutter uses the SDK at ~/Android/Sdk (`flutter config --android-sdk`).
 Release APK is signed with the debug key — fine for testing, not for Play Store.
 
 ## On-device tests (owner's phone)
+Use the script — it backs up, tests, and ALWAYS reinstalls the release app:
+`tool/phone_test.sh` (the test build left on the phone hangs on the Flutter logo
+if the owner opens it). Manual equivalent:
 ```bash
 cd app && GRADLE_OPTS="-Dorg.gradle.configuration-cache=false" \
   flutter test integration_test/full_flow_test.dart -d 59211FDCH000FS --no-uninstall

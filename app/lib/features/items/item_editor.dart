@@ -40,6 +40,7 @@ class _ItemEditorState extends State<ItemEditor> {
   late Rational gst = widget.item?.gstRate ?? di(5);
   late Rational? stdCost = widget.item?.standardCost;
   late Rational? salePrice = widget.item?.salePrice;
+  late Rational? minStock = widget.item?.minStock;
   late final List<_ConvDraft> convs = [
     for (final c in store.conversions.where((c) => c.itemId == widget.item?.id))
       _ConvDraft(c.fromQty, c.fromUnit, c.toQty, c.toUnit),
@@ -100,6 +101,7 @@ class _ItemEditorState extends State<ItemEditor> {
         hsn: Value(hsn.text.trim()),
         standardCost: Value(_buys ? stdCost : null),
         salePrice: Value(salePrice),
+        minStock: Value(minStock),
       ),
       [
         for (final c in convs)
@@ -231,6 +233,24 @@ class _ItemEditorState extends State<ItemEditor> {
                 child: Text('Selling price per $stockUnit (before GST, optional)', style: t.textTheme.bodyMedium),
               ),
               DecimalField.optional(value: salePrice, prefix: '₹', width: 130, onOptionalChanged: (v) => salePrice = v),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Alert me when stock falls to\n(empty = automatic, from your usage)',
+                  style: t.textTheme.bodyMedium,
+                ),
+              ),
+              DecimalField.optional(
+                value: minStock,
+                suffix: stockUnit,
+                hint: 'auto',
+                width: 130,
+                onOptionalChanged: (v) => minStock = v,
+              ),
             ],
           ),
           const SizedBox(height: 12),

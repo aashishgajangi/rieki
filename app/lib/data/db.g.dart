@@ -81,8 +81,72 @@ class $BusinessesTable extends Businesses with TableInfo<$BusinessesTable, Busin
     requiredDuringInsert: false,
     defaultValue: currentDateAndTime,
   );
+  static const VerificationMeta _addressMeta = const VerificationMeta('address');
   @override
-  List<GeneratedColumn> get $columns => [id, name, type, gstScheme, stateCode, gstin, packId, createdAt];
+  late final GeneratedColumn<String> address = GeneratedColumn<String>(
+    'address',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _phoneMeta = const VerificationMeta('phone');
+  @override
+  late final GeneratedColumn<String> phone = GeneratedColumn<String>(
+    'phone',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _emailMeta = const VerificationMeta('email');
+  @override
+  late final GeneratedColumn<String> email = GeneratedColumn<String>(
+    'email',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _upiIdMeta = const VerificationMeta('upiId');
+  @override
+  late final GeneratedColumn<String> upiId = GeneratedColumn<String>(
+    'upi_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _invoiceNoteMeta = const VerificationMeta('invoiceNote');
+  @override
+  late final GeneratedColumn<String> invoiceNote = GeneratedColumn<String>(
+    'invoice_note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    type,
+    gstScheme,
+    stateCode,
+    gstin,
+    packId,
+    createdAt,
+    address,
+    phone,
+    email,
+    upiId,
+    invoiceNote,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -116,6 +180,21 @@ class $BusinessesTable extends Businesses with TableInfo<$BusinessesTable, Busin
     if (data.containsKey('created_at')) {
       context.handle(_createdAtMeta, createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
     }
+    if (data.containsKey('address')) {
+      context.handle(_addressMeta, address.isAcceptableOrUnknown(data['address']!, _addressMeta));
+    }
+    if (data.containsKey('phone')) {
+      context.handle(_phoneMeta, phone.isAcceptableOrUnknown(data['phone']!, _phoneMeta));
+    }
+    if (data.containsKey('email')) {
+      context.handle(_emailMeta, email.isAcceptableOrUnknown(data['email']!, _emailMeta));
+    }
+    if (data.containsKey('upi_id')) {
+      context.handle(_upiIdMeta, upiId.isAcceptableOrUnknown(data['upi_id']!, _upiIdMeta));
+    }
+    if (data.containsKey('invoice_note')) {
+      context.handle(_invoiceNoteMeta, invoiceNote.isAcceptableOrUnknown(data['invoice_note']!, _invoiceNoteMeta));
+    }
     return context;
   }
 
@@ -137,6 +216,11 @@ class $BusinessesTable extends Businesses with TableInfo<$BusinessesTable, Busin
       gstin: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}gstin']),
       packId: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}pack_id'])!,
       createdAt: attachedDatabase.typeMapping.read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      address: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}address'])!,
+      phone: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}phone'])!,
+      email: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}email'])!,
+      upiId: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}upi_id'])!,
+      invoiceNote: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}invoice_note'])!,
     );
   }
 
@@ -162,6 +246,15 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
   final String? gstin;
   final String packId;
   final DateTime createdAt;
+
+  /// Printed on invoices (schema v9).
+  final String address;
+  final String phone;
+  final String email;
+
+  /// UPI ID for a "scan to pay" QR on invoices, e.g. shop@okicici.
+  final String upiId;
+  final String invoiceNote;
   const BusinessRow({
     required this.id,
     required this.name,
@@ -171,6 +264,11 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     this.gstin,
     required this.packId,
     required this.createdAt,
+    required this.address,
+    required this.phone,
+    required this.email,
+    required this.upiId,
+    required this.invoiceNote,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -189,6 +287,11 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     }
     map['pack_id'] = Variable<String>(packId);
     map['created_at'] = Variable<DateTime>(createdAt);
+    map['address'] = Variable<String>(address);
+    map['phone'] = Variable<String>(phone);
+    map['email'] = Variable<String>(email);
+    map['upi_id'] = Variable<String>(upiId);
+    map['invoice_note'] = Variable<String>(invoiceNote);
     return map;
   }
 
@@ -202,6 +305,11 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
       gstin: gstin == null && nullToAbsent ? const Value.absent() : Value(gstin),
       packId: Value(packId),
       createdAt: Value(createdAt),
+      address: Value(address),
+      phone: Value(phone),
+      email: Value(email),
+      upiId: Value(upiId),
+      invoiceNote: Value(invoiceNote),
     );
   }
 
@@ -216,6 +324,11 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
       gstin: serializer.fromJson<String?>(json['gstin']),
       packId: serializer.fromJson<String>(json['packId']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      address: serializer.fromJson<String>(json['address']),
+      phone: serializer.fromJson<String>(json['phone']),
+      email: serializer.fromJson<String>(json['email']),
+      upiId: serializer.fromJson<String>(json['upiId']),
+      invoiceNote: serializer.fromJson<String>(json['invoiceNote']),
     );
   }
   @override
@@ -230,6 +343,11 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
       'gstin': serializer.toJson<String?>(gstin),
       'packId': serializer.toJson<String>(packId),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'address': serializer.toJson<String>(address),
+      'phone': serializer.toJson<String>(phone),
+      'email': serializer.toJson<String>(email),
+      'upiId': serializer.toJson<String>(upiId),
+      'invoiceNote': serializer.toJson<String>(invoiceNote),
     };
   }
 
@@ -242,6 +360,11 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     Value<String?> gstin = const Value.absent(),
     String? packId,
     DateTime? createdAt,
+    String? address,
+    String? phone,
+    String? email,
+    String? upiId,
+    String? invoiceNote,
   }) => BusinessRow(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -251,6 +374,11 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     gstin: gstin.present ? gstin.value : this.gstin,
     packId: packId ?? this.packId,
     createdAt: createdAt ?? this.createdAt,
+    address: address ?? this.address,
+    phone: phone ?? this.phone,
+    email: email ?? this.email,
+    upiId: upiId ?? this.upiId,
+    invoiceNote: invoiceNote ?? this.invoiceNote,
   );
   BusinessRow copyWithCompanion(BusinessesCompanion data) {
     return BusinessRow(
@@ -262,6 +390,11 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
       gstin: data.gstin.present ? data.gstin.value : this.gstin,
       packId: data.packId.present ? data.packId.value : this.packId,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      address: data.address.present ? data.address.value : this.address,
+      phone: data.phone.present ? data.phone.value : this.phone,
+      email: data.email.present ? data.email.value : this.email,
+      upiId: data.upiId.present ? data.upiId.value : this.upiId,
+      invoiceNote: data.invoiceNote.present ? data.invoiceNote.value : this.invoiceNote,
     );
   }
 
@@ -275,13 +408,32 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
           ..write('stateCode: $stateCode, ')
           ..write('gstin: $gstin, ')
           ..write('packId: $packId, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('address: $address, ')
+          ..write('phone: $phone, ')
+          ..write('email: $email, ')
+          ..write('upiId: $upiId, ')
+          ..write('invoiceNote: $invoiceNote')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, type, gstScheme, stateCode, gstin, packId, createdAt);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    type,
+    gstScheme,
+    stateCode,
+    gstin,
+    packId,
+    createdAt,
+    address,
+    phone,
+    email,
+    upiId,
+    invoiceNote,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -293,7 +445,12 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
           other.stateCode == this.stateCode &&
           other.gstin == this.gstin &&
           other.packId == this.packId &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.address == this.address &&
+          other.phone == this.phone &&
+          other.email == this.email &&
+          other.upiId == this.upiId &&
+          other.invoiceNote == this.invoiceNote);
 }
 
 class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
@@ -305,6 +462,11 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
   final Value<String?> gstin;
   final Value<String> packId;
   final Value<DateTime> createdAt;
+  final Value<String> address;
+  final Value<String> phone;
+  final Value<String> email;
+  final Value<String> upiId;
+  final Value<String> invoiceNote;
   const BusinessesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -314,6 +476,11 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     this.gstin = const Value.absent(),
     this.packId = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.address = const Value.absent(),
+    this.phone = const Value.absent(),
+    this.email = const Value.absent(),
+    this.upiId = const Value.absent(),
+    this.invoiceNote = const Value.absent(),
   });
   BusinessesCompanion.insert({
     this.id = const Value.absent(),
@@ -324,6 +491,11 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     this.gstin = const Value.absent(),
     required String packId,
     this.createdAt = const Value.absent(),
+    this.address = const Value.absent(),
+    this.phone = const Value.absent(),
+    this.email = const Value.absent(),
+    this.upiId = const Value.absent(),
+    this.invoiceNote = const Value.absent(),
   }) : name = Value(name),
        type = Value(type),
        gstScheme = Value(gstScheme),
@@ -338,6 +510,11 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     Expression<String>? gstin,
     Expression<String>? packId,
     Expression<DateTime>? createdAt,
+    Expression<String>? address,
+    Expression<String>? phone,
+    Expression<String>? email,
+    Expression<String>? upiId,
+    Expression<String>? invoiceNote,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -348,6 +525,11 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
       if (gstin != null) 'gstin': gstin,
       if (packId != null) 'pack_id': packId,
       if (createdAt != null) 'created_at': createdAt,
+      if (address != null) 'address': address,
+      if (phone != null) 'phone': phone,
+      if (email != null) 'email': email,
+      if (upiId != null) 'upi_id': upiId,
+      if (invoiceNote != null) 'invoice_note': invoiceNote,
     });
   }
 
@@ -360,6 +542,11 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     Value<String?>? gstin,
     Value<String>? packId,
     Value<DateTime>? createdAt,
+    Value<String>? address,
+    Value<String>? phone,
+    Value<String>? email,
+    Value<String>? upiId,
+    Value<String>? invoiceNote,
   }) {
     return BusinessesCompanion(
       id: id ?? this.id,
@@ -370,6 +557,11 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
       gstin: gstin ?? this.gstin,
       packId: packId ?? this.packId,
       createdAt: createdAt ?? this.createdAt,
+      address: address ?? this.address,
+      phone: phone ?? this.phone,
+      email: email ?? this.email,
+      upiId: upiId ?? this.upiId,
+      invoiceNote: invoiceNote ?? this.invoiceNote,
     );
   }
 
@@ -400,6 +592,21 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (address.present) {
+      map['address'] = Variable<String>(address.value);
+    }
+    if (phone.present) {
+      map['phone'] = Variable<String>(phone.value);
+    }
+    if (email.present) {
+      map['email'] = Variable<String>(email.value);
+    }
+    if (upiId.present) {
+      map['upi_id'] = Variable<String>(upiId.value);
+    }
+    if (invoiceNote.present) {
+      map['invoice_note'] = Variable<String>(invoiceNote.value);
+    }
     return map;
   }
 
@@ -413,7 +620,12 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
           ..write('stateCode: $stateCode, ')
           ..write('gstin: $gstin, ')
           ..write('packId: $packId, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('address: $address, ')
+          ..write('phone: $phone, ')
+          ..write('email: $email, ')
+          ..write('upiId: $upiId, ')
+          ..write('invoiceNote: $invoiceNote')
           ..write(')'))
         .toString();
   }
@@ -566,6 +778,14 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
     defaultValue: const Constant(false),
   );
   @override
+  late final GeneratedColumnWithTypeConverter<Rational?, String> minStock = GeneratedColumn<String>(
+    'min_stock',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  ).withConverter<Rational?>($ItemsTable.$converterminStockn);
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     name,
@@ -582,6 +802,7 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
     standardCost,
     salePrice,
     archived,
+    minStock,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -675,6 +896,9 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
         attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}sale_price']),
       ),
       archived: attachedDatabase.typeMapping.read(DriftSqlType.bool, data['${effectivePrefix}archived'])!,
+      minStock: $ItemsTable.$converterminStockn.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}min_stock']),
+      ),
     );
   }
 
@@ -696,6 +920,8 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
   );
   static TypeConverter<Rational, String> $convertersalePrice = _r;
   static TypeConverter<Rational?, String?> $convertersalePricen = NullAwareTypeConverter.wrap($convertersalePrice);
+  static TypeConverter<Rational, String> $converterminStock = _r;
+  static TypeConverter<Rational?, String?> $converterminStockn = NullAwareTypeConverter.wrap($converterminStock);
 }
 
 class ItemRow extends DataClass implements Insertable<ItemRow> {
@@ -716,6 +942,10 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
   final Rational? standardCost;
   final Rational? salePrice;
   final bool archived;
+
+  /// Alert when stock falls to this level (stock unit). Null = automatic
+  /// suggestion from usage once there is enough history (schema v9).
+  final Rational? minStock;
   const ItemRow({
     required this.id,
     required this.name,
@@ -732,6 +962,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     this.standardCost,
     this.salePrice,
     required this.archived,
+    this.minStock,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -765,6 +996,9 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       map['sale_price'] = Variable<String>($ItemsTable.$convertersalePricen.toSql(salePrice));
     }
     map['archived'] = Variable<bool>(archived);
+    if (!nullToAbsent || minStock != null) {
+      map['min_stock'] = Variable<String>($ItemsTable.$converterminStockn.toSql(minStock));
+    }
     return map;
   }
 
@@ -785,6 +1019,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       standardCost: standardCost == null && nullToAbsent ? const Value.absent() : Value(standardCost),
       salePrice: salePrice == null && nullToAbsent ? const Value.absent() : Value(salePrice),
       archived: Value(archived),
+      minStock: minStock == null && nullToAbsent ? const Value.absent() : Value(minStock),
     );
   }
 
@@ -806,6 +1041,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       standardCost: serializer.fromJson<Rational?>(json['standardCost']),
       salePrice: serializer.fromJson<Rational?>(json['salePrice']),
       archived: serializer.fromJson<bool>(json['archived']),
+      minStock: serializer.fromJson<Rational?>(json['minStock']),
     );
   }
   @override
@@ -827,6 +1063,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       'standardCost': serializer.toJson<Rational?>(standardCost),
       'salePrice': serializer.toJson<Rational?>(salePrice),
       'archived': serializer.toJson<bool>(archived),
+      'minStock': serializer.toJson<Rational?>(minStock),
     };
   }
 
@@ -846,6 +1083,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     Value<Rational?> standardCost = const Value.absent(),
     Value<Rational?> salePrice = const Value.absent(),
     bool? archived,
+    Value<Rational?> minStock = const Value.absent(),
   }) => ItemRow(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -862,6 +1100,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     standardCost: standardCost.present ? standardCost.value : this.standardCost,
     salePrice: salePrice.present ? salePrice.value : this.salePrice,
     archived: archived ?? this.archived,
+    minStock: minStock.present ? minStock.value : this.minStock,
   );
   ItemRow copyWithCompanion(ItemsCompanion data) {
     return ItemRow(
@@ -880,6 +1119,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       standardCost: data.standardCost.present ? data.standardCost.value : this.standardCost,
       salePrice: data.salePrice.present ? data.salePrice.value : this.salePrice,
       archived: data.archived.present ? data.archived.value : this.archived,
+      minStock: data.minStock.present ? data.minStock.value : this.minStock,
     );
   }
 
@@ -900,7 +1140,8 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
           ..write('hsn: $hsn, ')
           ..write('standardCost: $standardCost, ')
           ..write('salePrice: $salePrice, ')
-          ..write('archived: $archived')
+          ..write('archived: $archived, ')
+          ..write('minStock: $minStock')
           ..write(')'))
         .toString();
   }
@@ -922,6 +1163,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     standardCost,
     salePrice,
     archived,
+    minStock,
   );
   @override
   bool operator ==(Object other) =>
@@ -941,7 +1183,8 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
           other.hsn == this.hsn &&
           other.standardCost == this.standardCost &&
           other.salePrice == this.salePrice &&
-          other.archived == this.archived);
+          other.archived == this.archived &&
+          other.minStock == this.minStock);
 }
 
 class ItemsCompanion extends UpdateCompanion<ItemRow> {
@@ -960,6 +1203,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
   final Value<Rational?> standardCost;
   final Value<Rational?> salePrice;
   final Value<bool> archived;
+  final Value<Rational?> minStock;
   const ItemsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -976,6 +1220,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     this.standardCost = const Value.absent(),
     this.salePrice = const Value.absent(),
     this.archived = const Value.absent(),
+    this.minStock = const Value.absent(),
   });
   ItemsCompanion.insert({
     this.id = const Value.absent(),
@@ -993,6 +1238,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     this.standardCost = const Value.absent(),
     this.salePrice = const Value.absent(),
     this.archived = const Value.absent(),
+    this.minStock = const Value.absent(),
   }) : name = Value(name),
        kind = Value(kind),
        stockUnit = Value(stockUnit),
@@ -1014,6 +1260,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     Expression<String>? standardCost,
     Expression<String>? salePrice,
     Expression<bool>? archived,
+    Expression<String>? minStock,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1031,6 +1278,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
       if (standardCost != null) 'standard_cost': standardCost,
       if (salePrice != null) 'sale_price': salePrice,
       if (archived != null) 'archived': archived,
+      if (minStock != null) 'min_stock': minStock,
     });
   }
 
@@ -1050,6 +1298,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     Value<Rational?>? standardCost,
     Value<Rational?>? salePrice,
     Value<bool>? archived,
+    Value<Rational?>? minStock,
   }) {
     return ItemsCompanion(
       id: id ?? this.id,
@@ -1067,6 +1316,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
       standardCost: standardCost ?? this.standardCost,
       salePrice: salePrice ?? this.salePrice,
       archived: archived ?? this.archived,
+      minStock: minStock ?? this.minStock,
     );
   }
 
@@ -1118,6 +1368,9 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     if (archived.present) {
       map['archived'] = Variable<bool>(archived.value);
     }
+    if (minStock.present) {
+      map['min_stock'] = Variable<String>($ItemsTable.$converterminStockn.toSql(minStock.value));
+    }
     return map;
   }
 
@@ -1138,7 +1391,8 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
           ..write('hsn: $hsn, ')
           ..write('standardCost: $standardCost, ')
           ..write('salePrice: $salePrice, ')
-          ..write('archived: $archived')
+          ..write('archived: $archived, ')
+          ..write('minStock: $minStock')
           ..write(')'))
         .toString();
   }
@@ -10269,6 +10523,11 @@ typedef $$BusinessesTableCreateCompanionBuilder = BusinessesCompanion Function({
   Value<String?> gstin,
   required String packId,
   Value<DateTime> createdAt,
+  Value<String> address,
+  Value<String> phone,
+  Value<String> email,
+  Value<String> upiId,
+  Value<String> invoiceNote,
 });
 typedef $$BusinessesTableUpdateCompanionBuilder = BusinessesCompanion Function({
   Value<int> id,
@@ -10279,6 +10538,11 @@ typedef $$BusinessesTableUpdateCompanionBuilder = BusinessesCompanion Function({
   Value<String?> gstin,
   Value<String> packId,
   Value<DateTime> createdAt,
+  Value<String> address,
+  Value<String> phone,
+  Value<String> email,
+  Value<String> upiId,
+  Value<String> invoiceNote,
 });
 
 class $$BusinessesTableFilterComposer extends Composer<_$AppDatabase, $BusinessesTable> {
@@ -10310,6 +10574,21 @@ class $$BusinessesTableFilterComposer extends Composer<_$AppDatabase, $Businesse
 
   ColumnFilters<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get address =>
+      $composableBuilder(column: $table.address, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get phone =>
+      $composableBuilder(column: $table.phone, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get email =>
+      $composableBuilder(column: $table.email, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get upiId =>
+      $composableBuilder(column: $table.upiId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get invoiceNote =>
+      $composableBuilder(column: $table.invoiceNote, builder: (column) => ColumnFilters(column));
 }
 
 class $$BusinessesTableOrderingComposer extends Composer<_$AppDatabase, $BusinessesTable> {
@@ -10342,6 +10621,21 @@ class $$BusinessesTableOrderingComposer extends Composer<_$AppDatabase, $Busines
 
   ColumnOrderings<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get address =>
+      $composableBuilder(column: $table.address, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get phone =>
+      $composableBuilder(column: $table.phone, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get email =>
+      $composableBuilder(column: $table.email, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get upiId =>
+      $composableBuilder(column: $table.upiId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get invoiceNote =>
+      $composableBuilder(column: $table.invoiceNote, builder: (column) => ColumnOrderings(column));
 }
 
 class $$BusinessesTableAnnotationComposer extends Composer<_$AppDatabase, $BusinessesTable> {
@@ -10369,6 +10663,17 @@ class $$BusinessesTableAnnotationComposer extends Composer<_$AppDatabase, $Busin
   GeneratedColumn<String> get packId => $composableBuilder(column: $table.packId, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt => $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get address => $composableBuilder(column: $table.address, builder: (column) => column);
+
+  GeneratedColumn<String> get phone => $composableBuilder(column: $table.phone, builder: (column) => column);
+
+  GeneratedColumn<String> get email => $composableBuilder(column: $table.email, builder: (column) => column);
+
+  GeneratedColumn<String> get upiId => $composableBuilder(column: $table.upiId, builder: (column) => column);
+
+  GeneratedColumn<String> get invoiceNote =>
+      $composableBuilder(column: $table.invoiceNote, builder: (column) => column);
 }
 
 class $$BusinessesTableTableManager
@@ -10404,6 +10709,11 @@ class $$BusinessesTableTableManager
                 Value<String?> gstin = const Value.absent(),
                 Value<String> packId = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String> address = const Value.absent(),
+                Value<String> phone = const Value.absent(),
+                Value<String> email = const Value.absent(),
+                Value<String> upiId = const Value.absent(),
+                Value<String> invoiceNote = const Value.absent(),
               }) => BusinessesCompanion(
                 id: id,
                 name: name,
@@ -10413,6 +10723,11 @@ class $$BusinessesTableTableManager
                 gstin: gstin,
                 packId: packId,
                 createdAt: createdAt,
+                address: address,
+                phone: phone,
+                email: email,
+                upiId: upiId,
+                invoiceNote: invoiceNote,
               ),
           createCompanionCallback:
               ({
@@ -10424,6 +10739,11 @@ class $$BusinessesTableTableManager
                 Value<String?> gstin = const Value.absent(),
                 required String packId,
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String> address = const Value.absent(),
+                Value<String> phone = const Value.absent(),
+                Value<String> email = const Value.absent(),
+                Value<String> upiId = const Value.absent(),
+                Value<String> invoiceNote = const Value.absent(),
               }) => BusinessesCompanion.insert(
                 id: id,
                 name: name,
@@ -10433,6 +10753,11 @@ class $$BusinessesTableTableManager
                 gstin: gstin,
                 packId: packId,
                 createdAt: createdAt,
+                address: address,
+                phone: phone,
+                email: email,
+                upiId: upiId,
+                invoiceNote: invoiceNote,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -10477,6 +10802,7 @@ typedef $$ItemsTableCreateCompanionBuilder = ItemsCompanion Function({
   Value<Rational?> standardCost,
   Value<Rational?> salePrice,
   Value<bool> archived,
+  Value<Rational?> minStock,
 });
 typedef $$ItemsTableUpdateCompanionBuilder = ItemsCompanion Function({
   Value<int> id,
@@ -10494,6 +10820,7 @@ typedef $$ItemsTableUpdateCompanionBuilder = ItemsCompanion Function({
   Value<Rational?> standardCost,
   Value<Rational?> salePrice,
   Value<bool> archived,
+  Value<Rational?> minStock,
 });
 
 final class $$ItemsTableReferences extends BaseReferences<_$AppDatabase, $ItemsTable, ItemRow> {
@@ -10668,6 +10995,9 @@ class $$ItemsTableFilterComposer extends Composer<_$AppDatabase, $ItemsTable> {
 
   ColumnFilters<bool> get archived =>
       $composableBuilder(column: $table.archived, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<Rational?, Rational, String> get minStock =>
+      $composableBuilder(column: $table.minStock, builder: (column) => ColumnWithTypeConverterFilters(column));
 
   Expression<bool> itemConversionsRefs(Expression<bool> Function($$ItemConversionsTableFilterComposer f) f) {
     final $$ItemConversionsTableFilterComposer composer = $composerBuilder(
@@ -10883,6 +11213,9 @@ class $$ItemsTableOrderingComposer extends Composer<_$AppDatabase, $ItemsTable> 
 
   ColumnOrderings<bool> get archived =>
       $composableBuilder(column: $table.archived, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get minStock =>
+      $composableBuilder(column: $table.minStock, builder: (column) => ColumnOrderings(column));
 }
 
 class $$ItemsTableAnnotationComposer extends Composer<_$AppDatabase, $ItemsTable> {
@@ -10931,6 +11264,9 @@ class $$ItemsTableAnnotationComposer extends Composer<_$AppDatabase, $ItemsTable
       $composableBuilder(column: $table.salePrice, builder: (column) => column);
 
   GeneratedColumn<bool> get archived => $composableBuilder(column: $table.archived, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational?, String> get minStock =>
+      $composableBuilder(column: $table.minStock, builder: (column) => column);
 
   Expression<T> itemConversionsRefs<T extends Object>(
     Expression<T> Function($$ItemConversionsTableAnnotationComposer a) f,
@@ -11155,6 +11491,7 @@ class $$ItemsTableTableManager
                 Value<Rational?> standardCost = const Value.absent(),
                 Value<Rational?> salePrice = const Value.absent(),
                 Value<bool> archived = const Value.absent(),
+                Value<Rational?> minStock = const Value.absent(),
               }) => ItemsCompanion(
                 id: id,
                 name: name,
@@ -11171,6 +11508,7 @@ class $$ItemsTableTableManager
                 standardCost: standardCost,
                 salePrice: salePrice,
                 archived: archived,
+                minStock: minStock,
               ),
           createCompanionCallback:
               ({
@@ -11189,6 +11527,7 @@ class $$ItemsTableTableManager
                 Value<Rational?> standardCost = const Value.absent(),
                 Value<Rational?> salePrice = const Value.absent(),
                 Value<bool> archived = const Value.absent(),
+                Value<Rational?> minStock = const Value.absent(),
               }) => ItemsCompanion.insert(
                 id: id,
                 name: name,
@@ -11205,6 +11544,7 @@ class $$ItemsTableTableManager
                 standardCost: standardCost,
                 salePrice: salePrice,
                 archived: archived,
+                minStock: minStock,
               ),
           withReferenceMapper: (p0) =>
               p0.map((e) => (e.readTable<$ItemsTable, ItemRow>(table), $$ItemsTableReferences(db, table, e))).toList(),
