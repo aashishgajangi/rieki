@@ -16,3 +16,4 @@ export 'src/yield.dart';
 export 'src/production.dart';
 export 'src/einvoice.dart';
 export 'src/sales.dart';
+export 'src/reports.dart';

@@ -6,6 +6,7 @@ import 'package:rieki_core/rieki_core.dart';
 
 import 'db.dart';
 import 'production_service.dart';
+import 'reports_service.dart';
 import 'sales_service.dart';
 import 'stock_service.dart';
 
@@ -33,13 +34,15 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
   List<SaleRow> sales = [];
   List<SaleLineRow> saleLines = [];
   List<PaymentRow> payments = [];
+  List<ExpenseRow> expenses = [];
 
   final _loaded = <String>{};
-  bool get ready => _loaded.length == 17;
+  bool get ready => _loaded.length == 18;
 
   late final stock = StockService(db, this);
   late final production = ProductionService(db, this);
   late final salesSvc = SalesService(db, this);
+  late final reports = ReportsService(this);
 
   Inventory? _inventory;
 
@@ -94,6 +97,14 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
       (v) => sales = v,
     );
     on('sl', db.select(db.saleLines).watch(), (v) => saleLines = v);
+    on(
+      'exp',
+      (db.select(db.expenses)
+            ..where((e) => e.removed.equals(false))
+            ..orderBy([(e) => OrderingTerm.desc(e.date), (e) => OrderingTerm.desc(e.id)]))
+          .watch(),
+      (v) => expenses = v,
+    );
     on('pay', (db.select(db.payments)..orderBy([(p) => OrderingTerm.asc(p.date)])).watch(), (v) => payments = v);
     on('pl', db.select(db.purchaseBillLines).watch(), (v) => purchaseLines = v);
   }

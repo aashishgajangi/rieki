@@ -65,4 +65,21 @@ class Help {
     ('Who you buy from', 'Add suppliers once; choose them on each purchase.'),
     ('GSTIN', 'If you add their GSTIN, Rieki knows if they are in your state (CGST+SGST) or not (IGST).'),
   ];
+
+  static const reports = [
+    ('Pick a period', 'Today, this week, this month, last month or this financial year.'),
+    ('Gross profit', 'Sales (without GST) minus what those products really cost you.'),
+    ('Net profit', 'Gross profit minus stock losses and your expenses (rent, salaries…).'),
+    ('Break-even', 'How much you must sell each month to cover your fixed expenses.'),
+    ('ROI', 'How fast the money you invested comes back. Add your investment in Expenses.'),
+  ];
+
+  static const expenses = [
+    ('Expenses', 'Rent, salaries, electricity, transport… anything you pay to run the business.'),
+    (
+      'Do not count twice',
+      'If a recipe already has labour or gas as a direct cost, do not add the same amount here again.',
+    ),
+    ('Investment', 'Money put into the business: machines, setup, deposit. Used for ROI and payback.'),
+  ];
 }

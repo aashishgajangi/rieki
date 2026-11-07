@@ -1,0 +1,115 @@
+import 'package:rieki_core/rieki_core.dart';
+
+import 'db.dart';
+import 'store.dart';
+
+/// Period for reports: [start, end).
+class Period {
+  final String label;
+  final DateTime start;
+  final DateTime end;
+  const Period(this.label, this.start, this.end);
+
+  int get days => end.difference(start).inDays.clamp(1, 100000);
+  bool contains(DateTime d) => !d.isBefore(start) && d.isBefore(end);
+
+  static List<Period> presets(DateTime now) {
+    final today = DateTime(now.year, now.month, now.day);
+    final weekStart = today.subtract(Duration(days: today.weekday - 1));
+    final monthStart = DateTime(now.year, now.month);
+    final fyStartYear = now.month >= 4 ? now.year : now.year - 1;
+    return [
+      Period('Today', today, today.add(const Duration(days: 1))),
+      Period('This week', weekStart, today.add(const Duration(days: 1))),
+      Period('This month', monthStart, today.add(const Duration(days: 1))),
+      Period('Last month', DateTime(now.year, now.month - 1), monthStart),
+      Period('This year (FY ${financialYear(now)})', DateTime(fyStartYear, 4), today.add(const Duration(days: 1))),
+    ];
+  }
+}
+
+const expenseCategories = [
+  'Rent',
+  'Salaries & wages',
+  'Electricity',
+  'Gas & fuel',
+  'Transport & delivery',
+  'Packing',
+  'Marketing',
+  'Repairs & maintenance',
+  'Phone & internet',
+  'Platform commission',
+  'Other',
+];
+
+const investmentCategories = ['Machines & equipment', 'Shop / kitchen setup', 'Deposit', 'Starting stock', 'Other'];
+
+/// Builds report figures for a period from live data (docs R12).
+class ReportsService {
+  final RiekiStore store;
+  ReportsService(this.store);
+
+  Iterable<SaleRow> salesIn(Period p) => store.sales.where((s) => !s.cancelled && p.contains(s.date));
+
+  ProfitAndLoss pnl(Period p) {
+    final sales = salesIn(p).toList();
+    var losses = zero;
+    for (final m in store.movements) {
+      if (!p.contains(m.at)) continue;
+      // Conservative: write-offs and count shortages reduce profit; stock found
+      // in a count (often opening stock) is never treated as profit (docs R12).
+      if (m.type == MovementType.wastage || m.type == MovementType.adjustmentOut) {
+        losses -= m.value; // outflows are negative values → positive loss
+      }
+    }
+    final exp = <String, Rational>{};
+    for (final e in store.expenses.where((e) => e.kind == ExpenseKind.expense && p.contains(e.date))) {
+      exp[e.category] = (exp[e.category] ?? zero) + e.amount;
+    }
+    return ProfitAndLoss(
+      sales: sumOf(sales.map((s) => s.taxable)),
+      costOfGoods: sumOf(sales.map((s) => s.costOfGoods)),
+      stockLosses: losses,
+      expenses: exp,
+    );
+  }
+
+  /// Capital invested up to the end of the period.
+  Rational capitalUpTo(DateTime end) =>
+      sumOf(store.expenses.where((e) => e.kind == ExpenseKind.investment && e.date.isBefore(end)).map((e) => e.amount));
+
+  /// GST collected on sales and paid on purchases in the period.
+  (Rational, Rational) gst(Period p) {
+    final out = sumOf(salesIn(p).map((s) => s.cgst + s.sgst + s.igst));
+    final inp = sumOf(store.purchaseBills.where((b) => !b.reversed && p.contains(b.billDate)).map((b) => b.gst));
+    return (out, inp);
+  }
+
+  List<BreakdownRow> byProduct(Period p) {
+    final ids = {for (final s in salesIn(p)) s.id};
+    return breakdown([
+      for (final l in store.saleLines.where((l) => ids.contains(l.saleId)))
+        (store.item(l.itemId)?.name ?? '?', l.stockQty, l.taxable, l.cost),
+    ]);
+  }
+
+  List<BreakdownRow> byChannel(Period p, String Function(SaleChannel) label) =>
+      breakdown([for (final s in salesIn(p)) (label(s.channel), one, s.taxable, s.costOfGoods)]);
+
+  List<BreakdownRow> byCustomer(Period p) =>
+      breakdown([for (final s in salesIn(p)) (s.customerName, one, s.taxable, s.costOfGoods)]);
+
+  /// Per-day (sales ex-GST, gross profit) for charts.
+  List<(DateTime, Rational, Rational)> daily(Period p) {
+    final days = <DateTime, (Rational, Rational)>{};
+    for (var d = p.start; d.isBefore(p.end); d = DateTime(d.year, d.month, d.day + 1)) {
+      days[d] = (zero, zero);
+    }
+    for (final s in salesIn(p)) {
+      final k = DateTime(s.date.year, s.date.month, s.date.day);
+      final v = days[k] ?? (zero, zero);
+      days[k] = (v.$1 + s.taxable, v.$2 + s.taxable - s.costOfGoods);
+    }
+    return [for (final e in days.entries) (e.key, e.value.$1, e.value.$2)]..sort((a, b) => a.$1.compareTo(b.$1));
+  }
+}

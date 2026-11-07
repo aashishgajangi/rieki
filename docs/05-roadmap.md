@@ -82,7 +82,14 @@ orders → one bill screen with a **channel** field; tracks credit (udhaar).
 - ○ Hindi / Marathi language; bigger-text mode; guided tour on first launch
 
 ## M5 — Costs, P&L, ROI
-- Overhead pools, P&L, break-even, ROI/payback dashboard
+- ✅ Expenses & investment entry (categories, double-count warning for labour/gas)
+- ✅ Reports by period (today / week / month / last month / FY):
+  P&L (sales ex-GST → COGS → gross → stock losses → expenses → net),
+  daily chart, break-even per month, ROI & payback, GST collected vs paid,
+  profit by product / channel / customer
+- ✅ Monthly bills averaged per calendar month (not scaled by days); stock
+  found in counts never counted as profit (conservative) — both tested
+- ○ Export to Excel/PDF for accountant; Tally export (M6)
 
 ## M6 — Growth
 - Reorder guidance, Excel import, Tally XML sync, AI invoice capture,

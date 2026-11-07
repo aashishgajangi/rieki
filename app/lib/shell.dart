@@ -9,10 +9,11 @@ import 'features/items/items_screen.dart';
 import 'features/production/production_screen.dart';
 import 'features/recipes/recipe_costing_screen.dart';
 import 'features/purchase/purchase_screen.dart';
+import 'features/reports/expenses_screen.dart';
+import 'features/reports/reports_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/stock/stock_screen.dart';
 import 'features/suppliers/suppliers_screen.dart';
-import 'widgets/coming_soon.dart';
 
 class _Destination {
   final String label;
@@ -44,11 +45,12 @@ List<_Destination> _destinations(RiekiStore store) => [
   _Destination('Customers', Icons.people_outline, Icons.people, (_) => const CustomersScreen()),
   _Destination('Items', Icons.category_outlined, Icons.category, (_) => const ItemsScreen()),
   _Destination('Suppliers', Icons.local_shipping_outlined, Icons.local_shipping, (_) => const SuppliersScreen()),
+  _Destination('Reports', Icons.insights_outlined, Icons.insights, (_) => const ReportsScreen()),
   _Destination(
-    'Reports',
-    Icons.insights_outlined,
-    Icons.insights,
-    (_) => const ComingSoon('Reports', 'P&L, break-even, ROI', 'M5'),
+    'Expenses',
+    Icons.account_balance_wallet_outlined,
+    Icons.account_balance_wallet,
+    (_) => const ExpensesScreen(),
   ),
   _Destination('Settings', Icons.settings_outlined, Icons.settings, (_) => const SettingsScreen()),
 ];
@@ -151,17 +153,43 @@ class _AppShellState extends State<AppShell> {
               final picked = await showModalBottomSheet<int>(
                 context: context,
                 showDragHandle: true,
+                isScrollControlled: true,
                 builder: (c) => SafeArea(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (var j = barCount; j < dests.length; j++)
-                        ListTile(
-                          leading: Icon(dests[j].icon),
-                          title: Text(dests[j].label),
-                          onTap: () => Navigator.pop(c, j),
-                        ),
-                    ],
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                    child: GridView.count(
+                      crossAxisCount: 4,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                      childAspectRatio: 0.95,
+                      children: [
+                        for (var j = barCount; j < dests.length; j++)
+                          InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () => Navigator.pop(c, j),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                CircleAvatar(
+                                  radius: 24,
+                                  backgroundColor: scheme.primaryContainer,
+                                  child: Icon(dests[j].icon, color: scheme.onPrimaryContainer),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  dests[j].label,
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               );

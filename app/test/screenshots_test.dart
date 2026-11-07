@@ -15,6 +15,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:rieki/data/db.dart';
 import 'package:rieki/data/sample_data.dart';
 import 'package:rieki/data/production_service.dart';
+import 'package:rieki/data/sales_service.dart';
 import 'package:rieki/data/stock_service.dart';
 import 'package:rieki/data/store.dart';
 import 'package:rieki/main.dart';
@@ -222,6 +223,34 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
     }
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/17_billing.png'));
+
+    // Reports: post a bread sale + expenses + investment
+    final sale = SaleDraft()..pricesIncludeTax = false;
+    sale.lines.add(
+      SaleLineDraft()
+        ..itemId = breadId
+        ..qty = di(30)
+        ..unit = 'pcs'
+        ..price = di(30)
+        ..gstRate = di(5),
+    );
+    sale.paid[PayMode.cash] = di(945);
+    store.salesSvc.post(sale);
+    for (final (cat, amt, kind) in [
+      ('Rent', '6000', ExpenseKind.expense),
+      ('Electricity', '1200', ExpenseKind.expense),
+      ('Machines & equipment', '150000', ExpenseKind.investment),
+    ]) {
+      store.db.into(store.db.expenses).insert(
+        ExpensesCompanion.insert(date: DateTime.now(), kind: kind, category: cat, amount: d(amt), mode: PayMode.cash),
+      );
+    }
+    for (var i = 0; i < 8; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await goTo(tester, 'Reports');
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/18_reports.png'));
     await goTo(tester, 'Settings');
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/13_settings.png'));
     await teardown(tester, store);
@@ -232,7 +261,8 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/07a_phone_home.png'));
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.byIcon(Icons.more_horiz)));
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.descendant(of: find.byType(ListTile), matching: find.text('Recipes')));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/07b_phone_more.png'));
+    await tester.tap(find.descendant(of: find.byType(GridView), matching: find.text('Recipes')));
     await tester.pump(const Duration(milliseconds: 500));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/07_phone_recipe.png'));
     await teardown(tester, store);

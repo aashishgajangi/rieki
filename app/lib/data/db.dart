@@ -326,6 +326,22 @@ class Payments extends Table {
   BoolColumn get cancelled => boolean().withDefault(const Constant(false))();
 }
 
+// ---------------- M5: expenses & capital (schema v7) ----------------
+
+enum ExpenseKind { expense, investment }
+
+@DataClassName('ExpenseRow')
+class Expenses extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  DateTimeColumn get date => dateTime()();
+  TextColumn get kind => textEnum<ExpenseKind>()();
+  TextColumn get category => text()();
+  TextColumn get amount => text().map(_r)();
+  TextColumn get mode => textEnum<PayMode>()();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  BoolColumn get removed => boolean().withDefault(const Constant(false))();
+}
+
 @DriftDatabase(
   tables: [
     Businesses,
@@ -346,6 +362,7 @@ class Payments extends Table {
     Sales,
     SaleLines,
     Payments,
+    Expenses,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -388,7 +405,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -406,6 +423,9 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
+      }
+      if (from < 7) {
+        await m.createTable(expenses);
       }
       if (from < 6) {
         for (final TableInfo t in [customers, sales, saleLines, payments]) {

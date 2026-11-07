@@ -9315,6 +9315,419 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
   }
 }
 
+class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, ExpenseRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ExpensesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'),
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<ExpenseKind, String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<ExpenseKind>($ExpensesTable.$converterkind);
+  static const VerificationMeta _categoryMeta = const VerificationMeta('category');
+  @override
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+    'category',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational, String> amount = GeneratedColumn<String>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<Rational>($ExpensesTable.$converteramount);
+  @override
+  late final GeneratedColumnWithTypeConverter<PayMode, String> mode = GeneratedColumn<String>(
+    'mode',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<PayMode>($ExpensesTable.$convertermode);
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _removedMeta = const VerificationMeta('removed');
+  @override
+  late final GeneratedColumn<bool> removed = GeneratedColumn<bool>(
+    'removed',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('CHECK ("removed" IN (0, 1))'),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, date, kind, category, amount, mode, note, removed];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'expenses';
+  @override
+  VerificationContext validateIntegrity(Insertable<ExpenseRow> instance, {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('date')) {
+      context.handle(_dateMeta, date.isAcceptableOrUnknown(data['date']!, _dateMeta));
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('category')) {
+      context.handle(_categoryMeta, category.isAcceptableOrUnknown(data['category']!, _categoryMeta));
+    } else if (isInserting) {
+      context.missing(_categoryMeta);
+    }
+    if (data.containsKey('note')) {
+      context.handle(_noteMeta, note.isAcceptableOrUnknown(data['note']!, _noteMeta));
+    }
+    if (data.containsKey('removed')) {
+      context.handle(_removedMeta, removed.isAcceptableOrUnknown(data['removed']!, _removedMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ExpenseRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ExpenseRow(
+      id: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      date: attachedDatabase.typeMapping.read(DriftSqlType.dateTime, data['${effectivePrefix}date'])!,
+      kind: $ExpensesTable.$converterkind.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}kind'])!,
+      ),
+      category: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}category'])!,
+      amount: $ExpensesTable.$converteramount.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}amount'])!,
+      ),
+      mode: $ExpensesTable.$convertermode.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}mode'])!,
+      ),
+      note: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}note'])!,
+      removed: attachedDatabase.typeMapping.read(DriftSqlType.bool, data['${effectivePrefix}removed'])!,
+    );
+  }
+
+  @override
+  $ExpensesTable createAlias(String alias) {
+    return $ExpensesTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<ExpenseKind, String, String> $converterkind = const EnumNameConverter<ExpenseKind>(
+    ExpenseKind.values,
+  );
+  static TypeConverter<Rational, String> $converteramount = _r;
+  static JsonTypeConverter2<PayMode, String, String> $convertermode = const EnumNameConverter<PayMode>(PayMode.values);
+}
+
+class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
+  final int id;
+  final DateTime date;
+  final ExpenseKind kind;
+  final String category;
+  final Rational amount;
+  final PayMode mode;
+  final String note;
+  final bool removed;
+  const ExpenseRow({
+    required this.id,
+    required this.date,
+    required this.kind,
+    required this.category,
+    required this.amount,
+    required this.mode,
+    required this.note,
+    required this.removed,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['date'] = Variable<DateTime>(date);
+    {
+      map['kind'] = Variable<String>($ExpensesTable.$converterkind.toSql(kind));
+    }
+    map['category'] = Variable<String>(category);
+    {
+      map['amount'] = Variable<String>($ExpensesTable.$converteramount.toSql(amount));
+    }
+    {
+      map['mode'] = Variable<String>($ExpensesTable.$convertermode.toSql(mode));
+    }
+    map['note'] = Variable<String>(note);
+    map['removed'] = Variable<bool>(removed);
+    return map;
+  }
+
+  ExpensesCompanion toCompanion(bool nullToAbsent) {
+    return ExpensesCompanion(
+      id: Value(id),
+      date: Value(date),
+      kind: Value(kind),
+      category: Value(category),
+      amount: Value(amount),
+      mode: Value(mode),
+      note: Value(note),
+      removed: Value(removed),
+    );
+  }
+
+  factory ExpenseRow.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ExpenseRow(
+      id: serializer.fromJson<int>(json['id']),
+      date: serializer.fromJson<DateTime>(json['date']),
+      kind: $ExpensesTable.$converterkind.fromJson(serializer.fromJson<String>(json['kind'])),
+      category: serializer.fromJson<String>(json['category']),
+      amount: serializer.fromJson<Rational>(json['amount']),
+      mode: $ExpensesTable.$convertermode.fromJson(serializer.fromJson<String>(json['mode'])),
+      note: serializer.fromJson<String>(json['note']),
+      removed: serializer.fromJson<bool>(json['removed']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'date': serializer.toJson<DateTime>(date),
+      'kind': serializer.toJson<String>($ExpensesTable.$converterkind.toJson(kind)),
+      'category': serializer.toJson<String>(category),
+      'amount': serializer.toJson<Rational>(amount),
+      'mode': serializer.toJson<String>($ExpensesTable.$convertermode.toJson(mode)),
+      'note': serializer.toJson<String>(note),
+      'removed': serializer.toJson<bool>(removed),
+    };
+  }
+
+  ExpenseRow copyWith({
+    int? id,
+    DateTime? date,
+    ExpenseKind? kind,
+    String? category,
+    Rational? amount,
+    PayMode? mode,
+    String? note,
+    bool? removed,
+  }) => ExpenseRow(
+    id: id ?? this.id,
+    date: date ?? this.date,
+    kind: kind ?? this.kind,
+    category: category ?? this.category,
+    amount: amount ?? this.amount,
+    mode: mode ?? this.mode,
+    note: note ?? this.note,
+    removed: removed ?? this.removed,
+  );
+  ExpenseRow copyWithCompanion(ExpensesCompanion data) {
+    return ExpenseRow(
+      id: data.id.present ? data.id.value : this.id,
+      date: data.date.present ? data.date.value : this.date,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      category: data.category.present ? data.category.value : this.category,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      mode: data.mode.present ? data.mode.value : this.mode,
+      note: data.note.present ? data.note.value : this.note,
+      removed: data.removed.present ? data.removed.value : this.removed,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExpenseRow(')
+          ..write('id: $id, ')
+          ..write('date: $date, ')
+          ..write('kind: $kind, ')
+          ..write('category: $category, ')
+          ..write('amount: $amount, ')
+          ..write('mode: $mode, ')
+          ..write('note: $note, ')
+          ..write('removed: $removed')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, date, kind, category, amount, mode, note, removed);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ExpenseRow &&
+          other.id == this.id &&
+          other.date == this.date &&
+          other.kind == this.kind &&
+          other.category == this.category &&
+          other.amount == this.amount &&
+          other.mode == this.mode &&
+          other.note == this.note &&
+          other.removed == this.removed);
+}
+
+class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
+  final Value<int> id;
+  final Value<DateTime> date;
+  final Value<ExpenseKind> kind;
+  final Value<String> category;
+  final Value<Rational> amount;
+  final Value<PayMode> mode;
+  final Value<String> note;
+  final Value<bool> removed;
+  const ExpensesCompanion({
+    this.id = const Value.absent(),
+    this.date = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.category = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.mode = const Value.absent(),
+    this.note = const Value.absent(),
+    this.removed = const Value.absent(),
+  });
+  ExpensesCompanion.insert({
+    this.id = const Value.absent(),
+    required DateTime date,
+    required ExpenseKind kind,
+    required String category,
+    required Rational amount,
+    required PayMode mode,
+    this.note = const Value.absent(),
+    this.removed = const Value.absent(),
+  }) : date = Value(date),
+       kind = Value(kind),
+       category = Value(category),
+       amount = Value(amount),
+       mode = Value(mode);
+  static Insertable<ExpenseRow> custom({
+    Expression<int>? id,
+    Expression<DateTime>? date,
+    Expression<String>? kind,
+    Expression<String>? category,
+    Expression<String>? amount,
+    Expression<String>? mode,
+    Expression<String>? note,
+    Expression<bool>? removed,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (date != null) 'date': date,
+      if (kind != null) 'kind': kind,
+      if (category != null) 'category': category,
+      if (amount != null) 'amount': amount,
+      if (mode != null) 'mode': mode,
+      if (note != null) 'note': note,
+      if (removed != null) 'removed': removed,
+    });
+  }
+
+  ExpensesCompanion copyWith({
+    Value<int>? id,
+    Value<DateTime>? date,
+    Value<ExpenseKind>? kind,
+    Value<String>? category,
+    Value<Rational>? amount,
+    Value<PayMode>? mode,
+    Value<String>? note,
+    Value<bool>? removed,
+  }) {
+    return ExpensesCompanion(
+      id: id ?? this.id,
+      date: date ?? this.date,
+      kind: kind ?? this.kind,
+      category: category ?? this.category,
+      amount: amount ?? this.amount,
+      mode: mode ?? this.mode,
+      note: note ?? this.note,
+      removed: removed ?? this.removed,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<DateTime>(date.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>($ExpensesTable.$converterkind.toSql(kind.value));
+    }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<String>($ExpensesTable.$converteramount.toSql(amount.value));
+    }
+    if (mode.present) {
+      map['mode'] = Variable<String>($ExpensesTable.$convertermode.toSql(mode.value));
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (removed.present) {
+      map['removed'] = Variable<bool>(removed.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExpensesCompanion(')
+          ..write('id: $id, ')
+          ..write('date: $date, ')
+          ..write('kind: $kind, ')
+          ..write('category: $category, ')
+          ..write('amount: $amount, ')
+          ..write('mode: $mode, ')
+          ..write('note: $note, ')
+          ..write('removed: $removed')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -9336,6 +9749,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SalesTable sales = $SalesTable(this);
   late final $SaleLinesTable saleLines = $SaleLinesTable(this);
   late final $PaymentsTable payments = $PaymentsTable(this);
+  late final $ExpensesTable expenses = $ExpensesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables => allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
@@ -9358,6 +9772,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     sales,
     saleLines,
     payments,
+    expenses,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -16540,6 +16955,208 @@ typedef $$PaymentsTableProcessedTableManager =
       PaymentRow,
       PrefetchHooks Function({bool customerId, bool saleId})
     >;
+typedef $$ExpensesTableCreateCompanionBuilder = ExpensesCompanion Function({
+  Value<int> id,
+  required DateTime date,
+  required ExpenseKind kind,
+  required String category,
+  required Rational amount,
+  required PayMode mode,
+  Value<String> note,
+  Value<bool> removed,
+});
+typedef $$ExpensesTableUpdateCompanionBuilder = ExpensesCompanion Function({
+  Value<int> id,
+  Value<DateTime> date,
+  Value<ExpenseKind> kind,
+  Value<String> category,
+  Value<Rational> amount,
+  Value<PayMode> mode,
+  Value<String> note,
+  Value<bool> removed,
+});
+
+class $$ExpensesTableFilterComposer extends Composer<_$AppDatabase, $ExpensesTable> {
+  $$ExpensesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<ExpenseKind, ExpenseKind, String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<Rational, Rational, String> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<PayMode, PayMode, String> get mode =>
+      $composableBuilder(column: $table.mode, builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<String> get note => $composableBuilder(column: $table.note, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get removed =>
+      $composableBuilder(column: $table.removed, builder: (column) => ColumnFilters(column));
+}
+
+class $$ExpensesTableOrderingComposer extends Composer<_$AppDatabase, $ExpensesTable> {
+  $$ExpensesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get mode =>
+      $composableBuilder(column: $table.mode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get removed =>
+      $composableBuilder(column: $table.removed, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ExpensesTableAnnotationComposer extends Composer<_$AppDatabase, $ExpensesTable> {
+  $$ExpensesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get date => $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<ExpenseKind, String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get category => $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational, String> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<PayMode, String> get mode =>
+      $composableBuilder(column: $table.mode, builder: (column) => column);
+
+  GeneratedColumn<String> get note => $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<bool> get removed => $composableBuilder(column: $table.removed, builder: (column) => column);
+}
+
+class $$ExpensesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ExpensesTable,
+          ExpenseRow,
+          $$ExpensesTableFilterComposer,
+          $$ExpensesTableOrderingComposer,
+          $$ExpensesTableAnnotationComposer,
+          $$ExpensesTableCreateCompanionBuilder,
+          $$ExpensesTableUpdateCompanionBuilder,
+          (ExpenseRow, BaseReferences<_$AppDatabase, $ExpensesTable, ExpenseRow>),
+          ExpenseRow,
+          PrefetchHooks Function()
+        > {
+  $$ExpensesTableTableManager(_$AppDatabase db, $ExpensesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$ExpensesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$ExpensesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () => $$ExpensesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<DateTime> date = const Value.absent(),
+                Value<ExpenseKind> kind = const Value.absent(),
+                Value<String> category = const Value.absent(),
+                Value<Rational> amount = const Value.absent(),
+                Value<PayMode> mode = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<bool> removed = const Value.absent(),
+              }) => ExpensesCompanion(
+                id: id,
+                date: date,
+                kind: kind,
+                category: category,
+                amount: amount,
+                mode: mode,
+                note: note,
+                removed: removed,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required DateTime date,
+                required ExpenseKind kind,
+                required String category,
+                required Rational amount,
+                required PayMode mode,
+                Value<String> note = const Value.absent(),
+                Value<bool> removed = const Value.absent(),
+              }) => ExpensesCompanion.insert(
+                id: id,
+                date: date,
+                kind: kind,
+                category: category,
+                amount: amount,
+                mode: mode,
+                note: note,
+                removed: removed,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ExpensesTable, ExpenseRow>(table),
+                  BaseReferences<_$AppDatabase, $ExpensesTable, ExpenseRow>(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ExpensesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ExpensesTable,
+      ExpenseRow,
+      $$ExpensesTableFilterComposer,
+      $$ExpensesTableOrderingComposer,
+      $$ExpensesTableAnnotationComposer,
+      $$ExpensesTableCreateCompanionBuilder,
+      $$ExpensesTableUpdateCompanionBuilder,
+      (ExpenseRow, BaseReferences<_$AppDatabase, $ExpensesTable, ExpenseRow>),
+      ExpenseRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -16567,4 +17184,5 @@ class $AppDatabaseManager {
   $$SalesTableTableManager get sales => $$SalesTableTableManager(_db, _db.sales);
   $$SaleLinesTableTableManager get saleLines => $$SaleLinesTableTableManager(_db, _db.saleLines);
   $$PaymentsTableTableManager get payments => $$PaymentsTableTableManager(_db, _db.payments);
+  $$ExpensesTableTableManager get expenses => $$ExpensesTableTableManager(_db, _db.expenses);
 }

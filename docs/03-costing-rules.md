@@ -178,3 +178,30 @@ Not shown until at least 14 days of history exist.
 
 Golden RO1: avg 40 kg/day, lead 3, safety 2, cover 7, on-hand 150 kg →
 reorder point 200 kg, suggest **330 kg**.
+
+## R11. Sales
+- Invoice numbers: PREFIX/FY/0001 per Indian financial year (Apr–Mar), no
+  gaps; a cancelled bill keeps its number.
+- Only GST-regular businesses charge GST; composition/unregistered issue a
+  Bill of Supply without tax.
+- Place of supply = customer's state (walk-in = own state) → CGST+SGST or IGST.
+- Cost of goods = actual cost of the batches sold (FEFO, R3).
+- **Profit = taxable value − cost of goods** (GST is not income).
+
+Golden S1: 80 ladoos × ₹15 + 5% → ₹1,260.00; cost ₹807.53; profit ₹392.47.
+
+## R12. Profit & loss, break-even, ROI
+- Gross profit = sales (ex-GST) − cost of goods sold.
+- Stock losses = write-offs + count shortages (stock values). **Stock found in
+  a count is never counted as profit** (it is often opening stock) — conservative.
+- Net profit = gross profit − stock losses − expenses.
+- **Do not enter as expenses what recipes already include as direct costs**
+  (e.g. batch labour, gas) — it would be counted twice.
+- Break-even sales = fixed expenses ÷ (gross profit ÷ sales).
+- ROI % = net profit ÷ capital invested × 100 (for the period shown);
+  payback months = capital ÷ average monthly net profit (none if ≤ 0).
+- Monthly figures scale a period by 30.4375 ÷ days.
+
+Golden R12-1: sales ₹30,000, COGS ₹20,188.25, losses ₹201.88, expenses
+₹21,500 → gross ₹9,811.75 (32.71%), net −₹11,890.13. Break-even ₹65,737.51
+a month (= 4,383 ladoos at ₹15).
