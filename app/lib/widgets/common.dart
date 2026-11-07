@@ -26,7 +26,9 @@ class PageHeader extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(title, style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
+                Flexible(
+                  child: Text(title, style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
+                ),
                 if (help != null)
                   IconButton(
                     tooltip: 'How does this work?',

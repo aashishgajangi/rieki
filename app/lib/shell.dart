@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemNavigator;
 
 import 'data/store.dart';
 import 'features/billing/billing_screen.dart';
@@ -72,6 +73,41 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _index = 0;
 
+  /// Sections visited, so Android Back returns to the previous one instead
+  /// of closing the app.
+  final List<int> _history = [];
+  DateTime? _lastBackOnHome;
+
+  void _select(int i) {
+    if (i == _index) return;
+    setState(() {
+      _history.add(_index);
+      if (_history.length > 20) _history.removeAt(0);
+      _index = i;
+    });
+  }
+
+  void _onBack() {
+    if (_history.isNotEmpty) {
+      setState(() => _index = _history.removeLast());
+      return;
+    }
+    if (_index != 0) {
+      setState(() => _index = 0);
+      return;
+    }
+    // On Home: ask for a second Back within 2 seconds to exit.
+    final now = DateTime.now();
+    if (_lastBackOnHome != null && now.difference(_lastBackOnHome!) < const Duration(seconds: 2)) {
+      SystemNavigator.pop();
+      return;
+    }
+    _lastBackOnHome = now;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Press back again to exit'), duration: Duration(seconds: 2)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
@@ -80,7 +116,7 @@ class _AppShellState extends State<AppShell> {
     final wide = MediaQuery.sizeOf(context).width >= 840;
     void go(String label) {
       final i = dests.indexWhere((d) => d.label == label);
-      if (i >= 0) setState(() => _index = i);
+      if (i >= 0) _select(i);
     }
 
     final body = ShellNav(
@@ -92,74 +128,90 @@ class _AppShellState extends State<AppShell> {
     );
     final scheme = Theme.of(context).colorScheme;
 
+    Widget guard(Widget child) => PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _onBack();
+      },
+      child: child,
+    );
+
     if (!wide) {
       // Phones: first four in the bar, the rest under "More".
       const barCount = 4;
       final inBar = _index < barCount ? _index : barCount;
-      return Scaffold(
-        body: SafeArea(child: body),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: inBar,
-          labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
-          onDestinationSelected: (i) async {
-            if (i < barCount) return setState(() => _index = i);
-            final picked = await showModalBottomSheet<int>(
-              context: context,
-              showDragHandle: true,
-              builder: (c) => SafeArea(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (var j = barCount; j < dests.length; j++)
-                      ListTile(
-                        leading: Icon(dests[j].icon),
-                        title: Text(dests[j].label),
-                        onTap: () => Navigator.pop(c, j),
-                      ),
-                  ],
+      return guard(
+        Scaffold(
+          body: SafeArea(child: body),
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: inBar,
+            labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+            onDestinationSelected: (i) async {
+              if (i < barCount) return _select(i);
+              final picked = await showModalBottomSheet<int>(
+                context: context,
+                showDragHandle: true,
+                builder: (c) => SafeArea(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var j = barCount; j < dests.length; j++)
+                        ListTile(
+                          leading: Icon(dests[j].icon),
+                          title: Text(dests[j].label),
+                          onTap: () => Navigator.pop(c, j),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-            );
-            if (picked != null) setState(() => _index = picked);
-          },
-          destinations: [
-            for (final d in dests.take(barCount))
-              NavigationDestination(icon: Icon(d.icon), selectedIcon: Icon(d.selectedIcon), label: d.label),
-            const NavigationDestination(icon: Icon(Icons.more_horiz), label: 'More'),
-          ],
+              );
+              if (picked != null) _select(picked);
+            },
+            destinations: [
+              for (final d in dests.take(barCount))
+                NavigationDestination(icon: Icon(d.icon), selectedIcon: Icon(d.selectedIcon), label: d.label),
+              const NavigationDestination(icon: Icon(Icons.more_horiz), label: 'More'),
+            ],
+          ),
         ),
       );
     }
 
-    return Scaffold(
-      body: Row(
-        children: [
-          NavigationRail(
-            selectedIndex: _index,
-            onDestinationSelected: (i) => setState(() => _index = i),
-            labelType: NavigationRailLabelType.all,
-            leading: Padding(
-              padding: const EdgeInsets.only(top: 12, bottom: 12),
-              child: Tooltip(
-                message: store.business?.name ?? 'Rieki',
-                child: CircleAvatar(
-                  radius: 22,
-                  backgroundColor: scheme.primary,
-                  child: Text(
-                    'R',
-                    style: TextStyle(color: scheme.onPrimary, fontSize: 22, fontWeight: FontWeight.w700),
+    return guard(
+      Scaffold(
+        body: Row(
+          children: [
+            NavigationRail(
+              selectedIndex: _index,
+              onDestinationSelected: _select,
+              labelType: NavigationRailLabelType.all,
+              leading: Padding(
+                padding: const EdgeInsets.only(top: 12, bottom: 12),
+                child: Tooltip(
+                  message: store.business?.name ?? 'Rieki',
+                  child: CircleAvatar(
+                    radius: 22,
+                    backgroundColor: scheme.primary,
+                    child: Text(
+                      'R',
+                      style: TextStyle(color: scheme.onPrimary, fontSize: 22, fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
               ),
+              destinations: [
+                for (final d in dests)
+                  NavigationRailDestination(
+                    icon: Icon(d.icon),
+                    selectedIcon: Icon(d.selectedIcon),
+                    label: Text(d.label),
+                  ),
+              ],
             ),
-            destinations: [
-              for (final d in dests)
-                NavigationRailDestination(icon: Icon(d.icon), selectedIcon: Icon(d.selectedIcon), label: Text(d.label)),
-            ],
-          ),
-          VerticalDivider(width: 1, color: scheme.outlineVariant.withValues(alpha: 0.5)),
-          Expanded(child: body),
-        ],
+            VerticalDivider(width: 1, color: scheme.outlineVariant.withValues(alpha: 0.5)),
+            Expanded(child: body),
+          ],
+        ),
       ),
     );
   }

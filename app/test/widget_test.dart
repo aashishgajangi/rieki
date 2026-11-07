@@ -164,4 +164,48 @@ void main() {
     store.dispose();
     await tester.pump(Duration.zero);
   }, timeout: const Timeout(Duration(seconds: 60)));
+
+  testWidgets('Android Back: returns to previous section, never closes from a section', (tester) async {
+    tester.view.physicalSize = const Size(400, 860);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final db = memoryDb();
+    final store = RiekiStore(db);
+    loadSampleBakery(db).then(
+      (_) => db.saveBusiness(
+        BusinessesCompanion.insert(
+          name: 'Sai Bakers',
+          type: BusinessType.manufacturer,
+          gstScheme: GstScheme.regular,
+          stateCode: '27',
+          packId: 'food',
+        ),
+      ),
+    );
+    await tester.pumpWidget(RiekiApp(store: store));
+    for (var i = 0; i < 8; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Getting started'), findsOneWidget);
+
+    // Home → Money received → Customers
+    await tester.tap(find.text('Money received'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Getting started'), findsNothing);
+
+    // Back → Home (app stays open)
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Getting started'), findsOneWidget);
+
+    // Back on Home → asks to press again
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Press back again to exit'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    store.dispose();
+    await tester.pump(const Duration(seconds: 3));
+  }, timeout: const Timeout(Duration(seconds: 60)));
 }
