@@ -70,7 +70,7 @@ orders → one bill screen with a **channel** field; tracks credit (udhaar).
 - ✅ Sales channels configurable by owner (no hard-coded third parties), with
   commission % + fee per bill; profit/reports net of commission
 - ○ M4d advance orders/bookings; per-channel price lists
-- ○ Sales returns (credit notes); edit business address/phone for invoices
+- ✅ Sales returns (credit notes); business address/phone on invoices
 
 ## UX pass 1 (2026-11-07) — owner: "onboarding and UI need to be best"
 - ✅ Home: quick actions (bill, batch, purchase, money received), getting-
@@ -109,6 +109,12 @@ orders → one bill screen with a **channel** field; tracks credit (udhaar).
   delivery days; suggested order qty; Stock tile/filter; Home "Stock alerts"
 - ✅ "You can make N batches — X runs out first" on recipe & production
 - ✅ Database upgrades made safe to re-run (add column only if missing)
+
+## Sales returns (2026-11-08)
+- ✅ Credit notes from any bill: partial/full, restock or damaged, refund or
+  reduce dues, reason; credit-note PDF; reports/dues/today net of returns
+- ✅ Stress test: 10 seeds × 300 random operations with invariants after each
+  (found & fixed: quantity-scale mismatch stranding value in empty batches)
 
 ## Testing on device
 - `integration_test/full_flow_test.dart` — full journey on a real phone with a

@@ -222,3 +222,20 @@ Whole batches from current stock = min over ingredients of ⌊available ÷ need
 per batch⌋ (need includes wastage). A sub-recipe ingredient (dough) counts its
 stock plus what its own recipe can make from stock. The ingredient with the
 smallest ratio is shown as "runs out first".
+
+## R13. Sales returns (credit notes)
+- Credit note numbers CN/FY/0001, gap-free. Returned qty ≤ sold − returned.
+- Each amount (taxable, CGST, SGST, IGST, cost, stock qty) is returned in
+  proportion to quantity, rounded (money 2 dp, qty 6 dp); **the return that
+  completes a line takes exactly what is left**, so all returns of a line add
+  up to the original. When the whole bill is returned, the credit-note total
+  equals what is left of the bill total (round-off absorbs the difference).
+- Good items go back to stock at their original cost (earliest expiry of the
+  batches the bill used); damaged items don't — their cost stays in COGS.
+- Money back: refund (cash/UPI/card) or, for customers, reduce their dues.
+- A bill with returns cannot be cancelled. Reports are net of returns.
+
+## R3a. Ledger quantity scale (stress-test finding)
+Quantities are rounded to 6 dp when they enter the stock ledger, so what is
+calculated is exactly what the database stores (no value stranded in empty
+batches after restart).

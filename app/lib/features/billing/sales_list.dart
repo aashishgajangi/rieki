@@ -6,6 +6,7 @@ import '../../theme.dart';
 import '../../widgets/common.dart';
 import 'billing_screen.dart' show payLabel;
 import 'invoice_pdf.dart';
+import 'return_editor.dart';
 
 /// All bills, newest first.
 class SalesListScreen extends StatelessWidget {
@@ -29,7 +30,9 @@ class SalesListScreen extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              Pill('Today: ${todays.length} bills · ${inr(sumOf(todays.map((s) => s.total)))}'),
+              Pill(
+                'Today: ${todays.length} bills · ${inr(sumOf(todays.map((s) => s.total)) - sumOf(store.creditNotes.where((c) => _isToday(c.date)).map((c) => c.total)))}',
+              ),
               Pill(
                 'Today\'s profit ${inr(sumOf(todays.map((s) => s.taxable - s.costOfGoods - s.commission)))}',
                 color: RiekiColors.profit,
@@ -62,10 +65,19 @@ class SalesListScreen extends StatelessWidget {
                       Pill(s.channelName, color: t.colorScheme.tertiary),
                       if (s.cancelled)
                         Pill('Cancelled', color: t.colorScheme.error)
-                      else if (svc.paidOnSale(s.id) < s.total && s.customerId != null)
-                        Pill('Due ${inr(s.total - svc.paidOnSale(s.id))}', color: RiekiColors.loss)
+                      else if (svc.paidOnSale(s.id) + store.returns.creditedToAccount(s.id) < s.total &&
+                          s.customerId != null)
+                        Pill(
+                          'Due ${inr(s.total - svc.paidOnSale(s.id) - store.returns.creditedToAccount(s.id))}',
+                          color: RiekiColors.loss,
+                        )
                       else
                         const Pill('Paid', color: RiekiColors.profit),
+                      if (store.returns.hasReturns(s.id))
+                        Pill(
+                          'Returned ${inr(sumOf(store.creditNotes.where((c) => c.saleId == s.id).map((c) => c.total)))}',
+                          color: Colors.deepOrange,
+                        ),
                     ],
                   ),
                 ),
@@ -129,7 +141,16 @@ class SaleDetail extends StatelessWidget {
             onPressed: () => printInvoicePdf(store, saleId),
             icon: const Icon(Icons.print_outlined),
           ),
-          if (!s.cancelled)
+          if (!s.cancelled &&
+              store.saleLines.where((l) => l.saleId == s.id).any((l) => store.returns.returnableQty(l) > zero))
+            IconButton(
+              tooltip: 'Return items',
+              onPressed: () =>
+                  Navigator.of(context)
+                      .push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => ReturnEditor(saleId: s.id))),
+              icon: const Icon(Icons.assignment_return_outlined),
+            ),
+          if (!s.cancelled && !store.returns.hasReturns(s.id))
             IconButton(
               tooltip: 'Cancel bill',
               onPressed: () async {
@@ -212,9 +233,36 @@ class SaleDetail extends StatelessWidget {
           Text('Payments', style: t.textTheme.titleSmall),
           for (final p in pays) kv('${payLabel(p.mode)}${p.cancelled ? ' (cancelled)' : ''}', inr(p.amount)),
           if (pays.isEmpty) const Text('None at billing — on credit'),
+          if (store.returns.hasReturns(s.id)) ...[
+            const Divider(height: 24),
+            Text('Returns (credit notes)', style: t.textTheme.titleSmall),
+            for (final c in store.creditNotes.where((c) => c.saleId == s.id))
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text('${c.noteNo} · ${fmtDate(c.date)}${c.reason.isNotEmpty ? ' · ${c.reason}' : ''}'),
+                subtitle: Text(c.refundMode == null ? 'Taken off dues' : 'Refunded by ${payLabel(c.refundMode!)}'),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('−${inr(c.total)}', style: tabular),
+                    IconButton(
+                      tooltip: 'Share credit note',
+                      onPressed: () => shareCreditNotePdf(store, c.id),
+                      icon: const Icon(Icons.share_outlined, size: 18),
+                    ),
+                  ],
+                ),
+              ),
+          ],
           if (s.notes.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(s.notes)),
         ],
       ),
     );
   }
+}
+
+bool _isToday(DateTime d) {
+  final n = DateTime.now();
+  return d.year == n.year && d.month == n.month && d.day == n.day;
 }

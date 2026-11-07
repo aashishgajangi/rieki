@@ -376,6 +376,51 @@ class SalesChannels extends Table {
   BoolColumn get active => boolean().withDefault(const Constant(true))();
 }
 
+// ---------------- Sales returns / credit notes (schema v10) ----------------
+
+@DataClassName('CreditNoteRow')
+class CreditNotes extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get noteNo => text().unique()();
+  DateTimeColumn get date => dateTime()();
+  IntColumn get saleId => integer().references(Sales, #id)();
+  IntColumn get customerId => integer().nullable().references(Customers, #id)();
+  TextColumn get taxable => text().map(_r)();
+  TextColumn get cgst => text().map(_r)();
+  TextColumn get sgst => text().map(_r)();
+  TextColumn get igst => text().map(_r)();
+  TextColumn get roundOff => text().map(_r)();
+  TextColumn get total => text().map(_r)();
+
+  /// Cost of goods put back into stock (reduces cost of goods sold).
+  TextColumn get restockedCost => text().map(_r)();
+
+  /// How the money went back: null = reduced the customer's dues.
+  TextColumn get refundMode => textEnum<PayMode>().nullable()();
+  TextColumn get reason => text().withDefault(const Constant(''))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+@DataClassName('CreditNoteLineRow')
+class CreditNoteLines extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get noteId => integer().references(CreditNotes, #id)();
+  IntColumn get saleLineId => integer().references(SaleLines, #id)();
+  IntColumn get itemId => integer().references(Items, #id)();
+
+  /// In the bill's unit, and in the item's stock unit.
+  TextColumn get qty => text().map(_r)();
+  TextColumn get stockQty => text().map(_r)();
+  TextColumn get taxable => text().map(_r)();
+  TextColumn get cgst => text().map(_r)();
+  TextColumn get sgst => text().map(_r)();
+  TextColumn get igst => text().map(_r)();
+
+  /// Share of the line's cost of goods; restocked = went back to stock.
+  TextColumn get cost => text().map(_r)();
+  BoolColumn get restocked => boolean()();
+}
+
 @DriftDatabase(
   tables: [
     Businesses,
@@ -398,6 +443,8 @@ class SalesChannels extends Table {
     Payments,
     Expenses,
     SalesChannels,
+    CreditNotes,
+    CreditNoteLines,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -440,7 +487,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
   /// add a column only if it is not there yet.
@@ -466,6 +513,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
+      }
+      if (from < 10) {
+        await m.createTable(creditNotes);
+        await m.createTable(creditNoteLines);
       }
       if (from < 9) {
         for (final c in [

@@ -93,3 +93,22 @@ Rational channelCommission(Rational taxable, {Rational? pct, Rational? feePerBil
   final c = taxable * (pct == null ? zero : pct / hundred) + (feePerBill ?? zero);
   return roundMoney(c);
 }
+
+/// Share of a bill-line amount for returning [qty] out of [soldQty]
+/// (docs R13). Rounded to paise; the return that completes the line takes
+/// exactly what is left, so all returns of a line add up to the original.
+Rational returnShare({
+  required Rational lineAmount,
+  required Rational soldQty,
+  required Rational alreadyReturnedQty,
+  required Rational alreadyReturnedAmount,
+  required Rational qty,
+  int scale = moneyScale,
+}) {
+  if (qty <= zero) throw ArgumentError('Return quantity must be above zero');
+  if (alreadyReturnedQty + qty > soldQty) {
+    throw ArgumentError('Cannot return more than sold (${fixed(soldQty - alreadyReturnedQty, 3)} left)');
+  }
+  if (alreadyReturnedQty + qty == soldQty) return lineAmount - alreadyReturnedAmount;
+  return roundTo(lineAmount * qty / soldQty, scale);
+}

@@ -202,6 +202,9 @@ class Inventory {
     String? ref,
   }) {
     if (!_isInbound(type)) throw ArgumentError('$type is not inbound');
+    // Quantities enter the ledger at the stored scale, so what is calculated
+    // here is exactly what the database keeps (found by the stress test).
+    qty = roundTo(qty, qtyScale);
     if (qty <= zero) throw ArgumentError('qty must be positive');
     if (value < zero) throw ArgumentError('value cannot be negative');
     final v = roundTo(value, unitCostScale);
@@ -274,6 +277,7 @@ class Inventory {
     if (_isInbound(type) || type == MovementType.reversal) {
       throw ArgumentError('$type is not outbound');
     }
+    qty = roundTo(qty, qtyScale); // see receive()
     if (qty <= zero) throw ArgumentError('qty must be positive');
 
     final lots = lotId == null

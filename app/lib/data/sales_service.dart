@@ -254,6 +254,9 @@ class SalesService {
   Future<void> cancel(int saleId, {String reason = ''}) => db.transaction(() async {
     final sale = await (db.select(db.sales)..where((s) => s.id.equals(saleId))).getSingle();
     if (sale.cancelled) throw ArgumentError('This bill is already cancelled');
+    if ((await (db.select(db.creditNotes)..where((c) => c.saleId.equals(saleId))).get()).isNotEmpty) {
+      throw ArgumentError('This bill has returns, so it cannot be cancelled. Return the remaining items instead.');
+    }
     final lots = await db.select(db.lots).get();
     final moves = await db.select(db.stockMovements).get();
     final inv = Inventory.replay(lots.map(toLotInfo), moves.map(toMovement));
@@ -289,7 +292,11 @@ class SalesService {
   Rational outstanding(int customerId) {
     final billed = sumOf(store.sales.where((s) => s.customerId == customerId && !s.cancelled).map((s) => s.total));
     final paid = sumOf(store.payments.where((p) => p.customerId == customerId && !p.cancelled).map((p) => p.amount));
-    return billed - paid;
+    // Returns credited to the account (not refunded in money) reduce dues.
+    final credited = sumOf(
+      store.creditNotes.where((c) => c.customerId == customerId && c.refundMode == null).map((c) => c.total),
+    );
+    return billed - paid - credited;
   }
 
   Rational paidOnSale(int saleId) =>

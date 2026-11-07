@@ -69,6 +69,30 @@ void main() {
     expect(b.lastUnitCost('x'), di(100));
   });
 
+  test('endless quantities (10 ÷ 0.98) are stored exactly as calculated', () {
+    final a = Inventory();
+    a.receive(itemId: 'm', qty: d('10.204082'), value: d('306.12'), at: day(1));
+    a.issue(itemId: 'm', qty: di(10) / d('0.98'), at: day(2)); // 10.2040816…
+    // what the database would store (6 dp) replays to the same state
+    final stored = [
+      for (final m in a.movements)
+        StockMovement(
+          seq: m.seq,
+          itemId: m.itemId,
+          lotId: m.lotId,
+          type: m.type,
+          qty: roundTo(m.qty, qtyScale),
+          value: roundTo(m.value, unitCostScale),
+          at: m.at,
+        ),
+    ];
+    final b = Inventory.replay(infoOf(a, ['m']), stored);
+    expect(b.onHand('m'), a.onHand('m'));
+    expect(b.onHandValue('m'), a.onHandValue('m'));
+    expect(a.onHand('m'), zero);
+    expect(a.onHandValue('m'), zero); // no value stranded in an empty lot
+  });
+
   test('replay order follows seq, not list order', () {
     final a = Inventory();
     a.receive(itemId: 'x', qty: di(10), value: di(100), at: day(1));

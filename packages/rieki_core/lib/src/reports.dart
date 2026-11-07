@@ -69,7 +69,7 @@ List<BreakdownRow> breakdown(Iterable<(String, Rational, Rational, Rational)> re
     r.qty += q;
     r.sales += s;
     r.cost += c;
-    r.count++;
+    if (s > zero) r.count++; // returns (negative sales) are not counted as bills
   }
   return m.values.toList()..sort((a, b) => b.profit.compareTo(a.profit));
 }

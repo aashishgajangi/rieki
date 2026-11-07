@@ -44,4 +44,22 @@ void main() {
     expect(channelCommission(d('99.99'), pct: di(15)), d('15.00'));
     expect(channelCommission(di(500)), zero);
   });
+
+  test('R13 returns: proportional, and the last return takes the exact remainder', () {
+    // Line: 3 pcs, taxable ₹100.00 → thirds would be 33.33 each (99.99 total)
+    Rational share(Rational q, Rational prevQ, Rational prevA) => returnShare(
+      lineAmount: di(100),
+      soldQty: di(3),
+      alreadyReturnedQty: prevQ,
+      alreadyReturnedAmount: prevA,
+      qty: q,
+    );
+    final a = share(one, zero, zero);
+    final b = share(one, one, a);
+    final c = share(one, di(2), a + b);
+    expect([fixed(a, 2), fixed(b, 2), fixed(c, 2)], ['33.33', '33.33', '33.34']);
+    expect(a + b + c, di(100));
+    expect(() => share(di(2), di(2), d('66.66')), throwsArgumentError); // only 1 left
+    expect(fixed(share(di(3), zero, zero), 2), '100.00');
+  });
 }

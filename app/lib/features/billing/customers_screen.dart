@@ -233,6 +233,8 @@ class CustomerLedger extends StatelessWidget {
     final entries = <(DateTime, String, Rational, Rational, int?)>[
       for (final s in store.sales.where((s) => s.customerId == customerId && !s.cancelled))
         (s.date, 'Bill ${s.invoiceNo}', s.total, zero, s.id),
+      for (final c in store.creditNotes.where((c) => c.customerId == customerId && c.refundMode == null))
+        (c.date, 'Return ${c.noteNo}', zero, c.total, null),
       for (final p in store.payments.where((p) => p.customerId == customerId && !p.cancelled))
         (p.date, 'Paid · ${payLabel(p.mode)}${p.note.isNotEmpty ? ' · ${p.note}' : ''}', zero, p.amount, null),
     ]..sort((a, b) => a.$1.compareTo(b.$1));

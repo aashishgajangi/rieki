@@ -10445,6 +10445,1303 @@ class SalesChannelsCompanion extends UpdateCompanion<ChannelRow> {
   }
 }
 
+class $CreditNotesTable extends CreditNotes with TableInfo<$CreditNotesTable, CreditNoteRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CreditNotesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'),
+  );
+  static const VerificationMeta _noteNoMeta = const VerificationMeta('noteNo');
+  @override
+  late final GeneratedColumn<String> noteNo = GeneratedColumn<String>(
+    'note_no',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _saleIdMeta = const VerificationMeta('saleId');
+  @override
+  late final GeneratedColumn<int> saleId = GeneratedColumn<int>(
+    'sale_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('REFERENCES sales (id)'),
+  );
+  static const VerificationMeta _customerIdMeta = const VerificationMeta('customerId');
+  @override
+  late final GeneratedColumn<int> customerId = GeneratedColumn<int>(
+    'customer_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('REFERENCES customers (id)'),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational, String> taxable = GeneratedColumn<String>(
+    'taxable',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<Rational>($CreditNotesTable.$convertertaxable);
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational, String> cgst = GeneratedColumn<String>(
+    'cgst',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<Rational>($CreditNotesTable.$convertercgst);
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational, String> sgst = GeneratedColumn<String>(
+    'sgst',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<Rational>($CreditNotesTable.$convertersgst);
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational, String> igst = GeneratedColumn<String>(
+    'igst',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<Rational>($CreditNotesTable.$converterigst);
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational, String> roundOff = GeneratedColumn<String>(
+    'round_off',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<Rational>($CreditNotesTable.$converterroundOff);
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational, String> total = GeneratedColumn<String>(
+    'total',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<Rational>($CreditNotesTable.$convertertotal);
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational, String> restockedCost = GeneratedColumn<String>(
+    'restocked_cost',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<Rational>($CreditNotesTable.$converterrestockedCost);
+  @override
+  late final GeneratedColumnWithTypeConverter<PayMode?, String> refundMode = GeneratedColumn<String>(
+    'refund_mode',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  ).withConverter<PayMode?>($CreditNotesTable.$converterrefundModen);
+  static const VerificationMeta _reasonMeta = const VerificationMeta('reason');
+  @override
+  late final GeneratedColumn<String> reason = GeneratedColumn<String>(
+    'reason',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    noteNo,
+    date,
+    saleId,
+    customerId,
+    taxable,
+    cgst,
+    sgst,
+    igst,
+    roundOff,
+    total,
+    restockedCost,
+    refundMode,
+    reason,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'credit_notes';
+  @override
+  VerificationContext validateIntegrity(Insertable<CreditNoteRow> instance, {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('note_no')) {
+      context.handle(_noteNoMeta, noteNo.isAcceptableOrUnknown(data['note_no']!, _noteNoMeta));
+    } else if (isInserting) {
+      context.missing(_noteNoMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(_dateMeta, date.isAcceptableOrUnknown(data['date']!, _dateMeta));
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('sale_id')) {
+      context.handle(_saleIdMeta, saleId.isAcceptableOrUnknown(data['sale_id']!, _saleIdMeta));
+    } else if (isInserting) {
+      context.missing(_saleIdMeta);
+    }
+    if (data.containsKey('customer_id')) {
+      context.handle(_customerIdMeta, customerId.isAcceptableOrUnknown(data['customer_id']!, _customerIdMeta));
+    }
+    if (data.containsKey('reason')) {
+      context.handle(_reasonMeta, reason.isAcceptableOrUnknown(data['reason']!, _reasonMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta, createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CreditNoteRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CreditNoteRow(
+      id: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      noteNo: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}note_no'])!,
+      date: attachedDatabase.typeMapping.read(DriftSqlType.dateTime, data['${effectivePrefix}date'])!,
+      saleId: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}sale_id'])!,
+      customerId: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}customer_id']),
+      taxable: $CreditNotesTable.$convertertaxable.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}taxable'])!,
+      ),
+      cgst: $CreditNotesTable.$convertercgst.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}cgst'])!,
+      ),
+      sgst: $CreditNotesTable.$convertersgst.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}sgst'])!,
+      ),
+      igst: $CreditNotesTable.$converterigst.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}igst'])!,
+      ),
+      roundOff: $CreditNotesTable.$converterroundOff.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}round_off'])!,
+      ),
+      total: $CreditNotesTable.$convertertotal.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}total'])!,
+      ),
+      restockedCost: $CreditNotesTable.$converterrestockedCost.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}restocked_cost'])!,
+      ),
+      refundMode: $CreditNotesTable.$converterrefundModen.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}refund_mode']),
+      ),
+      reason: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}reason'])!,
+      createdAt: attachedDatabase.typeMapping.read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $CreditNotesTable createAlias(String alias) {
+    return $CreditNotesTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Rational, String> $convertertaxable = _r;
+  static TypeConverter<Rational, String> $convertercgst = _r;
+  static TypeConverter<Rational, String> $convertersgst = _r;
+  static TypeConverter<Rational, String> $converterigst = _r;
+  static TypeConverter<Rational, String> $converterroundOff = _r;
+  static TypeConverter<Rational, String> $convertertotal = _r;
+  static TypeConverter<Rational, String> $converterrestockedCost = _r;
+  static JsonTypeConverter2<PayMode, String, String> $converterrefundMode = const EnumNameConverter<PayMode>(
+    PayMode.values,
+  );
+  static JsonTypeConverter2<PayMode?, String?, String?> $converterrefundModen = JsonTypeConverter2.asNullable(
+    $converterrefundMode,
+  );
+}
+
+class CreditNoteRow extends DataClass implements Insertable<CreditNoteRow> {
+  final int id;
+  final String noteNo;
+  final DateTime date;
+  final int saleId;
+  final int? customerId;
+  final Rational taxable;
+  final Rational cgst;
+  final Rational sgst;
+  final Rational igst;
+  final Rational roundOff;
+  final Rational total;
+
+  /// Cost of goods put back into stock (reduces cost of goods sold).
+  final Rational restockedCost;
+
+  /// How the money went back: null = reduced the customer's dues.
+  final PayMode? refundMode;
+  final String reason;
+  final DateTime createdAt;
+  const CreditNoteRow({
+    required this.id,
+    required this.noteNo,
+    required this.date,
+    required this.saleId,
+    this.customerId,
+    required this.taxable,
+    required this.cgst,
+    required this.sgst,
+    required this.igst,
+    required this.roundOff,
+    required this.total,
+    required this.restockedCost,
+    this.refundMode,
+    required this.reason,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['note_no'] = Variable<String>(noteNo);
+    map['date'] = Variable<DateTime>(date);
+    map['sale_id'] = Variable<int>(saleId);
+    if (!nullToAbsent || customerId != null) {
+      map['customer_id'] = Variable<int>(customerId);
+    }
+    {
+      map['taxable'] = Variable<String>($CreditNotesTable.$convertertaxable.toSql(taxable));
+    }
+    {
+      map['cgst'] = Variable<String>($CreditNotesTable.$convertercgst.toSql(cgst));
+    }
+    {
+      map['sgst'] = Variable<String>($CreditNotesTable.$convertersgst.toSql(sgst));
+    }
+    {
+      map['igst'] = Variable<String>($CreditNotesTable.$converterigst.toSql(igst));
+    }
+    {
+      map['round_off'] = Variable<String>($CreditNotesTable.$converterroundOff.toSql(roundOff));
+    }
+    {
+      map['total'] = Variable<String>($CreditNotesTable.$convertertotal.toSql(total));
+    }
+    {
+      map['restocked_cost'] = Variable<String>($CreditNotesTable.$converterrestockedCost.toSql(restockedCost));
+    }
+    if (!nullToAbsent || refundMode != null) {
+      map['refund_mode'] = Variable<String>($CreditNotesTable.$converterrefundModen.toSql(refundMode));
+    }
+    map['reason'] = Variable<String>(reason);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  CreditNotesCompanion toCompanion(bool nullToAbsent) {
+    return CreditNotesCompanion(
+      id: Value(id),
+      noteNo: Value(noteNo),
+      date: Value(date),
+      saleId: Value(saleId),
+      customerId: customerId == null && nullToAbsent ? const Value.absent() : Value(customerId),
+      taxable: Value(taxable),
+      cgst: Value(cgst),
+      sgst: Value(sgst),
+      igst: Value(igst),
+      roundOff: Value(roundOff),
+      total: Value(total),
+      restockedCost: Value(restockedCost),
+      refundMode: refundMode == null && nullToAbsent ? const Value.absent() : Value(refundMode),
+      reason: Value(reason),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory CreditNoteRow.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CreditNoteRow(
+      id: serializer.fromJson<int>(json['id']),
+      noteNo: serializer.fromJson<String>(json['noteNo']),
+      date: serializer.fromJson<DateTime>(json['date']),
+      saleId: serializer.fromJson<int>(json['saleId']),
+      customerId: serializer.fromJson<int?>(json['customerId']),
+      taxable: serializer.fromJson<Rational>(json['taxable']),
+      cgst: serializer.fromJson<Rational>(json['cgst']),
+      sgst: serializer.fromJson<Rational>(json['sgst']),
+      igst: serializer.fromJson<Rational>(json['igst']),
+      roundOff: serializer.fromJson<Rational>(json['roundOff']),
+      total: serializer.fromJson<Rational>(json['total']),
+      restockedCost: serializer.fromJson<Rational>(json['restockedCost']),
+      refundMode: $CreditNotesTable.$converterrefundModen.fromJson(serializer.fromJson<String?>(json['refundMode'])),
+      reason: serializer.fromJson<String>(json['reason']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'noteNo': serializer.toJson<String>(noteNo),
+      'date': serializer.toJson<DateTime>(date),
+      'saleId': serializer.toJson<int>(saleId),
+      'customerId': serializer.toJson<int?>(customerId),
+      'taxable': serializer.toJson<Rational>(taxable),
+      'cgst': serializer.toJson<Rational>(cgst),
+      'sgst': serializer.toJson<Rational>(sgst),
+      'igst': serializer.toJson<Rational>(igst),
+      'roundOff': serializer.toJson<Rational>(roundOff),
+      'total': serializer.toJson<Rational>(total),
+      'restockedCost': serializer.toJson<Rational>(restockedCost),
+      'refundMode': serializer.toJson<String?>($CreditNotesTable.$converterrefundModen.toJson(refundMode)),
+      'reason': serializer.toJson<String>(reason),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  CreditNoteRow copyWith({
+    int? id,
+    String? noteNo,
+    DateTime? date,
+    int? saleId,
+    Value<int?> customerId = const Value.absent(),
+    Rational? taxable,
+    Rational? cgst,
+    Rational? sgst,
+    Rational? igst,
+    Rational? roundOff,
+    Rational? total,
+    Rational? restockedCost,
+    Value<PayMode?> refundMode = const Value.absent(),
+    String? reason,
+    DateTime? createdAt,
+  }) => CreditNoteRow(
+    id: id ?? this.id,
+    noteNo: noteNo ?? this.noteNo,
+    date: date ?? this.date,
+    saleId: saleId ?? this.saleId,
+    customerId: customerId.present ? customerId.value : this.customerId,
+    taxable: taxable ?? this.taxable,
+    cgst: cgst ?? this.cgst,
+    sgst: sgst ?? this.sgst,
+    igst: igst ?? this.igst,
+    roundOff: roundOff ?? this.roundOff,
+    total: total ?? this.total,
+    restockedCost: restockedCost ?? this.restockedCost,
+    refundMode: refundMode.present ? refundMode.value : this.refundMode,
+    reason: reason ?? this.reason,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  CreditNoteRow copyWithCompanion(CreditNotesCompanion data) {
+    return CreditNoteRow(
+      id: data.id.present ? data.id.value : this.id,
+      noteNo: data.noteNo.present ? data.noteNo.value : this.noteNo,
+      date: data.date.present ? data.date.value : this.date,
+      saleId: data.saleId.present ? data.saleId.value : this.saleId,
+      customerId: data.customerId.present ? data.customerId.value : this.customerId,
+      taxable: data.taxable.present ? data.taxable.value : this.taxable,
+      cgst: data.cgst.present ? data.cgst.value : this.cgst,
+      sgst: data.sgst.present ? data.sgst.value : this.sgst,
+      igst: data.igst.present ? data.igst.value : this.igst,
+      roundOff: data.roundOff.present ? data.roundOff.value : this.roundOff,
+      total: data.total.present ? data.total.value : this.total,
+      restockedCost: data.restockedCost.present ? data.restockedCost.value : this.restockedCost,
+      refundMode: data.refundMode.present ? data.refundMode.value : this.refundMode,
+      reason: data.reason.present ? data.reason.value : this.reason,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CreditNoteRow(')
+          ..write('id: $id, ')
+          ..write('noteNo: $noteNo, ')
+          ..write('date: $date, ')
+          ..write('saleId: $saleId, ')
+          ..write('customerId: $customerId, ')
+          ..write('taxable: $taxable, ')
+          ..write('cgst: $cgst, ')
+          ..write('sgst: $sgst, ')
+          ..write('igst: $igst, ')
+          ..write('roundOff: $roundOff, ')
+          ..write('total: $total, ')
+          ..write('restockedCost: $restockedCost, ')
+          ..write('refundMode: $refundMode, ')
+          ..write('reason: $reason, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    noteNo,
+    date,
+    saleId,
+    customerId,
+    taxable,
+    cgst,
+    sgst,
+    igst,
+    roundOff,
+    total,
+    restockedCost,
+    refundMode,
+    reason,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CreditNoteRow &&
+          other.id == this.id &&
+          other.noteNo == this.noteNo &&
+          other.date == this.date &&
+          other.saleId == this.saleId &&
+          other.customerId == this.customerId &&
+          other.taxable == this.taxable &&
+          other.cgst == this.cgst &&
+          other.sgst == this.sgst &&
+          other.igst == this.igst &&
+          other.roundOff == this.roundOff &&
+          other.total == this.total &&
+          other.restockedCost == this.restockedCost &&
+          other.refundMode == this.refundMode &&
+          other.reason == this.reason &&
+          other.createdAt == this.createdAt);
+}
+
+class CreditNotesCompanion extends UpdateCompanion<CreditNoteRow> {
+  final Value<int> id;
+  final Value<String> noteNo;
+  final Value<DateTime> date;
+  final Value<int> saleId;
+  final Value<int?> customerId;
+  final Value<Rational> taxable;
+  final Value<Rational> cgst;
+  final Value<Rational> sgst;
+  final Value<Rational> igst;
+  final Value<Rational> roundOff;
+  final Value<Rational> total;
+  final Value<Rational> restockedCost;
+  final Value<PayMode?> refundMode;
+  final Value<String> reason;
+  final Value<DateTime> createdAt;
+  const CreditNotesCompanion({
+    this.id = const Value.absent(),
+    this.noteNo = const Value.absent(),
+    this.date = const Value.absent(),
+    this.saleId = const Value.absent(),
+    this.customerId = const Value.absent(),
+    this.taxable = const Value.absent(),
+    this.cgst = const Value.absent(),
+    this.sgst = const Value.absent(),
+    this.igst = const Value.absent(),
+    this.roundOff = const Value.absent(),
+    this.total = const Value.absent(),
+    this.restockedCost = const Value.absent(),
+    this.refundMode = const Value.absent(),
+    this.reason = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  CreditNotesCompanion.insert({
+    this.id = const Value.absent(),
+    required String noteNo,
+    required DateTime date,
+    required int saleId,
+    this.customerId = const Value.absent(),
+    required Rational taxable,
+    required Rational cgst,
+    required Rational sgst,
+    required Rational igst,
+    required Rational roundOff,
+    required Rational total,
+    required Rational restockedCost,
+    this.refundMode = const Value.absent(),
+    this.reason = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  }) : noteNo = Value(noteNo),
+       date = Value(date),
+       saleId = Value(saleId),
+       taxable = Value(taxable),
+       cgst = Value(cgst),
+       sgst = Value(sgst),
+       igst = Value(igst),
+       roundOff = Value(roundOff),
+       total = Value(total),
+       restockedCost = Value(restockedCost);
+  static Insertable<CreditNoteRow> custom({
+    Expression<int>? id,
+    Expression<String>? noteNo,
+    Expression<DateTime>? date,
+    Expression<int>? saleId,
+    Expression<int>? customerId,
+    Expression<String>? taxable,
+    Expression<String>? cgst,
+    Expression<String>? sgst,
+    Expression<String>? igst,
+    Expression<String>? roundOff,
+    Expression<String>? total,
+    Expression<String>? restockedCost,
+    Expression<String>? refundMode,
+    Expression<String>? reason,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (noteNo != null) 'note_no': noteNo,
+      if (date != null) 'date': date,
+      if (saleId != null) 'sale_id': saleId,
+      if (customerId != null) 'customer_id': customerId,
+      if (taxable != null) 'taxable': taxable,
+      if (cgst != null) 'cgst': cgst,
+      if (sgst != null) 'sgst': sgst,
+      if (igst != null) 'igst': igst,
+      if (roundOff != null) 'round_off': roundOff,
+      if (total != null) 'total': total,
+      if (restockedCost != null) 'restocked_cost': restockedCost,
+      if (refundMode != null) 'refund_mode': refundMode,
+      if (reason != null) 'reason': reason,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  CreditNotesCompanion copyWith({
+    Value<int>? id,
+    Value<String>? noteNo,
+    Value<DateTime>? date,
+    Value<int>? saleId,
+    Value<int?>? customerId,
+    Value<Rational>? taxable,
+    Value<Rational>? cgst,
+    Value<Rational>? sgst,
+    Value<Rational>? igst,
+    Value<Rational>? roundOff,
+    Value<Rational>? total,
+    Value<Rational>? restockedCost,
+    Value<PayMode?>? refundMode,
+    Value<String>? reason,
+    Value<DateTime>? createdAt,
+  }) {
+    return CreditNotesCompanion(
+      id: id ?? this.id,
+      noteNo: noteNo ?? this.noteNo,
+      date: date ?? this.date,
+      saleId: saleId ?? this.saleId,
+      customerId: customerId ?? this.customerId,
+      taxable: taxable ?? this.taxable,
+      cgst: cgst ?? this.cgst,
+      sgst: sgst ?? this.sgst,
+      igst: igst ?? this.igst,
+      roundOff: roundOff ?? this.roundOff,
+      total: total ?? this.total,
+      restockedCost: restockedCost ?? this.restockedCost,
+      refundMode: refundMode ?? this.refundMode,
+      reason: reason ?? this.reason,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (noteNo.present) {
+      map['note_no'] = Variable<String>(noteNo.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<DateTime>(date.value);
+    }
+    if (saleId.present) {
+      map['sale_id'] = Variable<int>(saleId.value);
+    }
+    if (customerId.present) {
+      map['customer_id'] = Variable<int>(customerId.value);
+    }
+    if (taxable.present) {
+      map['taxable'] = Variable<String>($CreditNotesTable.$convertertaxable.toSql(taxable.value));
+    }
+    if (cgst.present) {
+      map['cgst'] = Variable<String>($CreditNotesTable.$convertercgst.toSql(cgst.value));
+    }
+    if (sgst.present) {
+      map['sgst'] = Variable<String>($CreditNotesTable.$convertersgst.toSql(sgst.value));
+    }
+    if (igst.present) {
+      map['igst'] = Variable<String>($CreditNotesTable.$converterigst.toSql(igst.value));
+    }
+    if (roundOff.present) {
+      map['round_off'] = Variable<String>($CreditNotesTable.$converterroundOff.toSql(roundOff.value));
+    }
+    if (total.present) {
+      map['total'] = Variable<String>($CreditNotesTable.$convertertotal.toSql(total.value));
+    }
+    if (restockedCost.present) {
+      map['restocked_cost'] = Variable<String>($CreditNotesTable.$converterrestockedCost.toSql(restockedCost.value));
+    }
+    if (refundMode.present) {
+      map['refund_mode'] = Variable<String>($CreditNotesTable.$converterrefundModen.toSql(refundMode.value));
+    }
+    if (reason.present) {
+      map['reason'] = Variable<String>(reason.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CreditNotesCompanion(')
+          ..write('id: $id, ')
+          ..write('noteNo: $noteNo, ')
+          ..write('date: $date, ')
+          ..write('saleId: $saleId, ')
+          ..write('customerId: $customerId, ')
+          ..write('taxable: $taxable, ')
+          ..write('cgst: $cgst, ')
+          ..write('sgst: $sgst, ')
+          ..write('igst: $igst, ')
+          ..write('roundOff: $roundOff, ')
+          ..write('total: $total, ')
+          ..write('restockedCost: $restockedCost, ')
+          ..write('refundMode: $refundMode, ')
+          ..write('reason: $reason, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CreditNoteLinesTable extends CreditNoteLines with TableInfo<$CreditNoteLinesTable, CreditNoteLineRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CreditNoteLinesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'),
+  );
+  static const VerificationMeta _noteIdMeta = const VerificationMeta('noteId');
+  @override
+  late final GeneratedColumn<int> noteId = GeneratedColumn<int>(
+    'note_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('REFERENCES credit_notes (id)'),
+  );
+  static const VerificationMeta _saleLineIdMeta = const VerificationMeta('saleLineId');
+  @override
+  late final GeneratedColumn<int> saleLineId = GeneratedColumn<int>(
+    'sale_line_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('REFERENCES sale_lines (id)'),
+  );
+  static const VerificationMeta _itemIdMeta = const VerificationMeta('itemId');
+  @override
+  late final GeneratedColumn<int> itemId = GeneratedColumn<int>(
+    'item_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('REFERENCES items (id)'),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational, String> qty = GeneratedColumn<String>(
+    'qty',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<Rational>($CreditNoteLinesTable.$converterqty);
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational, String> stockQty = GeneratedColumn<String>(
+    'stock_qty',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<Rational>($CreditNoteLinesTable.$converterstockQty);
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational, String> taxable = GeneratedColumn<String>(
+    'taxable',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<Rational>($CreditNoteLinesTable.$convertertaxable);
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational, String> cgst = GeneratedColumn<String>(
+    'cgst',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<Rational>($CreditNoteLinesTable.$convertercgst);
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational, String> sgst = GeneratedColumn<String>(
+    'sgst',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<Rational>($CreditNoteLinesTable.$convertersgst);
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational, String> igst = GeneratedColumn<String>(
+    'igst',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<Rational>($CreditNoteLinesTable.$converterigst);
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational, String> cost = GeneratedColumn<String>(
+    'cost',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<Rational>($CreditNoteLinesTable.$convertercost);
+  static const VerificationMeta _restockedMeta = const VerificationMeta('restocked');
+  @override
+  late final GeneratedColumn<bool> restocked = GeneratedColumn<bool>(
+    'restocked',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('CHECK ("restocked" IN (0, 1))'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    noteId,
+    saleLineId,
+    itemId,
+    qty,
+    stockQty,
+    taxable,
+    cgst,
+    sgst,
+    igst,
+    cost,
+    restocked,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'credit_note_lines';
+  @override
+  VerificationContext validateIntegrity(Insertable<CreditNoteLineRow> instance, {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('note_id')) {
+      context.handle(_noteIdMeta, noteId.isAcceptableOrUnknown(data['note_id']!, _noteIdMeta));
+    } else if (isInserting) {
+      context.missing(_noteIdMeta);
+    }
+    if (data.containsKey('sale_line_id')) {
+      context.handle(_saleLineIdMeta, saleLineId.isAcceptableOrUnknown(data['sale_line_id']!, _saleLineIdMeta));
+    } else if (isInserting) {
+      context.missing(_saleLineIdMeta);
+    }
+    if (data.containsKey('item_id')) {
+      context.handle(_itemIdMeta, itemId.isAcceptableOrUnknown(data['item_id']!, _itemIdMeta));
+    } else if (isInserting) {
+      context.missing(_itemIdMeta);
+    }
+    if (data.containsKey('restocked')) {
+      context.handle(_restockedMeta, restocked.isAcceptableOrUnknown(data['restocked']!, _restockedMeta));
+    } else if (isInserting) {
+      context.missing(_restockedMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CreditNoteLineRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CreditNoteLineRow(
+      id: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      noteId: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}note_id'])!,
+      saleLineId: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}sale_line_id'])!,
+      itemId: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}item_id'])!,
+      qty: $CreditNoteLinesTable.$converterqty.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}qty'])!,
+      ),
+      stockQty: $CreditNoteLinesTable.$converterstockQty.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}stock_qty'])!,
+      ),
+      taxable: $CreditNoteLinesTable.$convertertaxable.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}taxable'])!,
+      ),
+      cgst: $CreditNoteLinesTable.$convertercgst.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}cgst'])!,
+      ),
+      sgst: $CreditNoteLinesTable.$convertersgst.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}sgst'])!,
+      ),
+      igst: $CreditNoteLinesTable.$converterigst.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}igst'])!,
+      ),
+      cost: $CreditNoteLinesTable.$convertercost.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}cost'])!,
+      ),
+      restocked: attachedDatabase.typeMapping.read(DriftSqlType.bool, data['${effectivePrefix}restocked'])!,
+    );
+  }
+
+  @override
+  $CreditNoteLinesTable createAlias(String alias) {
+    return $CreditNoteLinesTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Rational, String> $converterqty = _r;
+  static TypeConverter<Rational, String> $converterstockQty = _r;
+  static TypeConverter<Rational, String> $convertertaxable = _r;
+  static TypeConverter<Rational, String> $convertercgst = _r;
+  static TypeConverter<Rational, String> $convertersgst = _r;
+  static TypeConverter<Rational, String> $converterigst = _r;
+  static TypeConverter<Rational, String> $convertercost = _r;
+}
+
+class CreditNoteLineRow extends DataClass implements Insertable<CreditNoteLineRow> {
+  final int id;
+  final int noteId;
+  final int saleLineId;
+  final int itemId;
+
+  /// In the bill's unit, and in the item's stock unit.
+  final Rational qty;
+  final Rational stockQty;
+  final Rational taxable;
+  final Rational cgst;
+  final Rational sgst;
+  final Rational igst;
+
+  /// Share of the line's cost of goods; restocked = went back to stock.
+  final Rational cost;
+  final bool restocked;
+  const CreditNoteLineRow({
+    required this.id,
+    required this.noteId,
+    required this.saleLineId,
+    required this.itemId,
+    required this.qty,
+    required this.stockQty,
+    required this.taxable,
+    required this.cgst,
+    required this.sgst,
+    required this.igst,
+    required this.cost,
+    required this.restocked,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['note_id'] = Variable<int>(noteId);
+    map['sale_line_id'] = Variable<int>(saleLineId);
+    map['item_id'] = Variable<int>(itemId);
+    {
+      map['qty'] = Variable<String>($CreditNoteLinesTable.$converterqty.toSql(qty));
+    }
+    {
+      map['stock_qty'] = Variable<String>($CreditNoteLinesTable.$converterstockQty.toSql(stockQty));
+    }
+    {
+      map['taxable'] = Variable<String>($CreditNoteLinesTable.$convertertaxable.toSql(taxable));
+    }
+    {
+      map['cgst'] = Variable<String>($CreditNoteLinesTable.$convertercgst.toSql(cgst));
+    }
+    {
+      map['sgst'] = Variable<String>($CreditNoteLinesTable.$convertersgst.toSql(sgst));
+    }
+    {
+      map['igst'] = Variable<String>($CreditNoteLinesTable.$converterigst.toSql(igst));
+    }
+    {
+      map['cost'] = Variable<String>($CreditNoteLinesTable.$convertercost.toSql(cost));
+    }
+    map['restocked'] = Variable<bool>(restocked);
+    return map;
+  }
+
+  CreditNoteLinesCompanion toCompanion(bool nullToAbsent) {
+    return CreditNoteLinesCompanion(
+      id: Value(id),
+      noteId: Value(noteId),
+      saleLineId: Value(saleLineId),
+      itemId: Value(itemId),
+      qty: Value(qty),
+      stockQty: Value(stockQty),
+      taxable: Value(taxable),
+      cgst: Value(cgst),
+      sgst: Value(sgst),
+      igst: Value(igst),
+      cost: Value(cost),
+      restocked: Value(restocked),
+    );
+  }
+
+  factory CreditNoteLineRow.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CreditNoteLineRow(
+      id: serializer.fromJson<int>(json['id']),
+      noteId: serializer.fromJson<int>(json['noteId']),
+      saleLineId: serializer.fromJson<int>(json['saleLineId']),
+      itemId: serializer.fromJson<int>(json['itemId']),
+      qty: serializer.fromJson<Rational>(json['qty']),
+      stockQty: serializer.fromJson<Rational>(json['stockQty']),
+      taxable: serializer.fromJson<Rational>(json['taxable']),
+      cgst: serializer.fromJson<Rational>(json['cgst']),
+      sgst: serializer.fromJson<Rational>(json['sgst']),
+      igst: serializer.fromJson<Rational>(json['igst']),
+      cost: serializer.fromJson<Rational>(json['cost']),
+      restocked: serializer.fromJson<bool>(json['restocked']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'noteId': serializer.toJson<int>(noteId),
+      'saleLineId': serializer.toJson<int>(saleLineId),
+      'itemId': serializer.toJson<int>(itemId),
+      'qty': serializer.toJson<Rational>(qty),
+      'stockQty': serializer.toJson<Rational>(stockQty),
+      'taxable': serializer.toJson<Rational>(taxable),
+      'cgst': serializer.toJson<Rational>(cgst),
+      'sgst': serializer.toJson<Rational>(sgst),
+      'igst': serializer.toJson<Rational>(igst),
+      'cost': serializer.toJson<Rational>(cost),
+      'restocked': serializer.toJson<bool>(restocked),
+    };
+  }
+
+  CreditNoteLineRow copyWith({
+    int? id,
+    int? noteId,
+    int? saleLineId,
+    int? itemId,
+    Rational? qty,
+    Rational? stockQty,
+    Rational? taxable,
+    Rational? cgst,
+    Rational? sgst,
+    Rational? igst,
+    Rational? cost,
+    bool? restocked,
+  }) => CreditNoteLineRow(
+    id: id ?? this.id,
+    noteId: noteId ?? this.noteId,
+    saleLineId: saleLineId ?? this.saleLineId,
+    itemId: itemId ?? this.itemId,
+    qty: qty ?? this.qty,
+    stockQty: stockQty ?? this.stockQty,
+    taxable: taxable ?? this.taxable,
+    cgst: cgst ?? this.cgst,
+    sgst: sgst ?? this.sgst,
+    igst: igst ?? this.igst,
+    cost: cost ?? this.cost,
+    restocked: restocked ?? this.restocked,
+  );
+  CreditNoteLineRow copyWithCompanion(CreditNoteLinesCompanion data) {
+    return CreditNoteLineRow(
+      id: data.id.present ? data.id.value : this.id,
+      noteId: data.noteId.present ? data.noteId.value : this.noteId,
+      saleLineId: data.saleLineId.present ? data.saleLineId.value : this.saleLineId,
+      itemId: data.itemId.present ? data.itemId.value : this.itemId,
+      qty: data.qty.present ? data.qty.value : this.qty,
+      stockQty: data.stockQty.present ? data.stockQty.value : this.stockQty,
+      taxable: data.taxable.present ? data.taxable.value : this.taxable,
+      cgst: data.cgst.present ? data.cgst.value : this.cgst,
+      sgst: data.sgst.present ? data.sgst.value : this.sgst,
+      igst: data.igst.present ? data.igst.value : this.igst,
+      cost: data.cost.present ? data.cost.value : this.cost,
+      restocked: data.restocked.present ? data.restocked.value : this.restocked,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CreditNoteLineRow(')
+          ..write('id: $id, ')
+          ..write('noteId: $noteId, ')
+          ..write('saleLineId: $saleLineId, ')
+          ..write('itemId: $itemId, ')
+          ..write('qty: $qty, ')
+          ..write('stockQty: $stockQty, ')
+          ..write('taxable: $taxable, ')
+          ..write('cgst: $cgst, ')
+          ..write('sgst: $sgst, ')
+          ..write('igst: $igst, ')
+          ..write('cost: $cost, ')
+          ..write('restocked: $restocked')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, noteId, saleLineId, itemId, qty, stockQty, taxable, cgst, sgst, igst, cost, restocked);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CreditNoteLineRow &&
+          other.id == this.id &&
+          other.noteId == this.noteId &&
+          other.saleLineId == this.saleLineId &&
+          other.itemId == this.itemId &&
+          other.qty == this.qty &&
+          other.stockQty == this.stockQty &&
+          other.taxable == this.taxable &&
+          other.cgst == this.cgst &&
+          other.sgst == this.sgst &&
+          other.igst == this.igst &&
+          other.cost == this.cost &&
+          other.restocked == this.restocked);
+}
+
+class CreditNoteLinesCompanion extends UpdateCompanion<CreditNoteLineRow> {
+  final Value<int> id;
+  final Value<int> noteId;
+  final Value<int> saleLineId;
+  final Value<int> itemId;
+  final Value<Rational> qty;
+  final Value<Rational> stockQty;
+  final Value<Rational> taxable;
+  final Value<Rational> cgst;
+  final Value<Rational> sgst;
+  final Value<Rational> igst;
+  final Value<Rational> cost;
+  final Value<bool> restocked;
+  const CreditNoteLinesCompanion({
+    this.id = const Value.absent(),
+    this.noteId = const Value.absent(),
+    this.saleLineId = const Value.absent(),
+    this.itemId = const Value.absent(),
+    this.qty = const Value.absent(),
+    this.stockQty = const Value.absent(),
+    this.taxable = const Value.absent(),
+    this.cgst = const Value.absent(),
+    this.sgst = const Value.absent(),
+    this.igst = const Value.absent(),
+    this.cost = const Value.absent(),
+    this.restocked = const Value.absent(),
+  });
+  CreditNoteLinesCompanion.insert({
+    this.id = const Value.absent(),
+    required int noteId,
+    required int saleLineId,
+    required int itemId,
+    required Rational qty,
+    required Rational stockQty,
+    required Rational taxable,
+    required Rational cgst,
+    required Rational sgst,
+    required Rational igst,
+    required Rational cost,
+    required bool restocked,
+  }) : noteId = Value(noteId),
+       saleLineId = Value(saleLineId),
+       itemId = Value(itemId),
+       qty = Value(qty),
+       stockQty = Value(stockQty),
+       taxable = Value(taxable),
+       cgst = Value(cgst),
+       sgst = Value(sgst),
+       igst = Value(igst),
+       cost = Value(cost),
+       restocked = Value(restocked);
+  static Insertable<CreditNoteLineRow> custom({
+    Expression<int>? id,
+    Expression<int>? noteId,
+    Expression<int>? saleLineId,
+    Expression<int>? itemId,
+    Expression<String>? qty,
+    Expression<String>? stockQty,
+    Expression<String>? taxable,
+    Expression<String>? cgst,
+    Expression<String>? sgst,
+    Expression<String>? igst,
+    Expression<String>? cost,
+    Expression<bool>? restocked,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (noteId != null) 'note_id': noteId,
+      if (saleLineId != null) 'sale_line_id': saleLineId,
+      if (itemId != null) 'item_id': itemId,
+      if (qty != null) 'qty': qty,
+      if (stockQty != null) 'stock_qty': stockQty,
+      if (taxable != null) 'taxable': taxable,
+      if (cgst != null) 'cgst': cgst,
+      if (sgst != null) 'sgst': sgst,
+      if (igst != null) 'igst': igst,
+      if (cost != null) 'cost': cost,
+      if (restocked != null) 'restocked': restocked,
+    });
+  }
+
+  CreditNoteLinesCompanion copyWith({
+    Value<int>? id,
+    Value<int>? noteId,
+    Value<int>? saleLineId,
+    Value<int>? itemId,
+    Value<Rational>? qty,
+    Value<Rational>? stockQty,
+    Value<Rational>? taxable,
+    Value<Rational>? cgst,
+    Value<Rational>? sgst,
+    Value<Rational>? igst,
+    Value<Rational>? cost,
+    Value<bool>? restocked,
+  }) {
+    return CreditNoteLinesCompanion(
+      id: id ?? this.id,
+      noteId: noteId ?? this.noteId,
+      saleLineId: saleLineId ?? this.saleLineId,
+      itemId: itemId ?? this.itemId,
+      qty: qty ?? this.qty,
+      stockQty: stockQty ?? this.stockQty,
+      taxable: taxable ?? this.taxable,
+      cgst: cgst ?? this.cgst,
+      sgst: sgst ?? this.sgst,
+      igst: igst ?? this.igst,
+      cost: cost ?? this.cost,
+      restocked: restocked ?? this.restocked,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (noteId.present) {
+      map['note_id'] = Variable<int>(noteId.value);
+    }
+    if (saleLineId.present) {
+      map['sale_line_id'] = Variable<int>(saleLineId.value);
+    }
+    if (itemId.present) {
+      map['item_id'] = Variable<int>(itemId.value);
+    }
+    if (qty.present) {
+      map['qty'] = Variable<String>($CreditNoteLinesTable.$converterqty.toSql(qty.value));
+    }
+    if (stockQty.present) {
+      map['stock_qty'] = Variable<String>($CreditNoteLinesTable.$converterstockQty.toSql(stockQty.value));
+    }
+    if (taxable.present) {
+      map['taxable'] = Variable<String>($CreditNoteLinesTable.$convertertaxable.toSql(taxable.value));
+    }
+    if (cgst.present) {
+      map['cgst'] = Variable<String>($CreditNoteLinesTable.$convertercgst.toSql(cgst.value));
+    }
+    if (sgst.present) {
+      map['sgst'] = Variable<String>($CreditNoteLinesTable.$convertersgst.toSql(sgst.value));
+    }
+    if (igst.present) {
+      map['igst'] = Variable<String>($CreditNoteLinesTable.$converterigst.toSql(igst.value));
+    }
+    if (cost.present) {
+      map['cost'] = Variable<String>($CreditNoteLinesTable.$convertercost.toSql(cost.value));
+    }
+    if (restocked.present) {
+      map['restocked'] = Variable<bool>(restocked.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CreditNoteLinesCompanion(')
+          ..write('id: $id, ')
+          ..write('noteId: $noteId, ')
+          ..write('saleLineId: $saleLineId, ')
+          ..write('itemId: $itemId, ')
+          ..write('qty: $qty, ')
+          ..write('stockQty: $stockQty, ')
+          ..write('taxable: $taxable, ')
+          ..write('cgst: $cgst, ')
+          ..write('sgst: $sgst, ')
+          ..write('igst: $igst, ')
+          ..write('cost: $cost, ')
+          ..write('restocked: $restocked')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -10468,6 +11765,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $PaymentsTable payments = $PaymentsTable(this);
   late final $ExpensesTable expenses = $ExpensesTable(this);
   late final $SalesChannelsTable salesChannels = $SalesChannelsTable(this);
+  late final $CreditNotesTable creditNotes = $CreditNotesTable(this);
+  late final $CreditNoteLinesTable creditNoteLines = $CreditNoteLinesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables => allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
@@ -10492,6 +11791,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     payments,
     expenses,
     salesChannels,
+    creditNotes,
+    creditNoteLines,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -10944,6 +12245,20 @@ final class $$ItemsTableReferences extends BaseReferences<_$AppDatabase, $ItemsT
     final cache = $_typedResult.readTableOrNull(_saleLinesRefsTable($_db));
     return ProcessedTableManager(manager.$state.copyWith(prefetchedData: cache));
   }
+
+  static MultiTypedResultKey<$CreditNoteLinesTable, List<CreditNoteLineRow>> _creditNoteLinesRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(db.creditNoteLines, aliasName: 'items__id__credit_note_lines__item_id');
+
+  $$CreditNoteLinesTableProcessedTableManager get creditNoteLinesRefs {
+    final manager = $$CreditNoteLinesTableTableManager(
+      $_db,
+      $_db.creditNoteLines,
+    ).filter((f) => f.itemId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_creditNoteLinesRefsTable($_db));
+    return ProcessedTableManager(manager.$state.copyWith(prefetchedData: cache));
+  }
 }
 
 class $$ItemsTableFilterComposer extends Composer<_$AppDatabase, $ItemsTable> {
@@ -11153,6 +12468,24 @@ class $$ItemsTableFilterComposer extends Composer<_$AppDatabase, $ItemsTable> {
           $$SaleLinesTableFilterComposer(
             $db: $db,
             $table: $db.saleLines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> creditNoteLinesRefs(Expression<bool> Function($$CreditNoteLinesTableFilterComposer f) f) {
+    final $$CreditNoteLinesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.creditNoteLines,
+      getReferencedColumn: (t) => t.itemId,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$CreditNoteLinesTableFilterComposer(
+            $db: $db,
+            $table: $db.creditNoteLines,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
@@ -11439,6 +12772,26 @@ class $$ItemsTableAnnotationComposer extends Composer<_$AppDatabase, $ItemsTable
     );
     return f(composer);
   }
+
+  Expression<T> creditNoteLinesRefs<T extends Object>(
+    Expression<T> Function($$CreditNoteLinesTableAnnotationComposer a) f,
+  ) {
+    final $$CreditNoteLinesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.creditNoteLines,
+      getReferencedColumn: (t) => t.itemId,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$CreditNoteLinesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.creditNoteLines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$ItemsTableTableManager
@@ -11464,6 +12817,7 @@ class $$ItemsTableTableManager
             bool productionRunsRefs,
             bool productionRunLinesRefs,
             bool saleLinesRefs,
+            bool creditNoteLinesRefs,
           })
         > {
   $$ItemsTableTableManager(_$AppDatabase db, $ItemsTable table)
@@ -11559,6 +12913,7 @@ class $$ItemsTableTableManager
                 productionRunsRefs = false,
                 productionRunLinesRefs = false,
                 saleLinesRefs = false,
+                creditNoteLinesRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -11572,6 +12927,7 @@ class $$ItemsTableTableManager
                     if (productionRunsRefs) db.productionRuns,
                     if (productionRunLinesRefs) db.productionRunLines,
                     if (saleLinesRefs) db.saleLines,
+                    if (creditNoteLinesRefs) db.creditNoteLines,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -11662,6 +13018,20 @@ class $$ItemsTableTableManager
                           referencedColumn: 'item_id',
                           typedResults: items,
                         ),
+                      if (creditNoteLinesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          ItemRow,
+                          $ItemsTable,
+                          CreditNoteLineRow,
+                          $CreditNoteLinesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ItemsTableReferences._creditNoteLinesRefsTable(db),
+                          managerFromTypedResult: (p0) => $$ItemsTableReferences(db, table, p0).creditNoteLinesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'item_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -11692,6 +13062,7 @@ typedef $$ItemsTableProcessedTableManager =
         bool productionRunsRefs,
         bool productionRunLinesRefs,
         bool saleLinesRefs,
+        bool creditNoteLinesRefs,
       })
     >;
 typedef $$ItemConversionsTableCreateCompanionBuilder = ItemConversionsCompanion Function({
@@ -16064,6 +17435,19 @@ final class $$CustomersTableReferences extends BaseReferences<_$AppDatabase, $Cu
     final cache = $_typedResult.readTableOrNull(_paymentsRefsTable($_db));
     return ProcessedTableManager(manager.$state.copyWith(prefetchedData: cache));
   }
+
+  static MultiTypedResultKey<$CreditNotesTable, List<CreditNoteRow>> _creditNotesRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(db.creditNotes, aliasName: 'customers__id__credit_notes__customer_id');
+
+  $$CreditNotesTableProcessedTableManager get creditNotesRefs {
+    final manager = $$CreditNotesTableTableManager(
+      $_db,
+      $_db.creditNotes,
+    ).filter((f) => f.customerId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_creditNotesRefsTable($_db));
+    return ProcessedTableManager(manager.$state.copyWith(prefetchedData: cache));
+  }
 }
 
 class $$CustomersTableFilterComposer extends Composer<_$AppDatabase, $CustomersTable> {
@@ -16127,6 +17511,24 @@ class $$CustomersTableFilterComposer extends Composer<_$AppDatabase, $CustomersT
           $$PaymentsTableFilterComposer(
             $db: $db,
             $table: $db.payments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> creditNotesRefs(Expression<bool> Function($$CreditNotesTableFilterComposer f) f) {
+    final $$CreditNotesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.creditNotes,
+      getReferencedColumn: (t) => t.customerId,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$CreditNotesTableFilterComposer(
+            $db: $db,
+            $table: $db.creditNotes,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
@@ -16233,6 +17635,24 @@ class $$CustomersTableAnnotationComposer extends Composer<_$AppDatabase, $Custom
     );
     return f(composer);
   }
+
+  Expression<T> creditNotesRefs<T extends Object>(Expression<T> Function($$CreditNotesTableAnnotationComposer a) f) {
+    final $$CreditNotesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.creditNotes,
+      getReferencedColumn: (t) => t.customerId,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$CreditNotesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.creditNotes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$CustomersTableTableManager
@@ -16248,7 +17668,7 @@ class $$CustomersTableTableManager
           $$CustomersTableUpdateCompanionBuilder,
           (CustomerRow, $$CustomersTableReferences),
           CustomerRow,
-          PrefetchHooks Function({bool salesRefs, bool paymentsRefs})
+          PrefetchHooks Function({bool salesRefs, bool paymentsRefs, bool creditNotesRefs})
         > {
   $$CustomersTableTableManager(_$AppDatabase db, $CustomersTable table)
     : super(
@@ -16305,10 +17725,14 @@ class $$CustomersTableTableManager
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable<$CustomersTable, CustomerRow>(table), $$CustomersTableReferences(db, table, e)))
               .toList(),
-          prefetchHooksCallback: ({salesRefs = false, paymentsRefs = false}) {
+          prefetchHooksCallback: ({salesRefs = false, paymentsRefs = false, creditNotesRefs = false}) {
             return PrefetchHooks(
               db: db,
-              explicitlyWatchedTables: [if (salesRefs) db.sales, if (paymentsRefs) db.payments],
+              explicitlyWatchedTables: [
+                if (salesRefs) db.sales,
+                if (paymentsRefs) db.payments,
+                if (creditNotesRefs) db.creditNotes,
+              ],
               addJoins: null,
               getPrefetchedDataCallback: (items) async {
                 return [
@@ -16326,6 +17750,15 @@ class $$CustomersTableTableManager
                       currentTable: table,
                       referencedTable: $$CustomersTableReferences._paymentsRefsTable(db),
                       managerFromTypedResult: (p0) => $$CustomersTableReferences(db, table, p0).paymentsRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'customer_id',
+                      typedResults: items,
+                    ),
+                  if (creditNotesRefs)
+                    await $_getPrefetchedDataByColumns<CustomerRow, $CustomersTable, CreditNoteRow, $CreditNotesTable>(
+                      currentTable: table,
+                      referencedTable: $$CustomersTableReferences._creditNotesRefsTable(db),
+                      managerFromTypedResult: (p0) => $$CustomersTableReferences(db, table, p0).creditNotesRefs,
                       currentColumn: 'id',
                       referencedColumn: 'customer_id',
                       typedResults: items,
@@ -16350,7 +17783,7 @@ typedef $$CustomersTableProcessedTableManager =
       $$CustomersTableUpdateCompanionBuilder,
       (CustomerRow, $$CustomersTableReferences),
       CustomerRow,
-      PrefetchHooks Function({bool salesRefs, bool paymentsRefs})
+      PrefetchHooks Function({bool salesRefs, bool paymentsRefs, bool creditNotesRefs})
     >;
 typedef $$SalesTableCreateCompanionBuilder = SalesCompanion Function({
   Value<int> id,
@@ -16437,6 +17870,19 @@ final class $$SalesTableReferences extends BaseReferences<_$AppDatabase, $SalesT
     ).filter((f) => f.saleId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_paymentsRefsTable($_db));
+    return ProcessedTableManager(manager.$state.copyWith(prefetchedData: cache));
+  }
+
+  static MultiTypedResultKey<$CreditNotesTable, List<CreditNoteRow>> _creditNotesRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(db.creditNotes, aliasName: 'sales__id__credit_notes__sale_id');
+
+  $$CreditNotesTableProcessedTableManager get creditNotesRefs {
+    final manager = $$CreditNotesTableTableManager(
+      $_db,
+      $_db.creditNotes,
+    ).filter((f) => f.saleId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_creditNotesRefsTable($_db));
     return ProcessedTableManager(manager.$state.copyWith(prefetchedData: cache));
   }
 }
@@ -16554,6 +18000,24 @@ class $$SalesTableFilterComposer extends Composer<_$AppDatabase, $SalesTable> {
           $$PaymentsTableFilterComposer(
             $db: $db,
             $table: $db.payments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> creditNotesRefs(Expression<bool> Function($$CreditNotesTableFilterComposer f) f) {
+    final $$CreditNotesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.creditNotes,
+      getReferencedColumn: (t) => t.saleId,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$CreditNotesTableFilterComposer(
+            $db: $db,
+            $table: $db.creditNotes,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
@@ -16763,6 +18227,24 @@ class $$SalesTableAnnotationComposer extends Composer<_$AppDatabase, $SalesTable
     );
     return f(composer);
   }
+
+  Expression<T> creditNotesRefs<T extends Object>(Expression<T> Function($$CreditNotesTableAnnotationComposer a) f) {
+    final $$CreditNotesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.creditNotes,
+      getReferencedColumn: (t) => t.saleId,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$CreditNotesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.creditNotes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$SalesTableTableManager
@@ -16778,7 +18260,7 @@ class $$SalesTableTableManager
           $$SalesTableUpdateCompanionBuilder,
           (SaleRow, $$SalesTableReferences),
           SaleRow,
-          PrefetchHooks Function({bool customerId, bool saleLinesRefs, bool paymentsRefs})
+          PrefetchHooks Function({bool customerId, bool saleLinesRefs, bool paymentsRefs, bool creditNotesRefs})
         > {
   $$SalesTableTableManager(_$AppDatabase db, $SalesTable table)
     : super(
@@ -16882,61 +18364,75 @@ class $$SalesTableTableManager
               ),
           withReferenceMapper: (p0) =>
               p0.map((e) => (e.readTable<$SalesTable, SaleRow>(table), $$SalesTableReferences(db, table, e))).toList(),
-          prefetchHooksCallback: ({customerId = false, saleLinesRefs = false, paymentsRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [if (saleLinesRefs) db.saleLines, if (paymentsRefs) db.payments],
-              addJoins:
-                  <
-                    T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic
-                    >
-                  >(state) {
-                    if (customerId) {
-                      state = state.withJoin(
-                        currentTable: table,
-                        currentColumn: table.customerId,
-                        referencedTable: $$SalesTableReferences._customerIdTable(db),
-                        referencedColumn: $$SalesTableReferences._customerIdTable(db).id,
-                      ) as T;
-                    }
+          prefetchHooksCallback:
+              ({customerId = false, saleLinesRefs = false, paymentsRefs = false, creditNotesRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (saleLinesRefs) db.saleLines,
+                    if (paymentsRefs) db.payments,
+                    if (creditNotesRefs) db.creditNotes,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (customerId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.customerId,
+                            referencedTable: $$SalesTableReferences._customerIdTable(db),
+                            referencedColumn: $$SalesTableReferences._customerIdTable(db).id,
+                          ) as T;
+                        }
 
-                    return state;
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (saleLinesRefs)
+                        await $_getPrefetchedDataByColumns<SaleRow, $SalesTable, SaleLineRow, $SaleLinesTable>(
+                          currentTable: table,
+                          referencedTable: $$SalesTableReferences._saleLinesRefsTable(db),
+                          managerFromTypedResult: (p0) => $$SalesTableReferences(db, table, p0).saleLinesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'sale_id',
+                          typedResults: items,
+                        ),
+                      if (paymentsRefs)
+                        await $_getPrefetchedDataByColumns<SaleRow, $SalesTable, PaymentRow, $PaymentsTable>(
+                          currentTable: table,
+                          referencedTable: $$SalesTableReferences._paymentsRefsTable(db),
+                          managerFromTypedResult: (p0) => $$SalesTableReferences(db, table, p0).paymentsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'sale_id',
+                          typedResults: items,
+                        ),
+                      if (creditNotesRefs)
+                        await $_getPrefetchedDataByColumns<SaleRow, $SalesTable, CreditNoteRow, $CreditNotesTable>(
+                          currentTable: table,
+                          referencedTable: $$SalesTableReferences._creditNotesRefsTable(db),
+                          managerFromTypedResult: (p0) => $$SalesTableReferences(db, table, p0).creditNotesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'sale_id',
+                          typedResults: items,
+                        ),
+                    ];
                   },
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (saleLinesRefs)
-                    await $_getPrefetchedDataByColumns<SaleRow, $SalesTable, SaleLineRow, $SaleLinesTable>(
-                      currentTable: table,
-                      referencedTable: $$SalesTableReferences._saleLinesRefsTable(db),
-                      managerFromTypedResult: (p0) => $$SalesTableReferences(db, table, p0).saleLinesRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'sale_id',
-                      typedResults: items,
-                    ),
-                  if (paymentsRefs)
-                    await $_getPrefetchedDataByColumns<SaleRow, $SalesTable, PaymentRow, $PaymentsTable>(
-                      currentTable: table,
-                      referencedTable: $$SalesTableReferences._paymentsRefsTable(db),
-                      managerFromTypedResult: (p0) => $$SalesTableReferences(db, table, p0).paymentsRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'sale_id',
-                      typedResults: items,
-                    ),
-                ];
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -16953,7 +18449,7 @@ typedef $$SalesTableProcessedTableManager =
       $$SalesTableUpdateCompanionBuilder,
       (SaleRow, $$SalesTableReferences),
       SaleRow,
-      PrefetchHooks Function({bool customerId, bool saleLinesRefs, bool paymentsRefs})
+      PrefetchHooks Function({bool customerId, bool saleLinesRefs, bool paymentsRefs, bool creditNotesRefs})
     >;
 typedef $$SaleLinesTableCreateCompanionBuilder = SaleLinesCompanion Function({
   Value<int> id,
@@ -17015,6 +18511,20 @@ final class $$SaleLinesTableReferences extends BaseReferences<_$AppDatabase, $Sa
     final item = $_typedResult.readTableOrNull(_itemIdTable($_db));
     if (item == null) return manager;
     return ProcessedTableManager(manager.$state.copyWith(prefetchedData: [item]));
+  }
+
+  static MultiTypedResultKey<$CreditNoteLinesTable, List<CreditNoteLineRow>> _creditNoteLinesRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(db.creditNoteLines, aliasName: 'sale_lines__id__credit_note_lines__sale_line_id');
+
+  $$CreditNoteLinesTableProcessedTableManager get creditNoteLinesRefs {
+    final manager = $$CreditNoteLinesTableTableManager(
+      $_db,
+      $_db.creditNoteLines,
+    ).filter((f) => f.saleLineId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_creditNoteLinesRefsTable($_db));
+    return ProcessedTableManager(manager.$state.copyWith(prefetchedData: cache));
   }
 }
 
@@ -17099,6 +18609,24 @@ class $$SaleLinesTableFilterComposer extends Composer<_$AppDatabase, $SaleLinesT
           ),
     );
     return composer;
+  }
+
+  Expression<bool> creditNoteLinesRefs(Expression<bool> Function($$CreditNoteLinesTableFilterComposer f) f) {
+    final $$CreditNoteLinesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.creditNoteLines,
+      getReferencedColumn: (t) => t.saleLineId,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$CreditNoteLinesTableFilterComposer(
+            $db: $db,
+            $table: $db.creditNoteLines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
   }
 }
 
@@ -17270,6 +18798,26 @@ class $$SaleLinesTableAnnotationComposer extends Composer<_$AppDatabase, $SaleLi
     );
     return composer;
   }
+
+  Expression<T> creditNoteLinesRefs<T extends Object>(
+    Expression<T> Function($$CreditNoteLinesTableAnnotationComposer a) f,
+  ) {
+    final $$CreditNoteLinesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.creditNoteLines,
+      getReferencedColumn: (t) => t.saleLineId,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$CreditNoteLinesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.creditNoteLines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$SaleLinesTableTableManager
@@ -17285,7 +18833,7 @@ class $$SaleLinesTableTableManager
           $$SaleLinesTableUpdateCompanionBuilder,
           (SaleLineRow, $$SaleLinesTableReferences),
           SaleLineRow,
-          PrefetchHooks Function({bool saleId, bool itemId})
+          PrefetchHooks Function({bool saleId, bool itemId, bool creditNoteLinesRefs})
         > {
   $$SaleLinesTableTableManager(_$AppDatabase db, $SaleLinesTable table)
     : super(
@@ -17370,10 +18918,10 @@ class $$SaleLinesTableTableManager
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable<$SaleLinesTable, SaleLineRow>(table), $$SaleLinesTableReferences(db, table, e)))
               .toList(),
-          prefetchHooksCallback: ({saleId = false, itemId = false}) {
+          prefetchHooksCallback: ({saleId = false, itemId = false, creditNoteLinesRefs = false}) {
             return PrefetchHooks(
               db: db,
-              explicitlyWatchedTables: [],
+              explicitlyWatchedTables: [if (creditNoteLinesRefs) db.creditNoteLines],
               addJoins:
                   <
                     T extends TableManagerState<
@@ -17410,7 +18958,22 @@ class $$SaleLinesTableTableManager
                     return state;
                   },
               getPrefetchedDataCallback: (items) async {
-                return [];
+                return [
+                  if (creditNoteLinesRefs)
+                    await $_getPrefetchedDataByColumns<
+                      SaleLineRow,
+                      $SaleLinesTable,
+                      CreditNoteLineRow,
+                      $CreditNoteLinesTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$SaleLinesTableReferences._creditNoteLinesRefsTable(db),
+                      managerFromTypedResult: (p0) => $$SaleLinesTableReferences(db, table, p0).creditNoteLinesRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'sale_line_id',
+                      typedResults: items,
+                    ),
+                ];
               },
             );
           },
@@ -17430,7 +18993,7 @@ typedef $$SaleLinesTableProcessedTableManager =
       $$SaleLinesTableUpdateCompanionBuilder,
       (SaleLineRow, $$SaleLinesTableReferences),
       SaleLineRow,
-      PrefetchHooks Function({bool saleId, bool itemId})
+      PrefetchHooks Function({bool saleId, bool itemId, bool creditNoteLinesRefs})
     >;
 typedef $$PaymentsTableCreateCompanionBuilder = PaymentsCompanion Function({
   Value<int> id,
@@ -18180,6 +19743,1031 @@ typedef $$SalesChannelsTableProcessedTableManager =
       ChannelRow,
       PrefetchHooks Function()
     >;
+typedef $$CreditNotesTableCreateCompanionBuilder = CreditNotesCompanion Function({
+  Value<int> id,
+  required String noteNo,
+  required DateTime date,
+  required int saleId,
+  Value<int?> customerId,
+  required Rational taxable,
+  required Rational cgst,
+  required Rational sgst,
+  required Rational igst,
+  required Rational roundOff,
+  required Rational total,
+  required Rational restockedCost,
+  Value<PayMode?> refundMode,
+  Value<String> reason,
+  Value<DateTime> createdAt,
+});
+typedef $$CreditNotesTableUpdateCompanionBuilder = CreditNotesCompanion Function({
+  Value<int> id,
+  Value<String> noteNo,
+  Value<DateTime> date,
+  Value<int> saleId,
+  Value<int?> customerId,
+  Value<Rational> taxable,
+  Value<Rational> cgst,
+  Value<Rational> sgst,
+  Value<Rational> igst,
+  Value<Rational> roundOff,
+  Value<Rational> total,
+  Value<Rational> restockedCost,
+  Value<PayMode?> refundMode,
+  Value<String> reason,
+  Value<DateTime> createdAt,
+});
+
+final class $$CreditNotesTableReferences extends BaseReferences<_$AppDatabase, $CreditNotesTable, CreditNoteRow> {
+  $$CreditNotesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $SalesTable _saleIdTable(_$AppDatabase db) => db.sales.createAlias('credit_notes__sale_id__sales__id');
+
+  $$SalesTableProcessedTableManager get saleId {
+    final $_column = $_itemColumn<int>('sale_id')!;
+
+    final manager = $$SalesTableTableManager($_db, $_db.sales).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_saleIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(manager.$state.copyWith(prefetchedData: [item]));
+  }
+
+  static $CustomersTable _customerIdTable(_$AppDatabase db) =>
+      db.customers.createAlias('credit_notes__customer_id__customers__id');
+
+  $$CustomersTableProcessedTableManager? get customerId {
+    final $_column = $_itemColumn<int>('customer_id');
+    if ($_column == null) return null;
+    final manager = $$CustomersTableTableManager($_db, $_db.customers).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_customerIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(manager.$state.copyWith(prefetchedData: [item]));
+  }
+
+  static MultiTypedResultKey<$CreditNoteLinesTable, List<CreditNoteLineRow>> _creditNoteLinesRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(db.creditNoteLines, aliasName: 'credit_notes__id__credit_note_lines__note_id');
+
+  $$CreditNoteLinesTableProcessedTableManager get creditNoteLinesRefs {
+    final manager = $$CreditNoteLinesTableTableManager(
+      $_db,
+      $_db.creditNoteLines,
+    ).filter((f) => f.noteId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_creditNoteLinesRefsTable($_db));
+    return ProcessedTableManager(manager.$state.copyWith(prefetchedData: cache));
+  }
+}
+
+class $$CreditNotesTableFilterComposer extends Composer<_$AppDatabase, $CreditNotesTable> {
+  $$CreditNotesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get noteNo =>
+      $composableBuilder(column: $table.noteNo, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<Rational, Rational, String> get taxable =>
+      $composableBuilder(column: $table.taxable, builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<Rational, Rational, String> get cgst =>
+      $composableBuilder(column: $table.cgst, builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<Rational, Rational, String> get sgst =>
+      $composableBuilder(column: $table.sgst, builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<Rational, Rational, String> get igst =>
+      $composableBuilder(column: $table.igst, builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<Rational, Rational, String> get roundOff =>
+      $composableBuilder(column: $table.roundOff, builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<Rational, Rational, String> get total =>
+      $composableBuilder(column: $table.total, builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<Rational, Rational, String> get restockedCost =>
+      $composableBuilder(column: $table.restockedCost, builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<PayMode?, PayMode, String> get refundMode =>
+      $composableBuilder(column: $table.refundMode, builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<String> get reason =>
+      $composableBuilder(column: $table.reason, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  $$SalesTableFilterComposer get saleId {
+    final $$SalesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.saleId,
+      referencedTable: $db.sales,
+      getReferencedColumn: (t) => t.id,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$SalesTableFilterComposer(
+            $db: $db,
+            $table: $db.sales,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CustomersTableFilterComposer get customerId {
+    final $$CustomersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.customerId,
+      referencedTable: $db.customers,
+      getReferencedColumn: (t) => t.id,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$CustomersTableFilterComposer(
+            $db: $db,
+            $table: $db.customers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> creditNoteLinesRefs(Expression<bool> Function($$CreditNoteLinesTableFilterComposer f) f) {
+    final $$CreditNoteLinesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.creditNoteLines,
+      getReferencedColumn: (t) => t.noteId,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$CreditNoteLinesTableFilterComposer(
+            $db: $db,
+            $table: $db.creditNoteLines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$CreditNotesTableOrderingComposer extends Composer<_$AppDatabase, $CreditNotesTable> {
+  $$CreditNotesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get noteNo =>
+      $composableBuilder(column: $table.noteNo, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get taxable =>
+      $composableBuilder(column: $table.taxable, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get cgst =>
+      $composableBuilder(column: $table.cgst, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get sgst =>
+      $composableBuilder(column: $table.sgst, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get igst =>
+      $composableBuilder(column: $table.igst, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get roundOff =>
+      $composableBuilder(column: $table.roundOff, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get total =>
+      $composableBuilder(column: $table.total, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get restockedCost =>
+      $composableBuilder(column: $table.restockedCost, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get refundMode =>
+      $composableBuilder(column: $table.refundMode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get reason =>
+      $composableBuilder(column: $table.reason, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  $$SalesTableOrderingComposer get saleId {
+    final $$SalesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.saleId,
+      referencedTable: $db.sales,
+      getReferencedColumn: (t) => t.id,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$SalesTableOrderingComposer(
+            $db: $db,
+            $table: $db.sales,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CustomersTableOrderingComposer get customerId {
+    final $$CustomersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.customerId,
+      referencedTable: $db.customers,
+      getReferencedColumn: (t) => t.id,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$CustomersTableOrderingComposer(
+            $db: $db,
+            $table: $db.customers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CreditNotesTableAnnotationComposer extends Composer<_$AppDatabase, $CreditNotesTable> {
+  $$CreditNotesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get noteNo => $composableBuilder(column: $table.noteNo, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get date => $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational, String> get taxable =>
+      $composableBuilder(column: $table.taxable, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational, String> get cgst =>
+      $composableBuilder(column: $table.cgst, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational, String> get sgst =>
+      $composableBuilder(column: $table.sgst, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational, String> get igst =>
+      $composableBuilder(column: $table.igst, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational, String> get roundOff =>
+      $composableBuilder(column: $table.roundOff, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational, String> get total =>
+      $composableBuilder(column: $table.total, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational, String> get restockedCost =>
+      $composableBuilder(column: $table.restockedCost, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<PayMode?, String> get refundMode =>
+      $composableBuilder(column: $table.refundMode, builder: (column) => column);
+
+  GeneratedColumn<String> get reason => $composableBuilder(column: $table.reason, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt => $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$SalesTableAnnotationComposer get saleId {
+    final $$SalesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.saleId,
+      referencedTable: $db.sales,
+      getReferencedColumn: (t) => t.id,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$SalesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sales,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CustomersTableAnnotationComposer get customerId {
+    final $$CustomersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.customerId,
+      referencedTable: $db.customers,
+      getReferencedColumn: (t) => t.id,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$CustomersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.customers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> creditNoteLinesRefs<T extends Object>(
+    Expression<T> Function($$CreditNoteLinesTableAnnotationComposer a) f,
+  ) {
+    final $$CreditNoteLinesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.creditNoteLines,
+      getReferencedColumn: (t) => t.noteId,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$CreditNoteLinesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.creditNoteLines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$CreditNotesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CreditNotesTable,
+          CreditNoteRow,
+          $$CreditNotesTableFilterComposer,
+          $$CreditNotesTableOrderingComposer,
+          $$CreditNotesTableAnnotationComposer,
+          $$CreditNotesTableCreateCompanionBuilder,
+          $$CreditNotesTableUpdateCompanionBuilder,
+          (CreditNoteRow, $$CreditNotesTableReferences),
+          CreditNoteRow,
+          PrefetchHooks Function({bool saleId, bool customerId, bool creditNoteLinesRefs})
+        > {
+  $$CreditNotesTableTableManager(_$AppDatabase db, $CreditNotesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$CreditNotesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$CreditNotesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () => $$CreditNotesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> noteNo = const Value.absent(),
+                Value<DateTime> date = const Value.absent(),
+                Value<int> saleId = const Value.absent(),
+                Value<int?> customerId = const Value.absent(),
+                Value<Rational> taxable = const Value.absent(),
+                Value<Rational> cgst = const Value.absent(),
+                Value<Rational> sgst = const Value.absent(),
+                Value<Rational> igst = const Value.absent(),
+                Value<Rational> roundOff = const Value.absent(),
+                Value<Rational> total = const Value.absent(),
+                Value<Rational> restockedCost = const Value.absent(),
+                Value<PayMode?> refundMode = const Value.absent(),
+                Value<String> reason = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => CreditNotesCompanion(
+                id: id,
+                noteNo: noteNo,
+                date: date,
+                saleId: saleId,
+                customerId: customerId,
+                taxable: taxable,
+                cgst: cgst,
+                sgst: sgst,
+                igst: igst,
+                roundOff: roundOff,
+                total: total,
+                restockedCost: restockedCost,
+                refundMode: refundMode,
+                reason: reason,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String noteNo,
+                required DateTime date,
+                required int saleId,
+                Value<int?> customerId = const Value.absent(),
+                required Rational taxable,
+                required Rational cgst,
+                required Rational sgst,
+                required Rational igst,
+                required Rational roundOff,
+                required Rational total,
+                required Rational restockedCost,
+                Value<PayMode?> refundMode = const Value.absent(),
+                Value<String> reason = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => CreditNotesCompanion.insert(
+                id: id,
+                noteNo: noteNo,
+                date: date,
+                saleId: saleId,
+                customerId: customerId,
+                taxable: taxable,
+                cgst: cgst,
+                sgst: sgst,
+                igst: igst,
+                roundOff: roundOff,
+                total: total,
+                restockedCost: restockedCost,
+                refundMode: refundMode,
+                reason: reason,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) =>
+                    (e.readTable<$CreditNotesTable, CreditNoteRow>(table), $$CreditNotesTableReferences(db, table, e)),
+              )
+              .toList(),
+          prefetchHooksCallback: ({saleId = false, customerId = false, creditNoteLinesRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (creditNoteLinesRefs) db.creditNoteLines],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (saleId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.saleId,
+                        referencedTable: $$CreditNotesTableReferences._saleIdTable(db),
+                        referencedColumn: $$CreditNotesTableReferences._saleIdTable(db).id,
+                      ) as T;
+                    }
+                    if (customerId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.customerId,
+                        referencedTable: $$CreditNotesTableReferences._customerIdTable(db),
+                        referencedColumn: $$CreditNotesTableReferences._customerIdTable(db).id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (creditNoteLinesRefs)
+                    await $_getPrefetchedDataByColumns<
+                      CreditNoteRow,
+                      $CreditNotesTable,
+                      CreditNoteLineRow,
+                      $CreditNoteLinesTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$CreditNotesTableReferences._creditNoteLinesRefsTable(db),
+                      managerFromTypedResult: (p0) => $$CreditNotesTableReferences(db, table, p0).creditNoteLinesRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'note_id',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$CreditNotesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CreditNotesTable,
+      CreditNoteRow,
+      $$CreditNotesTableFilterComposer,
+      $$CreditNotesTableOrderingComposer,
+      $$CreditNotesTableAnnotationComposer,
+      $$CreditNotesTableCreateCompanionBuilder,
+      $$CreditNotesTableUpdateCompanionBuilder,
+      (CreditNoteRow, $$CreditNotesTableReferences),
+      CreditNoteRow,
+      PrefetchHooks Function({bool saleId, bool customerId, bool creditNoteLinesRefs})
+    >;
+typedef $$CreditNoteLinesTableCreateCompanionBuilder = CreditNoteLinesCompanion Function({
+  Value<int> id,
+  required int noteId,
+  required int saleLineId,
+  required int itemId,
+  required Rational qty,
+  required Rational stockQty,
+  required Rational taxable,
+  required Rational cgst,
+  required Rational sgst,
+  required Rational igst,
+  required Rational cost,
+  required bool restocked,
+});
+typedef $$CreditNoteLinesTableUpdateCompanionBuilder = CreditNoteLinesCompanion Function({
+  Value<int> id,
+  Value<int> noteId,
+  Value<int> saleLineId,
+  Value<int> itemId,
+  Value<Rational> qty,
+  Value<Rational> stockQty,
+  Value<Rational> taxable,
+  Value<Rational> cgst,
+  Value<Rational> sgst,
+  Value<Rational> igst,
+  Value<Rational> cost,
+  Value<bool> restocked,
+});
+
+final class $$CreditNoteLinesTableReferences
+    extends BaseReferences<_$AppDatabase, $CreditNoteLinesTable, CreditNoteLineRow> {
+  $$CreditNoteLinesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $CreditNotesTable _noteIdTable(_$AppDatabase db) =>
+      db.creditNotes.createAlias('credit_note_lines__note_id__credit_notes__id');
+
+  $$CreditNotesTableProcessedTableManager get noteId {
+    final $_column = $_itemColumn<int>('note_id')!;
+
+    final manager = $$CreditNotesTableTableManager($_db, $_db.creditNotes).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_noteIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(manager.$state.copyWith(prefetchedData: [item]));
+  }
+
+  static $SaleLinesTable _saleLineIdTable(_$AppDatabase db) =>
+      db.saleLines.createAlias('credit_note_lines__sale_line_id__sale_lines__id');
+
+  $$SaleLinesTableProcessedTableManager get saleLineId {
+    final $_column = $_itemColumn<int>('sale_line_id')!;
+
+    final manager = $$SaleLinesTableTableManager($_db, $_db.saleLines).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_saleLineIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(manager.$state.copyWith(prefetchedData: [item]));
+  }
+
+  static $ItemsTable _itemIdTable(_$AppDatabase db) => db.items.createAlias('credit_note_lines__item_id__items__id');
+
+  $$ItemsTableProcessedTableManager get itemId {
+    final $_column = $_itemColumn<int>('item_id')!;
+
+    final manager = $$ItemsTableTableManager($_db, $_db.items).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_itemIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
+
+class $$CreditNoteLinesTableFilterComposer extends Composer<_$AppDatabase, $CreditNoteLinesTable> {
+  $$CreditNoteLinesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<Rational, Rational, String> get qty =>
+      $composableBuilder(column: $table.qty, builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<Rational, Rational, String> get stockQty =>
+      $composableBuilder(column: $table.stockQty, builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<Rational, Rational, String> get taxable =>
+      $composableBuilder(column: $table.taxable, builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<Rational, Rational, String> get cgst =>
+      $composableBuilder(column: $table.cgst, builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<Rational, Rational, String> get sgst =>
+      $composableBuilder(column: $table.sgst, builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<Rational, Rational, String> get igst =>
+      $composableBuilder(column: $table.igst, builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<Rational, Rational, String> get cost =>
+      $composableBuilder(column: $table.cost, builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<bool> get restocked =>
+      $composableBuilder(column: $table.restocked, builder: (column) => ColumnFilters(column));
+
+  $$CreditNotesTableFilterComposer get noteId {
+    final $$CreditNotesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.noteId,
+      referencedTable: $db.creditNotes,
+      getReferencedColumn: (t) => t.id,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$CreditNotesTableFilterComposer(
+            $db: $db,
+            $table: $db.creditNotes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$SaleLinesTableFilterComposer get saleLineId {
+    final $$SaleLinesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.saleLineId,
+      referencedTable: $db.saleLines,
+      getReferencedColumn: (t) => t.id,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$SaleLinesTableFilterComposer(
+            $db: $db,
+            $table: $db.saleLines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ItemsTableFilterComposer get itemId {
+    final $$ItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.itemId,
+      referencedTable: $db.items,
+      getReferencedColumn: (t) => t.id,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$ItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.items,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CreditNoteLinesTableOrderingComposer extends Composer<_$AppDatabase, $CreditNoteLinesTable> {
+  $$CreditNoteLinesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get qty =>
+      $composableBuilder(column: $table.qty, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get stockQty =>
+      $composableBuilder(column: $table.stockQty, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get taxable =>
+      $composableBuilder(column: $table.taxable, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get cgst =>
+      $composableBuilder(column: $table.cgst, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get sgst =>
+      $composableBuilder(column: $table.sgst, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get igst =>
+      $composableBuilder(column: $table.igst, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get cost =>
+      $composableBuilder(column: $table.cost, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get restocked =>
+      $composableBuilder(column: $table.restocked, builder: (column) => ColumnOrderings(column));
+
+  $$CreditNotesTableOrderingComposer get noteId {
+    final $$CreditNotesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.noteId,
+      referencedTable: $db.creditNotes,
+      getReferencedColumn: (t) => t.id,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$CreditNotesTableOrderingComposer(
+            $db: $db,
+            $table: $db.creditNotes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$SaleLinesTableOrderingComposer get saleLineId {
+    final $$SaleLinesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.saleLineId,
+      referencedTable: $db.saleLines,
+      getReferencedColumn: (t) => t.id,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$SaleLinesTableOrderingComposer(
+            $db: $db,
+            $table: $db.saleLines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ItemsTableOrderingComposer get itemId {
+    final $$ItemsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.itemId,
+      referencedTable: $db.items,
+      getReferencedColumn: (t) => t.id,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$ItemsTableOrderingComposer(
+            $db: $db,
+            $table: $db.items,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CreditNoteLinesTableAnnotationComposer extends Composer<_$AppDatabase, $CreditNoteLinesTable> {
+  $$CreditNoteLinesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational, String> get qty =>
+      $composableBuilder(column: $table.qty, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational, String> get stockQty =>
+      $composableBuilder(column: $table.stockQty, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational, String> get taxable =>
+      $composableBuilder(column: $table.taxable, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational, String> get cgst =>
+      $composableBuilder(column: $table.cgst, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational, String> get sgst =>
+      $composableBuilder(column: $table.sgst, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational, String> get igst =>
+      $composableBuilder(column: $table.igst, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational, String> get cost =>
+      $composableBuilder(column: $table.cost, builder: (column) => column);
+
+  GeneratedColumn<bool> get restocked => $composableBuilder(column: $table.restocked, builder: (column) => column);
+
+  $$CreditNotesTableAnnotationComposer get noteId {
+    final $$CreditNotesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.noteId,
+      referencedTable: $db.creditNotes,
+      getReferencedColumn: (t) => t.id,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$CreditNotesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.creditNotes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$SaleLinesTableAnnotationComposer get saleLineId {
+    final $$SaleLinesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.saleLineId,
+      referencedTable: $db.saleLines,
+      getReferencedColumn: (t) => t.id,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$SaleLinesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.saleLines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ItemsTableAnnotationComposer get itemId {
+    final $$ItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.itemId,
+      referencedTable: $db.items,
+      getReferencedColumn: (t) => t.id,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$ItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.items,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CreditNoteLinesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CreditNoteLinesTable,
+          CreditNoteLineRow,
+          $$CreditNoteLinesTableFilterComposer,
+          $$CreditNoteLinesTableOrderingComposer,
+          $$CreditNoteLinesTableAnnotationComposer,
+          $$CreditNoteLinesTableCreateCompanionBuilder,
+          $$CreditNoteLinesTableUpdateCompanionBuilder,
+          (CreditNoteLineRow, $$CreditNoteLinesTableReferences),
+          CreditNoteLineRow,
+          PrefetchHooks Function({bool noteId, bool saleLineId, bool itemId})
+        > {
+  $$CreditNoteLinesTableTableManager(_$AppDatabase db, $CreditNoteLinesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$CreditNoteLinesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$CreditNoteLinesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () => $$CreditNoteLinesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> noteId = const Value.absent(),
+                Value<int> saleLineId = const Value.absent(),
+                Value<int> itemId = const Value.absent(),
+                Value<Rational> qty = const Value.absent(),
+                Value<Rational> stockQty = const Value.absent(),
+                Value<Rational> taxable = const Value.absent(),
+                Value<Rational> cgst = const Value.absent(),
+                Value<Rational> sgst = const Value.absent(),
+                Value<Rational> igst = const Value.absent(),
+                Value<Rational> cost = const Value.absent(),
+                Value<bool> restocked = const Value.absent(),
+              }) => CreditNoteLinesCompanion(
+                id: id,
+                noteId: noteId,
+                saleLineId: saleLineId,
+                itemId: itemId,
+                qty: qty,
+                stockQty: stockQty,
+                taxable: taxable,
+                cgst: cgst,
+                sgst: sgst,
+                igst: igst,
+                cost: cost,
+                restocked: restocked,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int noteId,
+                required int saleLineId,
+                required int itemId,
+                required Rational qty,
+                required Rational stockQty,
+                required Rational taxable,
+                required Rational cgst,
+                required Rational sgst,
+                required Rational igst,
+                required Rational cost,
+                required bool restocked,
+              }) => CreditNoteLinesCompanion.insert(
+                id: id,
+                noteId: noteId,
+                saleLineId: saleLineId,
+                itemId: itemId,
+                qty: qty,
+                stockQty: stockQty,
+                taxable: taxable,
+                cgst: cgst,
+                sgst: sgst,
+                igst: igst,
+                cost: cost,
+                restocked: restocked,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CreditNoteLinesTable, CreditNoteLineRow>(table),
+                  $$CreditNoteLinesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({noteId = false, saleLineId = false, itemId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (noteId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.noteId,
+                        referencedTable: $$CreditNoteLinesTableReferences._noteIdTable(db),
+                        referencedColumn: $$CreditNoteLinesTableReferences._noteIdTable(db).id,
+                      ) as T;
+                    }
+                    if (saleLineId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.saleLineId,
+                        referencedTable: $$CreditNoteLinesTableReferences._saleLineIdTable(db),
+                        referencedColumn: $$CreditNoteLinesTableReferences._saleLineIdTable(db).id,
+                      ) as T;
+                    }
+                    if (itemId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.itemId,
+                        referencedTable: $$CreditNoteLinesTableReferences._itemIdTable(db),
+                        referencedColumn: $$CreditNoteLinesTableReferences._itemIdTable(db).id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$CreditNoteLinesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CreditNoteLinesTable,
+      CreditNoteLineRow,
+      $$CreditNoteLinesTableFilterComposer,
+      $$CreditNoteLinesTableOrderingComposer,
+      $$CreditNoteLinesTableAnnotationComposer,
+      $$CreditNoteLinesTableCreateCompanionBuilder,
+      $$CreditNoteLinesTableUpdateCompanionBuilder,
+      (CreditNoteLineRow, $$CreditNoteLinesTableReferences),
+      CreditNoteLineRow,
+      PrefetchHooks Function({bool noteId, bool saleLineId, bool itemId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -18209,4 +20797,7 @@ class $AppDatabaseManager {
   $$PaymentsTableTableManager get payments => $$PaymentsTableTableManager(_db, _db.payments);
   $$ExpensesTableTableManager get expenses => $$ExpensesTableTableManager(_db, _db.expenses);
   $$SalesChannelsTableTableManager get salesChannels => $$SalesChannelsTableTableManager(_db, _db.salesChannels);
+  $$CreditNotesTableTableManager get creditNotes => $$CreditNotesTableTableManager(_db, _db.creditNotes);
+  $$CreditNoteLinesTableTableManager get creditNoteLines =>
+      $$CreditNoteLinesTableTableManager(_db, _db.creditNoteLines);
 }

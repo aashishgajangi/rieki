@@ -94,8 +94,11 @@ class DashboardScreen extends StatelessWidget {
     final now = DateTime.now();
     bool isToday(DateTime d) => d.year == now.year && d.month == now.month && d.day == now.day;
     final todays = store.sales.where((s) => !s.cancelled && isToday(s.date)).toList();
-    final todaySales = sumOf(todays.map((s) => s.total));
-    final todayProfit = sumOf(todays.map((s) => s.taxable - s.costOfGoods - s.commission));
+    final todayReturns = store.creditNotes.where((c) => isToday(c.date)).toList();
+    final todaySales = sumOf(todays.map((s) => s.total)) - sumOf(todayReturns.map((c) => c.total));
+    final todayProfit =
+        sumOf(todays.map((s) => s.taxable - s.costOfGoods - s.commission)) -
+        sumOf(todayReturns.map((c) => c.taxable - c.restockedCost));
     final toCollect = sumOf(store.customers.map((c) => maxR(store.salesSvc.outstanding(c.id), zero)));
     final expiring = store.activeItems.where((i) {
       final e = store.nearestExpiry(i.id);

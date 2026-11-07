@@ -253,3 +253,135 @@ String upiPayLink(String upiId, String payeeName, Rational amount, String note) 
   String enc(String v) => Uri.encodeComponent(v);
   return 'upi://pay?pa=${enc(upiId)}&pn=${enc(payeeName)}&am=${fixed(amount, 2)}&cu=INR&tn=${enc('Bill $note')}';
 }
+
+/// Credit note PDF (sales return) — same look as the invoice.
+Future<Uint8List> buildCreditNotePdf(RiekiStore store, int noteId) async {
+  final cn = store.creditNotes.firstWhere((c) => c.id == noteId);
+  final sale = store.sales.firstWhere((s) => s.id == cn.saleId);
+  final lines = store.creditNoteLines.where((l) => l.noteId == noteId).toList();
+  final b = store.business!;
+  final money = PdfColor.fromHex('#1F5C4A');
+  String dt(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+  pw.Widget cell(String t, {bool bold = false, pw.TextAlign align = pw.TextAlign.left}) => pw.Padding(
+    padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+    child: pw.Text(
+      t,
+      textAlign: align,
+      style: pw.TextStyle(fontSize: 9, fontWeight: bold ? pw.FontWeight.bold : null),
+    ),
+  );
+  pw.Widget kv(String k, String v, {bool bold = false}) => pw.Row(
+    children: [
+      pw.Expanded(
+        child: pw.Text(k, style: pw.TextStyle(fontSize: 10, fontWeight: bold ? pw.FontWeight.bold : null)),
+      ),
+      pw.Text(
+        v,
+        style: pw.TextStyle(fontSize: bold ? 12 : 10, fontWeight: bold ? pw.FontWeight.bold : null),
+      ),
+    ],
+  );
+  final doc = pw.Document(title: cn.noteNo, author: b.name, theme: await _fonts());
+  doc.addPage(
+    pw.MultiPage(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.all(32),
+      build: (_) => [
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Expanded(
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(
+                    b.name,
+                    style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, color: money),
+                  ),
+                  if (b.address.isNotEmpty) pw.Text(b.address, style: const pw.TextStyle(fontSize: 10)),
+                  if (b.gstin != null) pw.Text('GSTIN ${b.gstin}', style: const pw.TextStyle(fontSize: 10)),
+                ],
+              ),
+            ),
+            pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.end,
+              children: [
+                pw.Text('CREDIT NOTE', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+                pw.Text('No. ${cn.noteNo}', style: const pw.TextStyle(fontSize: 10)),
+                pw.Text('Date ${dt(cn.date)}', style: const pw.TextStyle(fontSize: 10)),
+                pw.Text(
+                  'Against invoice ${sale.invoiceNo} of ${dt(sale.date)}',
+                  style: const pw.TextStyle(fontSize: 10),
+                ),
+              ],
+            ),
+          ],
+        ),
+        pw.SizedBox(height: 12),
+        pw.Text('To: ${sale.customerName}${sale.customerGstin != null ? ' · GSTIN ${sale.customerGstin}' : ''}'),
+        if (cn.reason.isNotEmpty) pw.Text('Reason: ${cn.reason}', style: const pw.TextStyle(fontSize: 10)),
+        pw.SizedBox(height: 10),
+        pw.Table(
+          border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+          children: [
+            pw.TableRow(
+              decoration: const pw.BoxDecoration(color: PdfColors.grey200),
+              children: [
+                cell('Item', bold: true),
+                cell('Qty', bold: true, align: pw.TextAlign.right),
+                cell('Taxable', bold: true, align: pw.TextAlign.right),
+                cell('GST', bold: true, align: pw.TextAlign.right),
+                cell('Amount', bold: true, align: pw.TextAlign.right),
+              ],
+            ),
+            for (final l in lines)
+              pw.TableRow(
+                children: [
+                  cell(store.item(l.itemId)?.name ?? '?'),
+                  cell(qtyText(l.qty), align: pw.TextAlign.right),
+                  cell(fixed(l.taxable, 2), align: pw.TextAlign.right),
+                  cell(fixed(l.cgst + l.sgst + l.igst, 2), align: pw.TextAlign.right),
+                  cell(fixed(l.taxable + l.cgst + l.sgst + l.igst, 2), align: pw.TextAlign.right),
+                ],
+              ),
+          ],
+        ),
+        pw.SizedBox(height: 10),
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Expanded(
+              child: pw.Text('Amount in words: ${amountInWords(cn.total)}', style: const pw.TextStyle(fontSize: 9)),
+            ),
+            pw.SizedBox(width: 20),
+            pw.SizedBox(
+              width: 210,
+              child: pw.Column(
+                children: [
+                  kv('Taxable value', inr(cn.taxable)),
+                  if (cn.igst > zero) kv('IGST', inr(cn.igst)),
+                  if (cn.cgst > zero) kv('CGST', inr(cn.cgst)),
+                  if (cn.sgst > zero) kv('SGST', inr(cn.sgst)),
+                  if (cn.roundOff != zero) kv('Round off', inr(cn.roundOff)),
+                  pw.Divider(color: PdfColors.grey400),
+                  kv('Credit note total', inr(cn.total), bold: true),
+                ],
+              ),
+            ),
+          ],
+        ),
+        pw.SizedBox(height: 30),
+        pw.Align(
+          alignment: pw.Alignment.centerRight,
+          child: pw.Text('For ${b.name}', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
+        ),
+      ],
+    ),
+  );
+  return doc.save();
+}
+
+Future<void> shareCreditNotePdf(RiekiStore store, int noteId) async => Printing.sharePdf(
+  bytes: await buildCreditNotePdf(store, noteId),
+  filename: '${store.creditNotes.firstWhere((c) => c.id == noteId).noteNo.replaceAll('/', '-')}.pdf',
+);

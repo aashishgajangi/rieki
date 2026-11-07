@@ -155,6 +155,27 @@ void main() {
     expect(store.sales.single.total > zero, isTrue);
     expect(store.inventory.onHand('${ids['Bread loaf 400 g']}'), di(37));
 
+    // 7b. Return 1 loaf through the screens → credit note
+    await tapText(t, 'Bills');
+    await tapFinder(t, find.textContaining('INV/${financialYear(DateTime.now())}/0001').first);
+    await tapFinder(t, find.byTooltip('Return items'));
+    expect(find.textContaining('can return 3'), findsOneWidget);
+    await t.enterText(find.byType(TextField).first, '1');
+    await settle(t);
+    await tapText(t, 'Customer changed mind');
+    await tapText(t, 'Save return');
+    await settle(t, 1500);
+    expect(find.textContaining('Credit note CN/${financialYear(DateTime.now())}/0001 saved'), findsOneWidget);
+    await tapText(t, 'Done');
+    await settle(t, 800);
+    expect(store.creditNotes.single.refundMode, PayMode.cash);
+    expect(store.inventory.onHand('${ids['Bread loaf 400 g']}'), di(38)); // back in stock
+    // close bill detail + bills list
+    await t.binding.handlePopRoute();
+    await settle(t);
+    await t.binding.handlePopRoute();
+    await settle(t);
+
     // 8. Invoice PDF builds on the device (₹ font, amount in words)
     final pdf = await buildInvoicePdf(store, store.sales.single.id);
     expect(pdf.length, greaterThan(1000));

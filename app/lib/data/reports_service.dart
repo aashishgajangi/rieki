@@ -51,6 +51,8 @@ class ReportsService {
 
   Iterable<SaleRow> salesIn(Period p) => store.sales.where((s) => !s.cancelled && p.contains(s.date));
 
+  Iterable<CreditNoteRow> returnsIn(Period p) => store.creditNotes.where((c) => p.contains(c.date));
+
   ProfitAndLoss pnl(Period p) {
     final sales = salesIn(p).toList();
     var losses = zero;
@@ -66,9 +68,11 @@ class ReportsService {
     for (final e in store.expenses.where((e) => e.kind == ExpenseKind.expense && p.contains(e.date))) {
       exp[e.category] = (exp[e.category] ?? zero) + e.amount;
     }
+    final cns = returnsIn(p).toList();
     return ProfitAndLoss(
-      sales: sumOf(sales.map((s) => s.taxable)),
-      costOfGoods: sumOf(sales.map((s) => s.costOfGoods)),
+      // Net of returns (credit notes dated in the period).
+      sales: sumOf(sales.map((s) => s.taxable)) - sumOf(cns.map((c) => c.taxable)),
+      costOfGoods: sumOf(sales.map((s) => s.costOfGoods)) - sumOf(cns.map((c) => c.restockedCost)),
       stockLosses: losses,
       expenses: exp,
       commissions: sumOf(sales.map((s) => s.commission)),
@@ -81,7 +85,9 @@ class ReportsService {
 
   /// GST collected on sales and paid on purchases in the period.
   (Rational, Rational) gst(Period p) {
-    final out = sumOf(salesIn(p).map((s) => s.cgst + s.sgst + s.igst));
+    final out =
+        sumOf(salesIn(p).map((s) => s.cgst + s.sgst + s.igst)) -
+        sumOf(returnsIn(p).map((c) => c.cgst + c.sgst + c.igst));
     final inp = sumOf(store.purchaseBills.where((b) => !b.reversed && p.contains(b.billDate)).map((b) => b.gst));
     return (out, inp);
   }
@@ -91,15 +97,25 @@ class ReportsService {
     return breakdown([
       for (final l in store.saleLines.where((l) => ids.contains(l.saleId)))
         (store.item(l.itemId)?.name ?? '?', l.stockQty, l.taxable, l.cost),
+      // returns: negative quantity and sales; only restocked cost comes back
+      for (final c in returnsIn(p))
+        for (final l in store.creditNoteLines.where((l) => l.noteId == c.id))
+          (store.item(l.itemId)?.name ?? '?', -l.stockQty, -l.taxable, l.restocked ? -l.cost : zero),
     ]);
   }
 
   /// By channel; cost includes the channel's commission so profit is net of it.
-  List<BreakdownRow> byChannel(Period p) =>
-      breakdown([for (final s in salesIn(p)) (s.channelName, one, s.taxable, s.costOfGoods + s.commission)]);
+  List<BreakdownRow> byChannel(Period p) => breakdown([
+    for (final s in salesIn(p)) (s.channelName, one, s.taxable, s.costOfGoods + s.commission),
+    for (final c in returnsIn(p)) (_sale(c.saleId)?.channelName ?? '?', zero, -c.taxable, -c.restockedCost),
+  ]);
 
-  List<BreakdownRow> byCustomer(Period p) =>
-      breakdown([for (final s in salesIn(p)) (s.customerName, one, s.taxable, s.costOfGoods)]);
+  List<BreakdownRow> byCustomer(Period p) => breakdown([
+    for (final s in salesIn(p)) (s.customerName, one, s.taxable, s.costOfGoods),
+    for (final c in returnsIn(p)) (_sale(c.saleId)?.customerName ?? '?', zero, -c.taxable, -c.restockedCost),
+  ]);
+
+  SaleRow? _sale(int id) => store.sales.where((s) => s.id == id).firstOrNull;
 
   /// Per-day (sales ex-GST, gross profit) for charts.
   List<(DateTime, Rational, Rational)> daily(Period p) {
