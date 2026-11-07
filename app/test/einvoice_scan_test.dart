@@ -108,7 +108,11 @@ void main() {
         const [],
       );
       supplier = await db.saveSupplier(
-        SuppliersCompanion.insert(name: 'Demo Mill', gstin: const Value('27AAPFU0939F1ZV'), stateCode: const Value('27')),
+        SuppliersCompanion.insert(
+          name: 'Demo Mill',
+          gstin: const Value('27AAPFU0939F1ZV'),
+          stateCode: const Value('27'),
+        ),
       );
       store = RiekiStore(db);
       while (!store.ready) {

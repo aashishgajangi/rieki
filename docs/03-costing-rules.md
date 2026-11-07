@@ -188,7 +188,13 @@ reorder point 200 kg, suggest **330 kg**.
 - Cost of goods = actual cost of the batches sold (FEFO, R3).
 - **Profit = taxable value − cost of goods** (GST is not income).
 
+- Sales channels are owner-defined (Settings). Optional commission % on the
+  value before GST + fixed fee per bill → `commission`, stored on the bill;
+  profit after commission = taxable − cost of goods − commission. Reports
+  show "Channel commissions" as a separate deduction.
+
 Golden S1: 80 ladoos × ₹15 + 5% → ₹1,260.00; cost ₹807.53; profit ₹392.47.
+With a 10% + ₹5 channel: commission ₹125.00 → profit ₹267.47.
 
 ## R12. Profit & loss, break-even, ROI
 - Gross profit = sales (ex-GST) − cost of goods sold.

@@ -26,7 +26,12 @@ void main() {
       final db = memoryDb();
       final id = await db.saveItem(
         ItemsCompanion.insert(
-            name: 'Maida', kind: ItemKind.purchased, stockUnit: 'kg', tracking: Tracking.batch, gstRate: di(5)),
+          name: 'Maida',
+          kind: ItemKind.purchased,
+          stockUnit: 'kg',
+          tracking: Tracking.batch,
+          gstRate: di(5),
+        ),
         const [],
       );
       await db.setStandardCost(id, d('30.468750'));
@@ -52,22 +57,30 @@ void main() {
     test('F3 besan ladoo: counted pieces give exact cost per piece', () async {
       final db = memoryDb();
       Future<int> buy(String name, String cost) => db.saveItem(
-          ItemsCompanion.insert(
-              name: name,
-              kind: ItemKind.purchased,
-              stockUnit: 'kg',
-              tracking: Tracking.none,
-              gstRate: di(5),
-              standardCost: Value(d(cost))),
-          const []);
+        ItemsCompanion.insert(
+          name: name,
+          kind: ItemKind.purchased,
+          stockUnit: 'kg',
+          tracking: Tracking.none,
+          gstRate: di(5),
+          standardCost: Value(d(cost)),
+        ),
+        const [],
+      );
       final besan = await buy('Besan', '120');
       final sugar = await buy('Sugar', '90');
       final ghee = await buy('Ghee A2', '999');
       final raisin = await buy('Raisin', '650');
       final ladoo = await db.saveItem(
-          ItemsCompanion.insert(
-              name: 'Besan Ladoo', kind: ItemKind.manufactured, stockUnit: 'kg', tracking: Tracking.none, gstRate: di(5)),
-          const []);
+        ItemsCompanion.insert(
+          name: 'Besan Ladoo',
+          kind: ItemKind.manufactured,
+          stockUnit: 'kg',
+          tracking: Tracking.none,
+          gstRate: di(5),
+        ),
+        const [],
+      );
       final f = await db.createFormula(ladoo, one, 'kg');
       await db.addFormulaLine(f, besan, one, 'kg');
       await db.addFormulaLine(f, sugar, di(750), 'g');
@@ -88,8 +101,14 @@ void main() {
       expect(fixed(costNow().unitCost, 4), '345.3455');
 
       // Counted: 80 ladoos → ₹787.55 / 80 = ₹9.844375 each, whatever the yield
-      await db.updateFormula(f,
-          FormulasCompanion(outputMode: const Value(OutputMode.counted), outputUnit: const Value('pcs'), outputQty: Value(di(80))));
+      await db.updateFormula(
+        f,
+        FormulasCompanion(
+          outputMode: const Value(OutputMode.counted),
+          outputUnit: const Value('pcs'),
+          outputQty: Value(di(80)),
+        ),
+      );
       await settle();
       final c = costNow();
       expect(fixed(c.total, 2), '787.55');
@@ -105,7 +124,12 @@ void main() {
       final db = memoryDb();
       final id = await db.saveItem(
         ItemsCompanion.insert(
-            name: 'Oil', kind: ItemKind.purchased, stockUnit: 'l', tracking: Tracking.none, gstRate: di(5)),
+          name: 'Oil',
+          kind: ItemKind.purchased,
+          stockUnit: 'l',
+          tracking: Tracking.none,
+          gstRate: di(5),
+        ),
         [ItemConversionsCompanion.insert(itemId: 0, fromQty: one, fromUnit: 'l', toQty: d('0.92'), toUnit: 'kg')],
       );
       expect((await db.conversionsFor(id)).length, 1);

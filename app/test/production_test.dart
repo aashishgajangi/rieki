@@ -98,7 +98,8 @@ void main() {
 
     final draft = RunDraft(f)
       ..date = DateTime(2026, 11, 6)
-      ..actual[2] = di(620) // ghee in grams (line unit)
+      ..actual[2] =
+          di(620) // ghee in grams (line unit)
       ..outputQty = di(80);
     final preview = store.production.preview(draft);
     expect(fixed(preview.summary.totalCost, 2), '807.53');

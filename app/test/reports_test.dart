@@ -67,9 +67,9 @@ void main() {
       ('Electricity', '1500', ExpenseKind.expense),
       ('Machines & equipment', '250000', ExpenseKind.investment),
     ]) {
-      await db.into(db.expenses).insert(
-        ExpensesCompanion.insert(date: now, kind: kind, category: cat, amount: d(amt), mode: PayMode.cash),
-      );
+      await db
+          .into(db.expenses)
+          .insert(ExpensesCompanion.insert(date: now, kind: kind, category: cat, amount: d(amt), mode: PayMode.cash));
     }
     await settle();
 

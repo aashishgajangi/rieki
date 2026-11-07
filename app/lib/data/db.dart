@@ -291,6 +291,10 @@ class Sales extends Table {
   TextColumn get notes => text().withDefault(const Constant(''))();
   BoolColumn get cancelled => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  /// Owner-defined channel (schema v8). `channel` above is legacy.
+  TextColumn get channelName => text().withDefault(const Constant('Counter'))();
+  TextColumn get commission => text().map(_r).withDefault(const Constant('0'))();
 }
 
 @DataClassName('SaleLineRow')
@@ -342,6 +346,23 @@ class Expenses extends Table {
   BoolColumn get removed => boolean().withDefault(const Constant(false))();
 }
 
+// ---------------- Configurable sales channels (schema v8) ----------------
+
+@DataClassName('ChannelRow')
+class SalesChannels extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().withLength(min: 1, max: 60)();
+
+  /// Commission % on the value before GST (marketplaces, agents…).
+  TextColumn get commissionPct => text().map(_r).withDefault(const Constant('0'))();
+  TextColumn get feePerBill => text().map(_r).withDefault(const Constant('0'))();
+
+  /// Prices on this channel normally include GST (counter / MRP style).
+  BoolColumn get pricesIncludeTax => boolean().withDefault(const Constant(true))();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  BoolColumn get active => boolean().withDefault(const Constant(true))();
+}
+
 @DriftDatabase(
   tables: [
     Businesses,
@@ -363,6 +384,7 @@ class Expenses extends Table {
     SaleLines,
     Payments,
     Expenses,
+    SalesChannels,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -405,7 +427,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -424,6 +446,24 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
       }
+      if (from < 8) {
+        await m.createTable(salesChannels);
+        if (from >= 6) {
+          // Sales existed: add the new columns and carry the old channel names over.
+          await m.addColumn(sales, sales.channelName);
+          await m.addColumn(sales, sales.commission);
+          for (final (old, label) in const [
+            ('counter', 'Counter'),
+            ('dealer', 'Dealer / wholesale'),
+            ('swiggy', 'Online'),
+            ('zomato', 'Online'),
+            ('website', 'Online'),
+            ('order', 'Orders'),
+          ]) {
+            await customStatement('UPDATE sales SET channel_name = ? WHERE channel = ?', [label, old]);
+          }
+        }
+      }
       if (from < 7) {
         await m.createTable(expenses);
       }
@@ -440,6 +480,18 @@ class AppDatabase extends _$AppDatabase {
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
+      // Default channels the owner can rename, change or switch off.
+      if ((await select(salesChannels).get()).isEmpty) {
+        for (final (i, (name, incl)) in const [
+          ('Counter', true),
+          ('Dealer / wholesale', false),
+          ('Online', true),
+          ('Orders', true),
+        ].indexed) {
+          await into(salesChannels)
+              .insert(SalesChannelsCompanion.insert(name: name, pricesIncludeTax: Value(incl), sortOrder: Value(i)));
+        }
+      }
     },
   );
 

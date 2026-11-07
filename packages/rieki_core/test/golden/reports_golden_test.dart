@@ -59,4 +59,16 @@ void main() {
     // break-even 7,200 ÷ (221.74 / 900) = 6,480,000 ÷ 221.74 = 29,223.41
     expect(fixed(m.breakEven!, 2), '29223.41');
   });
+
+  test('R12-5 channel commission reduces net profit', () {
+    final p = ProfitAndLoss(
+      sales: di(1200),
+      costOfGoods: d('807.53'),
+      stockLosses: zero,
+      expenses: const {},
+      commissions: di(232),
+    );
+    expect(fixed(p.grossProfit, 2), '392.47');
+    expect(fixed(p.netProfit, 2), '160.47');
+  });
 }

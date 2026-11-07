@@ -67,7 +67,9 @@ orders → one bill screen with a **channel** field; tracks credit (udhaar).
 - ✅ Customers: dues, ledger with running balance, receive payment
 - ✅ Invoice PDF (A4, ₹ font bundled): tax summary, amount in words, due
 - ○ M4c Bluetooth thermal printing (ESC/POS 58/80 mm) — when owner has a printer
-- ○ M4d advance orders/bookings; per-channel price lists (Swiggy/Zomato)
+- ✅ Sales channels configurable by owner (no hard-coded third parties), with
+  commission % + fee per bill; profit/reports net of commission
+- ○ M4d advance orders/bookings; per-channel price lists
 - ○ Sales returns (credit notes); edit business address/phone for invoices
 
 ## UX pass 1 (2026-11-07) — owner: "onboarding and UI need to be best"

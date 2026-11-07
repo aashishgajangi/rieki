@@ -85,3 +85,11 @@ String amountInWords(Rational amount) {
   final words = 'Rupees ${_indianWords(rupees)}${paise > 0 ? ' and ${_below100(paise)} Paise' : ''} Only';
   return amount < zero ? 'Minus $words' : words;
 }
+
+
+/// Commission charged by a sales channel on one bill: percent of the value
+/// before GST plus a fixed fee per bill, rounded to paise (docs R11).
+Rational channelCommission(Rational taxable, {Rational? pct, Rational? feePerBill}) {
+  final c = taxable * (pct == null ? zero : pct / hundred) + (feePerBill ?? zero);
+  return roundMoney(c);
+}

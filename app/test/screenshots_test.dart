@@ -22,8 +22,7 @@ import 'package:rieki/main.dart';
 import 'package:rieki_core/rieki_core.dart';
 
 Future<void> _loadFonts() async {
-  final root = Platform.environment['FLUTTER_ROOT'] ??
-      '${Platform.environment['HOME']}/development/flutter';
+  final root = Platform.environment['FLUTTER_ROOT'] ?? '${Platform.environment['HOME']}/development/flutter';
   final dir = '$root/bin/cache/artifacts/material_fonts';
   Future<void> load(String family, List<String> files) async {
     final loader = FontLoader(family);
@@ -51,12 +50,17 @@ void main() {
     await tester.pumpWidget(RiekiApp(store: store));
     if (sample) {
       // Started in the test zone (like a button tap) and flushed below.
-      loadSampleBakery(db).then((_) => db.saveBusiness(BusinessesCompanion.insert(
-          name: 'Sai Bakers',
-          type: BusinessType.manufacturer,
-          gstScheme: GstScheme.regular,
-          stateCode: '27',
-          packId: 'food')));
+      loadSampleBakery(db).then(
+        (_) => db.saveBusiness(
+          BusinessesCompanion.insert(
+            name: 'Sai Bakers',
+            type: BusinessType.manufacturer,
+            gstScheme: GstScheme.regular,
+            stateCode: '27',
+            packId: 'food',
+          ),
+        ),
+      );
     }
     for (var i = 0; i < 12; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
@@ -125,22 +129,26 @@ void main() {
       ..date = DateTime.now().subtract(const Duration(days: 2));
     draft.lines
       ..clear()
-      ..add(PurchaseLineDraft()
-        ..itemId = maida
-        ..qty = di(2)
-        ..unit = 'bag'
-        ..rate = di(1560)
-        ..gstRate = di(5)
-        ..batchNo = 'M-7781'
-        ..expiry = DateTime.now().add(const Duration(days: 5)))
-      ..add(PurchaseLineDraft()
-        ..itemId = sugar
-        ..qty = di(50)
-        ..unit = 'kg'
-        ..rate = d('44.10')
-        ..rateIncludesTax = true
-        ..gstRate = di(5)
-        ..expiry = DateTime.now().add(const Duration(days: 300)));
+      ..add(
+        PurchaseLineDraft()
+          ..itemId = maida
+          ..qty = di(2)
+          ..unit = 'bag'
+          ..rate = di(1560)
+          ..gstRate = di(5)
+          ..batchNo = 'M-7781'
+          ..expiry = DateTime.now().add(const Duration(days: 5)),
+      )
+      ..add(
+        PurchaseLineDraft()
+          ..itemId = sugar
+          ..qty = di(50)
+          ..unit = 'kg'
+          ..rate = d('44.10')
+          ..rateIncludesTax = true
+          ..gstRate = di(5)
+          ..expiry = DateTime.now().add(const Duration(days: 300)),
+      );
     draft.charges.add(('Freight', di(250)));
     for (final (name, qty, rate) in [
       ('Yeast', '1', '200'),
@@ -150,13 +158,15 @@ void main() {
       ('Bread pouch', '200', '1.5'),
     ]) {
       final it = store.items.firstWhere((i) => i.name == name);
-      draft.lines.add(PurchaseLineDraft()
-        ..itemId = it.id
-        ..qty = d(qty)
-        ..unit = it.stockUnit
-        ..rate = d(rate)
-        ..gstRate = it.gstRate
-        ..expiry = it.expiryTracked ? DateTime.now().add(const Duration(days: 200)) : null);
+      draft.lines.add(
+        PurchaseLineDraft()
+          ..itemId = it.id
+          ..qty = d(qty)
+          ..unit = it.stockUnit
+          ..rate = d(rate)
+          ..gstRate = it.gstRate
+          ..expiry = it.expiryTracked ? DateTime.now().add(const Duration(days: 200)) : null,
+      );
     }
     store.stock.postPurchase(draft);
     for (var i = 0; i < 8; i++) {
@@ -211,8 +221,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     // Billing: bread has a selling price; add 3 loaves
     final breadId = store.items.firstWhere((i) => i.name == 'Bread loaf 400 g').id;
-    (store.db.update(store.db.items)..where((i) => i.id.equals(breadId)))
-        .write(ItemsCompanion(salePrice: Value(di(30))));
+    (store.db.update(
+      store.db.items,
+    )..where((i) => i.id.equals(breadId))).write(ItemsCompanion(salePrice: Value(di(30))));
     for (var i = 0; i < 4; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
       await tester.pump(const Duration(milliseconds: 100));
@@ -241,9 +252,17 @@ void main() {
       ('Electricity', '1200', ExpenseKind.expense),
       ('Machines & equipment', '150000', ExpenseKind.investment),
     ]) {
-      store.db.into(store.db.expenses).insert(
-        ExpensesCompanion.insert(date: DateTime.now(), kind: kind, category: cat, amount: d(amt), mode: PayMode.cash),
-      );
+      store.db
+          .into(store.db.expenses)
+          .insert(
+            ExpensesCompanion.insert(
+              date: DateTime.now(),
+              kind: kind,
+              category: cat,
+              amount: d(amt),
+              mode: PayMode.cash,
+            ),
+          );
     }
     for (var i = 0; i < 8; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));

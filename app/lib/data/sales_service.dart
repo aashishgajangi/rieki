@@ -21,7 +21,9 @@ class SaleLineDraft {
 class SaleDraft {
   int? customerId;
   DateTime date = DateTime.now();
-  SaleChannel channel = SaleChannel.counter;
+
+  /// Owner-defined sales channel (Settings → Sales channels). Null = first active.
+  int? channelId;
 
   /// Counter (B2C) prices usually include GST (MRP style); dealer prices don't.
   bool pricesIncludeTax = true;
@@ -40,7 +42,13 @@ class SalePreview {
   final bool billOfSupply;
   final List<StockMovement> movements;
 
+  /// Channel name and its commission on this bill (docs R11).
+  final String channelName;
+  final Rational commission;
+
   SalePreview({
+    required this.channelName,
+    required this.commission,
     required this.invoice,
     required this.lines,
     required this.lineCosts,
@@ -53,6 +61,9 @@ class SalePreview {
 
   Rational get costOfGoods => sumOf(lineCosts);
   SaleProfit get profit => SaleProfit(invoice.taxable, costOfGoods);
+
+  /// Profit left after the channel's commission.
+  Rational get profitAfterCommission => profit.grossProfit - commission;
   Rational get total => invoice.grandTotal;
 }
 
@@ -67,6 +78,9 @@ class SalesService {
   bool get chargesGst => store.business?.gstScheme == GstScheme.regular;
 
   CustomerRow? customer(int? id) => store.customers.where((c) => c.id == id).firstOrNull;
+
+  ChannelRow? channel(int? id) =>
+      store.channels.where((c) => c.id == id).firstOrNull ?? store.activeChannels.firstOrNull;
 
   /// Default price for an item in [unit] (ex-GST salePrice per stock unit,
   /// converted; GST added when the sale shows tax-inclusive prices).
@@ -111,7 +125,12 @@ class SalesService {
       moves.addAll(r.movements);
       costs.add(r.cost);
     }
+    final ch = channel(d.channelId);
     return SalePreview(
+      channelName: ch?.name ?? 'Counter',
+      commission: ch == null
+          ? zero
+          : channelCommission(invoice.taxable, pct: ch.commissionPct, feePerBill: ch.feePerBill),
       invoice: invoice,
       lines: lines,
       lineCosts: costs,
@@ -155,7 +174,9 @@ class SalesService {
             customerGstin: Value(c?.gstin),
             placeOfSupply: p.placeOfSupply,
             interState: p.interState,
-            channel: d.channel,
+            channel: SaleChannel.counter, // legacy column; see channelName
+            channelName: Value(p.channelName),
+            commission: Value(p.commission),
             taxable: p.invoice.taxable,
             cgst: p.invoice.cgst,
             sgst: p.invoice.sgst,

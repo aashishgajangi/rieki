@@ -4,7 +4,7 @@ import 'package:rieki_core/rieki_core.dart';
 import '../../data/store.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
-import 'billing_screen.dart' show channelLabel, payLabel;
+import 'billing_screen.dart' show payLabel;
 import 'invoice_pdf.dart';
 
 /// All bills, newest first.
@@ -31,7 +31,7 @@ class SalesListScreen extends StatelessWidget {
             children: [
               Pill('Today: ${todays.length} bills · ${inr(sumOf(todays.map((s) => s.total)))}'),
               Pill(
-                'Today\'s profit ${inr(sumOf(todays.map((s) => s.taxable - s.costOfGoods)))}',
+                'Today\'s profit ${inr(sumOf(todays.map((s) => s.taxable - s.costOfGoods - s.commission)))}',
                 color: RiekiColors.profit,
               ),
             ],
@@ -59,7 +59,7 @@ class SalesListScreen extends StatelessWidget {
                     runSpacing: 4,
                     children: [
                       Pill(fmtDate(s.date)),
-                      Pill(channelLabel(s.channel), color: t.colorScheme.tertiary),
+                      Pill(s.channelName, color: t.colorScheme.tertiary),
                       if (s.cancelled)
                         Pill('Cancelled', color: t.colorScheme.error)
                       else if (svc.paidOnSale(s.id) < s.total && s.customerId != null)
@@ -76,7 +76,7 @@ class SalesListScreen extends StatelessWidget {
                     Text(inr(s.total), style: t.textTheme.titleSmall?.merge(tabular)),
                     if (!s.cancelled)
                       Text(
-                        'profit ${inr(s.taxable - s.costOfGoods)}',
+                        'profit ${inr(s.taxable - s.costOfGoods - s.commission)}',
                         style: t.textTheme.bodySmall?.copyWith(color: RiekiColors.profit),
                       ),
                   ],
@@ -102,7 +102,7 @@ class SaleDetail extends StatelessWidget {
     if (s == null) return const Scaffold(body: Center(child: Text('Bill not found')));
     final lines = store.saleLines.where((l) => l.saleId == saleId).toList();
     final pays = store.payments.where((p) => p.saleId == saleId).toList();
-    final profit = SaleProfit(s.taxable, s.costOfGoods);
+    final profit = SaleProfit(s.taxable, s.costOfGoods + s.commission);
     Widget kv(String k, String v, {bool bold = false, Color? color}) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
@@ -171,7 +171,7 @@ class SaleDetail extends StatelessWidget {
             runSpacing: 6,
             children: [
               Pill(fmtDate(s.date)),
-              Pill(channelLabel(s.channel), color: t.colorScheme.tertiary),
+              Pill(s.channelName, color: t.colorScheme.tertiary),
               Pill(
                 s.interState ? 'IGST · place of supply ${s.placeOfSupply}' : 'CGST+SGST',
                 color: t.colorScheme.outline,
@@ -202,6 +202,7 @@ class SaleDetail extends StatelessWidget {
           kv('Total', inr(s.total), bold: true),
           const SizedBox(height: 6),
           kv('Cost of goods', inr(s.costOfGoods)),
+          if (s.commission > zero) kv('${s.channelName} commission', inr(s.commission)),
           kv(
             'Profit${profit.marginPct == null ? '' : ' (${fixed(profit.marginPct!, 1)}%)'}',
             inr(profit.grossProfit),

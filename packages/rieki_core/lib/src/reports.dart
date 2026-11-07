@@ -16,16 +16,21 @@ class ProfitAndLoss {
   /// Operating expenses by category (rent, salaries, power…).
   final Map<String, Rational> expenses;
 
+  /// Commission paid to sales channels / third parties (marketplaces,
+  /// agents…), computed per bill.
+  final Rational commissions;
+
   ProfitAndLoss({
     required this.sales,
     required this.costOfGoods,
     required this.stockLosses,
     required this.expenses,
-  });
+    Rational? commissions,
+  }) : commissions = commissions ?? zero;
 
   Rational get grossProfit => sales - costOfGoods;
   Rational get totalExpenses => sumOf(expenses.values);
-  Rational get netProfit => grossProfit - stockLosses - totalExpenses;
+  Rational get netProfit => grossProfit - commissions - stockLosses - totalExpenses;
 
   Rational? get grossMarginPct => sales == zero ? null : grossProfit / sales * hundred;
   Rational? get netMarginPct => sales == zero ? null : netProfit / sales * hundred;
@@ -88,7 +93,8 @@ class MonthlyView {
 
   factory MonthlyView.of(ProfitAndLoss p, {required int days, required int months}) => MonthlyView(
     sales: perMonth(p.sales, days),
-    grossProfit: perMonth(p.grossProfit, days),
+    // Commission is a per-sale cost, so it reduces the profit that pays the bills.
+    grossProfit: perMonth(p.grossProfit - p.commissions, days),
     losses: perMonth(p.stockLosses, days),
     expenses: p.totalExpenses / di(months),
   );

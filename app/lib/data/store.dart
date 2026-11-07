@@ -35,9 +35,10 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
   List<SaleLineRow> saleLines = [];
   List<PaymentRow> payments = [];
   List<ExpenseRow> expenses = [];
+  List<ChannelRow> channels = [];
 
   final _loaded = <String>{};
-  bool get ready => _loaded.length == 18;
+  bool get ready => _loaded.length == 19;
 
   late final stock = StockService(db, this);
   late final production = ProductionService(db, this);
@@ -98,6 +99,13 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
     );
     on('sl', db.select(db.saleLines).watch(), (v) => saleLines = v);
     on(
+      'ch',
+      (db.select(
+        db.salesChannels,
+      )..orderBy([(c) => OrderingTerm.asc(c.sortOrder), (c) => OrderingTerm.asc(c.id)])).watch(),
+      (v) => channels = v,
+    );
+    on(
       'exp',
       (db.select(db.expenses)
             ..where((e) => e.removed.equals(false))
@@ -116,6 +124,8 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
     }
     super.dispose();
   }
+
+  List<ChannelRow> get activeChannels => channels.where((c) => c.active).toList();
 
   IndustryPack get pack => packById(business?.packId ?? 'food');
 

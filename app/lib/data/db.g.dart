@@ -7458,6 +7458,25 @@ class $SalesTable extends Sales with TableInfo<$SalesTable, SaleRow> {
     requiredDuringInsert: false,
     defaultValue: currentDateAndTime,
   );
+  static const VerificationMeta _channelNameMeta = const VerificationMeta('channelName');
+  @override
+  late final GeneratedColumn<String> channelName = GeneratedColumn<String>(
+    'channel_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('Counter'),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational, String> commission = GeneratedColumn<String>(
+    'commission',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('0'),
+  ).withConverter<Rational>($SalesTable.$convertercommission);
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -7479,6 +7498,8 @@ class $SalesTable extends Sales with TableInfo<$SalesTable, SaleRow> {
     notes,
     cancelled,
     createdAt,
+    channelName,
+    commission,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -7536,6 +7557,9 @@ class $SalesTable extends Sales with TableInfo<$SalesTable, SaleRow> {
     if (data.containsKey('created_at')) {
       context.handle(_createdAtMeta, createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
     }
+    if (data.containsKey('channel_name')) {
+      context.handle(_channelNameMeta, channelName.isAcceptableOrUnknown(data['channel_name']!, _channelNameMeta));
+    }
     return context;
   }
 
@@ -7580,6 +7604,10 @@ class $SalesTable extends Sales with TableInfo<$SalesTable, SaleRow> {
       notes: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}notes'])!,
       cancelled: attachedDatabase.typeMapping.read(DriftSqlType.bool, data['${effectivePrefix}cancelled'])!,
       createdAt: attachedDatabase.typeMapping.read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      channelName: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}channel_name'])!,
+      commission: $SalesTable.$convertercommission.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}commission'])!,
+      ),
     );
   }
 
@@ -7598,6 +7626,7 @@ class $SalesTable extends Sales with TableInfo<$SalesTable, SaleRow> {
   static TypeConverter<Rational, String> $converterroundOff = _r;
   static TypeConverter<Rational, String> $convertertotal = _r;
   static TypeConverter<Rational, String> $convertercostOfGoods = _r;
+  static TypeConverter<Rational, String> $convertercommission = _r;
 }
 
 class SaleRow extends DataClass implements Insertable<SaleRow> {
@@ -7622,6 +7651,10 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
   final String notes;
   final bool cancelled;
   final DateTime createdAt;
+
+  /// Owner-defined channel (schema v8). `channel` above is legacy.
+  final String channelName;
+  final Rational commission;
   const SaleRow({
     required this.id,
     required this.invoiceNo,
@@ -7642,6 +7675,8 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
     required this.notes,
     required this.cancelled,
     required this.createdAt,
+    required this.channelName,
+    required this.commission,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -7685,6 +7720,10 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
     map['notes'] = Variable<String>(notes);
     map['cancelled'] = Variable<bool>(cancelled);
     map['created_at'] = Variable<DateTime>(createdAt);
+    map['channel_name'] = Variable<String>(channelName);
+    {
+      map['commission'] = Variable<String>($SalesTable.$convertercommission.toSql(commission));
+    }
     return map;
   }
 
@@ -7709,6 +7748,8 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
       notes: Value(notes),
       cancelled: Value(cancelled),
       createdAt: Value(createdAt),
+      channelName: Value(channelName),
+      commission: Value(commission),
     );
   }
 
@@ -7734,6 +7775,8 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
       notes: serializer.fromJson<String>(json['notes']),
       cancelled: serializer.fromJson<bool>(json['cancelled']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      channelName: serializer.fromJson<String>(json['channelName']),
+      commission: serializer.fromJson<Rational>(json['commission']),
     );
   }
   @override
@@ -7759,6 +7802,8 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
       'notes': serializer.toJson<String>(notes),
       'cancelled': serializer.toJson<bool>(cancelled),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'channelName': serializer.toJson<String>(channelName),
+      'commission': serializer.toJson<Rational>(commission),
     };
   }
 
@@ -7782,6 +7827,8 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
     String? notes,
     bool? cancelled,
     DateTime? createdAt,
+    String? channelName,
+    Rational? commission,
   }) => SaleRow(
     id: id ?? this.id,
     invoiceNo: invoiceNo ?? this.invoiceNo,
@@ -7802,6 +7849,8 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
     notes: notes ?? this.notes,
     cancelled: cancelled ?? this.cancelled,
     createdAt: createdAt ?? this.createdAt,
+    channelName: channelName ?? this.channelName,
+    commission: commission ?? this.commission,
   );
   SaleRow copyWithCompanion(SalesCompanion data) {
     return SaleRow(
@@ -7824,6 +7873,8 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
       notes: data.notes.present ? data.notes.value : this.notes,
       cancelled: data.cancelled.present ? data.cancelled.value : this.cancelled,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      channelName: data.channelName.present ? data.channelName.value : this.channelName,
+      commission: data.commission.present ? data.commission.value : this.commission,
     );
   }
 
@@ -7848,13 +7899,15 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
           ..write('costOfGoods: $costOfGoods, ')
           ..write('notes: $notes, ')
           ..write('cancelled: $cancelled, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('channelName: $channelName, ')
+          ..write('commission: $commission')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     invoiceNo,
     date,
@@ -7874,7 +7927,9 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
     notes,
     cancelled,
     createdAt,
-  );
+    channelName,
+    commission,
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -7897,7 +7952,9 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
           other.costOfGoods == this.costOfGoods &&
           other.notes == this.notes &&
           other.cancelled == this.cancelled &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.channelName == this.channelName &&
+          other.commission == this.commission);
 }
 
 class SalesCompanion extends UpdateCompanion<SaleRow> {
@@ -7920,6 +7977,8 @@ class SalesCompanion extends UpdateCompanion<SaleRow> {
   final Value<String> notes;
   final Value<bool> cancelled;
   final Value<DateTime> createdAt;
+  final Value<String> channelName;
+  final Value<Rational> commission;
   const SalesCompanion({
     this.id = const Value.absent(),
     this.invoiceNo = const Value.absent(),
@@ -7940,6 +7999,8 @@ class SalesCompanion extends UpdateCompanion<SaleRow> {
     this.notes = const Value.absent(),
     this.cancelled = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.channelName = const Value.absent(),
+    this.commission = const Value.absent(),
   });
   SalesCompanion.insert({
     this.id = const Value.absent(),
@@ -7961,6 +8022,8 @@ class SalesCompanion extends UpdateCompanion<SaleRow> {
     this.notes = const Value.absent(),
     this.cancelled = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.channelName = const Value.absent(),
+    this.commission = const Value.absent(),
   }) : invoiceNo = Value(invoiceNo),
        date = Value(date),
        placeOfSupply = Value(placeOfSupply),
@@ -7993,6 +8056,8 @@ class SalesCompanion extends UpdateCompanion<SaleRow> {
     Expression<String>? notes,
     Expression<bool>? cancelled,
     Expression<DateTime>? createdAt,
+    Expression<String>? channelName,
+    Expression<String>? commission,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -8014,6 +8079,8 @@ class SalesCompanion extends UpdateCompanion<SaleRow> {
       if (notes != null) 'notes': notes,
       if (cancelled != null) 'cancelled': cancelled,
       if (createdAt != null) 'created_at': createdAt,
+      if (channelName != null) 'channel_name': channelName,
+      if (commission != null) 'commission': commission,
     });
   }
 
@@ -8037,6 +8104,8 @@ class SalesCompanion extends UpdateCompanion<SaleRow> {
     Value<String>? notes,
     Value<bool>? cancelled,
     Value<DateTime>? createdAt,
+    Value<String>? channelName,
+    Value<Rational>? commission,
   }) {
     return SalesCompanion(
       id: id ?? this.id,
@@ -8058,6 +8127,8 @@ class SalesCompanion extends UpdateCompanion<SaleRow> {
       notes: notes ?? this.notes,
       cancelled: cancelled ?? this.cancelled,
       createdAt: createdAt ?? this.createdAt,
+      channelName: channelName ?? this.channelName,
+      commission: commission ?? this.commission,
     );
   }
 
@@ -8121,6 +8192,12 @@ class SalesCompanion extends UpdateCompanion<SaleRow> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (channelName.present) {
+      map['channel_name'] = Variable<String>(channelName.value);
+    }
+    if (commission.present) {
+      map['commission'] = Variable<String>($SalesTable.$convertercommission.toSql(commission.value));
+    }
     return map;
   }
 
@@ -8145,7 +8222,9 @@ class SalesCompanion extends UpdateCompanion<SaleRow> {
           ..write('costOfGoods: $costOfGoods, ')
           ..write('notes: $notes, ')
           ..write('cancelled: $cancelled, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('channelName: $channelName, ')
+          ..write('commission: $commission')
           ..write(')'))
         .toString();
   }
@@ -9728,6 +9807,390 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
   }
 }
 
+class $SalesChannelsTable extends SalesChannels with TableInfo<$SalesChannelsTable, ChannelRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SalesChannelsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(minTextLength: 1, maxTextLength: 60),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational, String> commissionPct = GeneratedColumn<String>(
+    'commission_pct',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('0'),
+  ).withConverter<Rational>($SalesChannelsTable.$convertercommissionPct);
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational, String> feePerBill = GeneratedColumn<String>(
+    'fee_per_bill',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('0'),
+  ).withConverter<Rational>($SalesChannelsTable.$converterfeePerBill);
+  static const VerificationMeta _pricesIncludeTaxMeta = const VerificationMeta('pricesIncludeTax');
+  @override
+  late final GeneratedColumn<bool> pricesIncludeTax = GeneratedColumn<bool>(
+    'prices_include_tax',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('CHECK ("prices_include_tax" IN (0, 1))'),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta('sortOrder');
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _activeMeta = const VerificationMeta('active');
+  @override
+  late final GeneratedColumn<bool> active = GeneratedColumn<bool>(
+    'active',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('CHECK ("active" IN (0, 1))'),
+    defaultValue: const Constant(true),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, name, commissionPct, feePerBill, pricesIncludeTax, sortOrder, active];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sales_channels';
+  @override
+  VerificationContext validateIntegrity(Insertable<ChannelRow> instance, {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(_nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('prices_include_tax')) {
+      context.handle(
+        _pricesIncludeTaxMeta,
+        pricesIncludeTax.isAcceptableOrUnknown(data['prices_include_tax']!, _pricesIncludeTaxMeta),
+      );
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(_sortOrderMeta, sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta));
+    }
+    if (data.containsKey('active')) {
+      context.handle(_activeMeta, active.isAcceptableOrUnknown(data['active']!, _activeMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ChannelRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ChannelRow(
+      id: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      name: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      commissionPct: $SalesChannelsTable.$convertercommissionPct.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}commission_pct'])!,
+      ),
+      feePerBill: $SalesChannelsTable.$converterfeePerBill.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}fee_per_bill'])!,
+      ),
+      pricesIncludeTax: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}prices_include_tax'],
+      )!,
+      sortOrder: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}sort_order'])!,
+      active: attachedDatabase.typeMapping.read(DriftSqlType.bool, data['${effectivePrefix}active'])!,
+    );
+  }
+
+  @override
+  $SalesChannelsTable createAlias(String alias) {
+    return $SalesChannelsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Rational, String> $convertercommissionPct = _r;
+  static TypeConverter<Rational, String> $converterfeePerBill = _r;
+}
+
+class ChannelRow extends DataClass implements Insertable<ChannelRow> {
+  final int id;
+  final String name;
+
+  /// Commission % on the value before GST (marketplaces, agents…).
+  final Rational commissionPct;
+  final Rational feePerBill;
+
+  /// Prices on this channel normally include GST (counter / MRP style).
+  final bool pricesIncludeTax;
+  final int sortOrder;
+  final bool active;
+  const ChannelRow({
+    required this.id,
+    required this.name,
+    required this.commissionPct,
+    required this.feePerBill,
+    required this.pricesIncludeTax,
+    required this.sortOrder,
+    required this.active,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['name'] = Variable<String>(name);
+    {
+      map['commission_pct'] = Variable<String>($SalesChannelsTable.$convertercommissionPct.toSql(commissionPct));
+    }
+    {
+      map['fee_per_bill'] = Variable<String>($SalesChannelsTable.$converterfeePerBill.toSql(feePerBill));
+    }
+    map['prices_include_tax'] = Variable<bool>(pricesIncludeTax);
+    map['sort_order'] = Variable<int>(sortOrder);
+    map['active'] = Variable<bool>(active);
+    return map;
+  }
+
+  SalesChannelsCompanion toCompanion(bool nullToAbsent) {
+    return SalesChannelsCompanion(
+      id: Value(id),
+      name: Value(name),
+      commissionPct: Value(commissionPct),
+      feePerBill: Value(feePerBill),
+      pricesIncludeTax: Value(pricesIncludeTax),
+      sortOrder: Value(sortOrder),
+      active: Value(active),
+    );
+  }
+
+  factory ChannelRow.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ChannelRow(
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      commissionPct: serializer.fromJson<Rational>(json['commissionPct']),
+      feePerBill: serializer.fromJson<Rational>(json['feePerBill']),
+      pricesIncludeTax: serializer.fromJson<bool>(json['pricesIncludeTax']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      active: serializer.fromJson<bool>(json['active']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+      'commissionPct': serializer.toJson<Rational>(commissionPct),
+      'feePerBill': serializer.toJson<Rational>(feePerBill),
+      'pricesIncludeTax': serializer.toJson<bool>(pricesIncludeTax),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+      'active': serializer.toJson<bool>(active),
+    };
+  }
+
+  ChannelRow copyWith({
+    int? id,
+    String? name,
+    Rational? commissionPct,
+    Rational? feePerBill,
+    bool? pricesIncludeTax,
+    int? sortOrder,
+    bool? active,
+  }) => ChannelRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    commissionPct: commissionPct ?? this.commissionPct,
+    feePerBill: feePerBill ?? this.feePerBill,
+    pricesIncludeTax: pricesIncludeTax ?? this.pricesIncludeTax,
+    sortOrder: sortOrder ?? this.sortOrder,
+    active: active ?? this.active,
+  );
+  ChannelRow copyWithCompanion(SalesChannelsCompanion data) {
+    return ChannelRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      commissionPct: data.commissionPct.present ? data.commissionPct.value : this.commissionPct,
+      feePerBill: data.feePerBill.present ? data.feePerBill.value : this.feePerBill,
+      pricesIncludeTax: data.pricesIncludeTax.present ? data.pricesIncludeTax.value : this.pricesIncludeTax,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      active: data.active.present ? data.active.value : this.active,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChannelRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('commissionPct: $commissionPct, ')
+          ..write('feePerBill: $feePerBill, ')
+          ..write('pricesIncludeTax: $pricesIncludeTax, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('active: $active')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, commissionPct, feePerBill, pricesIncludeTax, sortOrder, active);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ChannelRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.commissionPct == this.commissionPct &&
+          other.feePerBill == this.feePerBill &&
+          other.pricesIncludeTax == this.pricesIncludeTax &&
+          other.sortOrder == this.sortOrder &&
+          other.active == this.active);
+}
+
+class SalesChannelsCompanion extends UpdateCompanion<ChannelRow> {
+  final Value<int> id;
+  final Value<String> name;
+  final Value<Rational> commissionPct;
+  final Value<Rational> feePerBill;
+  final Value<bool> pricesIncludeTax;
+  final Value<int> sortOrder;
+  final Value<bool> active;
+  const SalesChannelsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.commissionPct = const Value.absent(),
+    this.feePerBill = const Value.absent(),
+    this.pricesIncludeTax = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.active = const Value.absent(),
+  });
+  SalesChannelsCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+    this.commissionPct = const Value.absent(),
+    this.feePerBill = const Value.absent(),
+    this.pricesIncludeTax = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.active = const Value.absent(),
+  }) : name = Value(name);
+  static Insertable<ChannelRow> custom({
+    Expression<int>? id,
+    Expression<String>? name,
+    Expression<String>? commissionPct,
+    Expression<String>? feePerBill,
+    Expression<bool>? pricesIncludeTax,
+    Expression<int>? sortOrder,
+    Expression<bool>? active,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (commissionPct != null) 'commission_pct': commissionPct,
+      if (feePerBill != null) 'fee_per_bill': feePerBill,
+      if (pricesIncludeTax != null) 'prices_include_tax': pricesIncludeTax,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (active != null) 'active': active,
+    });
+  }
+
+  SalesChannelsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? name,
+    Value<Rational>? commissionPct,
+    Value<Rational>? feePerBill,
+    Value<bool>? pricesIncludeTax,
+    Value<int>? sortOrder,
+    Value<bool>? active,
+  }) {
+    return SalesChannelsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      commissionPct: commissionPct ?? this.commissionPct,
+      feePerBill: feePerBill ?? this.feePerBill,
+      pricesIncludeTax: pricesIncludeTax ?? this.pricesIncludeTax,
+      sortOrder: sortOrder ?? this.sortOrder,
+      active: active ?? this.active,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (commissionPct.present) {
+      map['commission_pct'] = Variable<String>($SalesChannelsTable.$convertercommissionPct.toSql(commissionPct.value));
+    }
+    if (feePerBill.present) {
+      map['fee_per_bill'] = Variable<String>($SalesChannelsTable.$converterfeePerBill.toSql(feePerBill.value));
+    }
+    if (pricesIncludeTax.present) {
+      map['prices_include_tax'] = Variable<bool>(pricesIncludeTax.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (active.present) {
+      map['active'] = Variable<bool>(active.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SalesChannelsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('commissionPct: $commissionPct, ')
+          ..write('feePerBill: $feePerBill, ')
+          ..write('pricesIncludeTax: $pricesIncludeTax, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('active: $active')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -9750,6 +10213,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SaleLinesTable saleLines = $SaleLinesTable(this);
   late final $PaymentsTable payments = $PaymentsTable(this);
   late final $ExpensesTable expenses = $ExpensesTable(this);
+  late final $SalesChannelsTable salesChannels = $SalesChannelsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables => allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
@@ -9773,6 +10237,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     saleLines,
     payments,
     expenses,
+    salesChannels,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -15567,6 +16032,8 @@ typedef $$SalesTableCreateCompanionBuilder = SalesCompanion Function({
   Value<String> notes,
   Value<bool> cancelled,
   Value<DateTime> createdAt,
+  Value<String> channelName,
+  Value<Rational> commission,
 });
 typedef $$SalesTableUpdateCompanionBuilder = SalesCompanion Function({
   Value<int> id,
@@ -15588,6 +16055,8 @@ typedef $$SalesTableUpdateCompanionBuilder = SalesCompanion Function({
   Value<String> notes,
   Value<bool> cancelled,
   Value<DateTime> createdAt,
+  Value<String> channelName,
+  Value<Rational> commission,
 });
 
 final class $$SalesTableReferences extends BaseReferences<_$AppDatabase, $SalesTable, SaleRow> {
@@ -15692,6 +16161,12 @@ class $$SalesTableFilterComposer extends Composer<_$AppDatabase, $SalesTable> {
 
   ColumnFilters<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get channelName =>
+      $composableBuilder(column: $table.channelName, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<Rational, Rational, String> get commission =>
+      $composableBuilder(column: $table.commission, builder: (column) => ColumnWithTypeConverterFilters(column));
 
   $$CustomersTableFilterComposer get customerId {
     final $$CustomersTableFilterComposer composer = $composerBuilder(
@@ -15809,6 +16284,12 @@ class $$SalesTableOrderingComposer extends Composer<_$AppDatabase, $SalesTable> 
   ColumnOrderings<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get channelName =>
+      $composableBuilder(column: $table.channelName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get commission =>
+      $composableBuilder(column: $table.commission, builder: (column) => ColumnOrderings(column));
+
   $$CustomersTableOrderingComposer get customerId {
     final $$CustomersTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -15882,6 +16363,12 @@ class $$SalesTableAnnotationComposer extends Composer<_$AppDatabase, $SalesTable
   GeneratedColumn<bool> get cancelled => $composableBuilder(column: $table.cancelled, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt => $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get channelName =>
+      $composableBuilder(column: $table.channelName, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational, String> get commission =>
+      $composableBuilder(column: $table.commission, builder: (column) => column);
 
   $$CustomersTableAnnotationComposer get customerId {
     final $$CustomersTableAnnotationComposer composer = $composerBuilder(
@@ -15982,6 +16469,8 @@ class $$SalesTableTableManager
                 Value<String> notes = const Value.absent(),
                 Value<bool> cancelled = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String> channelName = const Value.absent(),
+                Value<Rational> commission = const Value.absent(),
               }) => SalesCompanion(
                 id: id,
                 invoiceNo: invoiceNo,
@@ -16002,6 +16491,8 @@ class $$SalesTableTableManager
                 notes: notes,
                 cancelled: cancelled,
                 createdAt: createdAt,
+                channelName: channelName,
+                commission: commission,
               ),
           createCompanionCallback:
               ({
@@ -16024,6 +16515,8 @@ class $$SalesTableTableManager
                 Value<String> notes = const Value.absent(),
                 Value<bool> cancelled = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String> channelName = const Value.absent(),
+                Value<Rational> commission = const Value.absent(),
               }) => SalesCompanion.insert(
                 id: id,
                 invoiceNo: invoiceNo,
@@ -16044,6 +16537,8 @@ class $$SalesTableTableManager
                 notes: notes,
                 cancelled: cancelled,
                 createdAt: createdAt,
+                channelName: channelName,
+                commission: commission,
               ),
           withReferenceMapper: (p0) =>
               p0.map((e) => (e.readTable<$SalesTable, SaleRow>(table), $$SalesTableReferences(db, table, e))).toList(),
@@ -17157,6 +17652,194 @@ typedef $$ExpensesTableProcessedTableManager =
       ExpenseRow,
       PrefetchHooks Function()
     >;
+typedef $$SalesChannelsTableCreateCompanionBuilder = SalesChannelsCompanion Function({
+  Value<int> id,
+  required String name,
+  Value<Rational> commissionPct,
+  Value<Rational> feePerBill,
+  Value<bool> pricesIncludeTax,
+  Value<int> sortOrder,
+  Value<bool> active,
+});
+typedef $$SalesChannelsTableUpdateCompanionBuilder = SalesChannelsCompanion Function({
+  Value<int> id,
+  Value<String> name,
+  Value<Rational> commissionPct,
+  Value<Rational> feePerBill,
+  Value<bool> pricesIncludeTax,
+  Value<int> sortOrder,
+  Value<bool> active,
+});
+
+class $$SalesChannelsTableFilterComposer extends Composer<_$AppDatabase, $SalesChannelsTable> {
+  $$SalesChannelsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get name => $composableBuilder(column: $table.name, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<Rational, Rational, String> get commissionPct =>
+      $composableBuilder(column: $table.commissionPct, builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<Rational, Rational, String> get feePerBill =>
+      $composableBuilder(column: $table.feePerBill, builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<bool> get pricesIncludeTax =>
+      $composableBuilder(column: $table.pricesIncludeTax, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get active =>
+      $composableBuilder(column: $table.active, builder: (column) => ColumnFilters(column));
+}
+
+class $$SalesChannelsTableOrderingComposer extends Composer<_$AppDatabase, $SalesChannelsTable> {
+  $$SalesChannelsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get commissionPct =>
+      $composableBuilder(column: $table.commissionPct, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get feePerBill =>
+      $composableBuilder(column: $table.feePerBill, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get pricesIncludeTax =>
+      $composableBuilder(column: $table.pricesIncludeTax, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get active =>
+      $composableBuilder(column: $table.active, builder: (column) => ColumnOrderings(column));
+}
+
+class $$SalesChannelsTableAnnotationComposer extends Composer<_$AppDatabase, $SalesChannelsTable> {
+  $$SalesChannelsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name => $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational, String> get commissionPct =>
+      $composableBuilder(column: $table.commissionPct, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational, String> get feePerBill =>
+      $composableBuilder(column: $table.feePerBill, builder: (column) => column);
+
+  GeneratedColumn<bool> get pricesIncludeTax =>
+      $composableBuilder(column: $table.pricesIncludeTax, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder => $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<bool> get active => $composableBuilder(column: $table.active, builder: (column) => column);
+}
+
+class $$SalesChannelsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SalesChannelsTable,
+          ChannelRow,
+          $$SalesChannelsTableFilterComposer,
+          $$SalesChannelsTableOrderingComposer,
+          $$SalesChannelsTableAnnotationComposer,
+          $$SalesChannelsTableCreateCompanionBuilder,
+          $$SalesChannelsTableUpdateCompanionBuilder,
+          (ChannelRow, BaseReferences<_$AppDatabase, $SalesChannelsTable, ChannelRow>),
+          ChannelRow,
+          PrefetchHooks Function()
+        > {
+  $$SalesChannelsTableTableManager(_$AppDatabase db, $SalesChannelsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$SalesChannelsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$SalesChannelsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () => $$SalesChannelsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<Rational> commissionPct = const Value.absent(),
+                Value<Rational> feePerBill = const Value.absent(),
+                Value<bool> pricesIncludeTax = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<bool> active = const Value.absent(),
+              }) => SalesChannelsCompanion(
+                id: id,
+                name: name,
+                commissionPct: commissionPct,
+                feePerBill: feePerBill,
+                pricesIncludeTax: pricesIncludeTax,
+                sortOrder: sortOrder,
+                active: active,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String name,
+                Value<Rational> commissionPct = const Value.absent(),
+                Value<Rational> feePerBill = const Value.absent(),
+                Value<bool> pricesIncludeTax = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<bool> active = const Value.absent(),
+              }) => SalesChannelsCompanion.insert(
+                id: id,
+                name: name,
+                commissionPct: commissionPct,
+                feePerBill: feePerBill,
+                pricesIncludeTax: pricesIncludeTax,
+                sortOrder: sortOrder,
+                active: active,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SalesChannelsTable, ChannelRow>(table),
+                  BaseReferences<_$AppDatabase, $SalesChannelsTable, ChannelRow>(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SalesChannelsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SalesChannelsTable,
+      ChannelRow,
+      $$SalesChannelsTableFilterComposer,
+      $$SalesChannelsTableOrderingComposer,
+      $$SalesChannelsTableAnnotationComposer,
+      $$SalesChannelsTableCreateCompanionBuilder,
+      $$SalesChannelsTableUpdateCompanionBuilder,
+      (ChannelRow, BaseReferences<_$AppDatabase, $SalesChannelsTable, ChannelRow>),
+      ChannelRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -17185,4 +17868,5 @@ class $AppDatabaseManager {
   $$SaleLinesTableTableManager get saleLines => $$SaleLinesTableTableManager(_db, _db.saleLines);
   $$PaymentsTableTableManager get payments => $$PaymentsTableTableManager(_db, _db.payments);
   $$ExpensesTableTableManager get expenses => $$ExpensesTableTableManager(_db, _db.expenses);
+  $$SalesChannelsTableTableManager get salesChannels => $$SalesChannelsTableTableManager(_db, _db.salesChannels);
 }

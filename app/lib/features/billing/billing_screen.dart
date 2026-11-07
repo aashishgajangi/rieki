@@ -13,15 +13,6 @@ import 'customers_screen.dart' show CustomerEditor;
 import 'invoice_pdf.dart';
 import 'sales_list.dart';
 
-String channelLabel(SaleChannel c) => switch (c) {
-  SaleChannel.counter => 'Counter',
-  SaleChannel.dealer => 'Dealer',
-  SaleChannel.swiggy => 'Swiggy',
-  SaleChannel.zomato => 'Zomato',
-  SaleChannel.website => 'Website',
-  SaleChannel.order => 'Order',
-};
-
 String payLabel(PayMode m) => switch (m) {
   PayMode.cash => 'Cash',
   PayMode.upi => 'UPI',
@@ -71,7 +62,9 @@ class _BillingScreenState extends State<BillingScreen> {
       draft.customerId = id;
       final c = store.salesSvc.customer(id);
       if (c?.type == CustomerType.business) {
-        draft.channel = SaleChannel.dealer;
+        // Business customers: pick a channel whose prices exclude GST (dealer).
+        final dealer = store.activeChannels.where((ch) => !ch.pricesIncludeTax).firstOrNull;
+        if (dealer != null) draft.channelId = dealer.id;
         _setIncl(store, false);
       }
     });
@@ -98,7 +91,7 @@ class _BillingScreenState extends State<BillingScreen> {
       final sale = store.sales.where((s) => s.id == id).firstOrNull;
       setState(() {
         draft = SaleDraft()
-          ..channel = draft.channel
+          ..channelId = draft.channelId
           ..pricesIncludeTax = draft.pricesIncludeTax;
         paymentTouched = false;
         posting = false;
@@ -304,11 +297,14 @@ class _BillingScreenState extends State<BillingScreen> {
             spacing: 6,
             runSpacing: 6,
             children: [
-              for (final ch in SaleChannel.values)
+              for (final ch in store.activeChannels)
                 ChoiceChip(
-                  label: Text(channelLabel(ch)),
-                  selected: draft.channel == ch,
-                  onSelected: (_) => setState(() => draft.channel = ch),
+                  label: Text(ch.commissionPct > zero ? '${ch.name} · ${qtyText(ch.commissionPct)}%' : ch.name),
+                  selected: svc.channel(draft.channelId)?.id == ch.id,
+                  onSelected: (_) => setState(() {
+                    draft.channelId = ch.id;
+                    _setIncl(store, ch.pricesIncludeTax);
+                  }),
                 ),
             ],
           ),
@@ -347,7 +343,8 @@ class _BillingScreenState extends State<BillingScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                'Profit ${inr(p.profit.grossProfit)}'
+                '${p.commission > zero ? '${p.channelName} commission ${inr(p.commission)} · ' : ''}'
+                'Profit ${inr(p.profitAfterCommission)}'
                 '${p.profit.marginPct == null ? '' : ' (${fixed(p.profit.marginPct!, 1)}% margin)'} · cost of goods ${inr(p.costOfGoods)}',
                 style: t.textTheme.bodySmall?.copyWith(
                   color: p.profit.grossProfit >= zero ? RiekiColors.profit : RiekiColors.loss,

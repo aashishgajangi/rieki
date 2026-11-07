@@ -7,7 +7,6 @@ import '../../data/store.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/help_texts.dart';
-import '../billing/billing_screen.dart' show channelLabel;
 import 'expenses_screen.dart';
 
 Color _pl(Rational v) => v >= zero ? RiekiColors.profit : RiekiColors.loss;
@@ -56,7 +55,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
     final rows = switch (tab) {
       0 => r.byProduct(p),
-      1 => r.byChannel(p, channelLabel),
+      1 => r.byChannel(p),
       _ => r.byCustomer(p),
     };
 
@@ -205,6 +204,7 @@ class _PnlCard extends StatelessWidget {
               color: _pl(pnl.grossProfit),
               note: pnl.grossMarginPct == null ? null : '${fixed(pnl.grossMarginPct!, 1)}%',
             ),
+            if (pnl.commissions != zero) row('Channel commissions', pnl.commissions, minus: true),
             if (pnl.stockLosses != zero) row('Stock losses', pnl.stockLosses, minus: true, note: 'write-offs & count'),
             for (final e in pnl.expenses.entries) row(e.key, e.value, minus: true),
             if (pnl.expenses.isEmpty)

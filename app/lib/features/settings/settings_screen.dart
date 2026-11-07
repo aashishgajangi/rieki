@@ -5,6 +5,7 @@ import 'package:rieki_core/rieki_core.dart';
 import '../../data/db.dart';
 import '../../data/store.dart';
 import '../../widgets/common.dart';
+import '../../widgets/decimal_field.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -64,6 +65,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final store = AppScope.of(context); // rebuild when channels change
     final t = Theme.of(context);
     Widget section(String s) => Padding(
       padding: const EdgeInsets.only(top: 24, bottom: 10),
@@ -163,6 +165,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   saved = false;
                 }),
               ),
+              section('Sales channels'),
+              Text(
+                'Where you sell: counter, dealers, your website, any app or agent. '
+                'Add commission if the channel takes a cut — profit is shown after it.',
+                style: t.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 6),
+              for (final ch in store.channels)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(ch.active ? Icons.storefront_outlined : Icons.visibility_off_outlined),
+                  title: Text(ch.name, style: ch.active ? null : TextStyle(color: t.colorScheme.outline)),
+                  subtitle: Text(
+                    [
+                      if (ch.commissionPct > zero) '${qtyText(ch.commissionPct)}% commission',
+                      if (ch.feePerBill > zero) '${inr(ch.feePerBill)} per bill',
+                      ch.pricesIncludeTax ? 'prices incl. GST' : 'prices before GST',
+                      if (!ch.active) 'hidden',
+                    ].join(' · '),
+                  ),
+                  trailing: const Icon(Icons.edit_outlined, size: 20),
+                  onTap: () => showDialog(
+                    context: context,
+                    builder: (_) => ChannelDialog(channel: ch),
+                  ),
+                ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => showDialog(context: context, builder: (_) => const ChannelDialog()),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add channel'),
+                ),
+              ),
               section('Data'),
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -178,6 +214,104 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ],
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Add / edit a sales channel.
+class ChannelDialog extends StatefulWidget {
+  final ChannelRow? channel;
+  const ChannelDialog({super.key, this.channel});
+  @override
+  State<ChannelDialog> createState() => _ChannelDialogState();
+}
+
+class _ChannelDialogState extends State<ChannelDialog> {
+  late final ch = widget.channel;
+  late final name = TextEditingController(text: ch?.name ?? '');
+  late Rational pctV = ch?.commissionPct ?? zero;
+  late Rational fee = ch?.feePerBill ?? zero;
+  late bool incl = ch?.pricesIncludeTax ?? true;
+  late bool active = ch?.active ?? true;
+
+  @override
+  void dispose() {
+    name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.read(context);
+    return AlertDialog(
+      title: Text(ch == null ? 'New sales channel' : 'Edit channel'),
+      content: SizedBox(
+        width: 400,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: name,
+              autofocus: ch == null,
+              decoration: const InputDecoration(labelText: 'Name', hintText: 'e.g. Website, Delivery app, Agent'),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Expanded(child: Text('Commission (on value before GST)')),
+                DecimalField(value: pctV, suffix: '%', width: 100, onChanged: (v) => pctV = v),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                const Expanded(child: Text('Fixed fee per bill')),
+                DecimalField(value: fee, prefix: '₹', width: 100, onChanged: (v) => fee = v),
+              ],
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Prices include GST'),
+              subtitle: const Text('On for counter/MRP style, off for dealer rates'),
+              value: incl,
+              onChanged: (v) => setState(() => incl = v),
+            ),
+            if (ch != null)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Show in billing'),
+                subtitle: const Text('Old bills keep their channel even when hidden'),
+                value: active,
+                onChanged: (v) => setState(() => active = v),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: () async {
+            final n = name.text.trim();
+            if (n.isEmpty || pctV >= hundred) return;
+            final comp = SalesChannelsCompanion(
+              name: Value(n),
+              commissionPct: Value(pctV),
+              feePerBill: Value(fee),
+              pricesIncludeTax: Value(incl),
+              active: Value(active),
+            );
+            final db = store.db;
+            if (ch == null) {
+              await db.into(db.salesChannels).insert(comp.copyWith(sortOrder: Value(store.channels.length)));
+            } else {
+              await (db.update(db.salesChannels)..where((c) => c.id.equals(ch!.id))).write(comp);
+            }
+            if (context.mounted) Navigator.pop(context);
+          },
+          child: const Text('Save'),
         ),
       ],
     );

@@ -71,6 +71,7 @@ class ReportsService {
       costOfGoods: sumOf(sales.map((s) => s.costOfGoods)),
       stockLosses: losses,
       expenses: exp,
+      commissions: sumOf(sales.map((s) => s.commission)),
     );
   }
 
@@ -93,8 +94,9 @@ class ReportsService {
     ]);
   }
 
-  List<BreakdownRow> byChannel(Period p, String Function(SaleChannel) label) =>
-      breakdown([for (final s in salesIn(p)) (label(s.channel), one, s.taxable, s.costOfGoods)]);
+  /// By channel; cost includes the channel's commission so profit is net of it.
+  List<BreakdownRow> byChannel(Period p) =>
+      breakdown([for (final s in salesIn(p)) (s.channelName, one, s.taxable, s.costOfGoods + s.commission)]);
 
   List<BreakdownRow> byCustomer(Period p) =>
       breakdown([for (final s in salesIn(p)) (s.customerName, one, s.taxable, s.costOfGoods)]);

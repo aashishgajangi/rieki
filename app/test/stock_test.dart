@@ -17,22 +17,39 @@ void main() {
 
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
-    await db.saveBusiness(BusinessesCompanion.insert(
-        name: 'Test', type: BusinessType.manufacturer, gstScheme: GstScheme.regular, stateCode: '27', packId: 'food'));
-    final bag = [ItemConversionsCompanion.insert(itemId: 0, fromQty: one, fromUnit: 'bag', toQty: di(50), toUnit: 'kg')];
+    await db.saveBusiness(
+      BusinessesCompanion.insert(
+        name: 'Test',
+        type: BusinessType.manufacturer,
+        gstScheme: GstScheme.regular,
+        stateCode: '27',
+        packId: 'food',
+      ),
+    );
+    final bag = [
+      ItemConversionsCompanion.insert(itemId: 0, fromQty: one, fromUnit: 'bag', toQty: di(50), toUnit: 'kg'),
+    ];
     maida = await db.saveItem(
-        ItemsCompanion.insert(
-            name: 'Maida',
-            kind: ItemKind.purchased,
-            stockUnit: 'kg',
-            tracking: Tracking.batch,
-            gstRate: di(5),
-            standardCost: Value(di(25))),
-        bag);
+      ItemsCompanion.insert(
+        name: 'Maida',
+        kind: ItemKind.purchased,
+        stockUnit: 'kg',
+        tracking: Tracking.batch,
+        gstRate: di(5),
+        standardCost: Value(di(25)),
+      ),
+      bag,
+    );
     sugar = await db.saveItem(
-        ItemsCompanion.insert(
-            name: 'Sugar', kind: ItemKind.purchased, stockUnit: 'kg', tracking: Tracking.batch, gstRate: di(5)),
-        bag);
+      ItemsCompanion.insert(
+        name: 'Sugar',
+        kind: ItemKind.purchased,
+        stockUnit: 'kg',
+        tracking: Tracking.batch,
+        gstRate: di(5),
+      ),
+      bag,
+    );
     supplier = await db.saveSupplier(SuppliersCompanion.insert(name: 'Mill', stateCode: const Value('29')));
     store = RiekiStore(db);
     while (!store.ready) {
@@ -51,19 +68,23 @@ void main() {
       ..billNo = 'INV-1'
       ..date = DateTime(2026, 11, 1);
     d.lines.clear();
-    d.lines.add(PurchaseLineDraft()
-      ..itemId = maida
-      ..qty = di(10)
-      ..unit = 'bag'
-      ..rate = di(1500)
-      ..gstRate = di(5)
-      ..expiry = DateTime(2027, 2, 1));
-    d.lines.add(PurchaseLineDraft()
-      ..itemId = sugar
-      ..qty = di(2)
-      ..unit = 'bag'
-      ..rate = di(2100)
-      ..gstRate = di(5));
+    d.lines.add(
+      PurchaseLineDraft()
+        ..itemId = maida
+        ..qty = di(10)
+        ..unit = 'bag'
+        ..rate = di(1500)
+        ..gstRate = di(5)
+        ..expiry = DateTime(2027, 2, 1),
+    );
+    d.lines.add(
+      PurchaseLineDraft()
+        ..itemId = sugar
+        ..qty = di(2)
+        ..unit = 'bag'
+        ..rate = di(2100)
+        ..gstRate = di(5),
+    );
     d.charges.add(('Freight', di(300)));
     return d;
   }

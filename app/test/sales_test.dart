@@ -2,7 +2,9 @@ import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rieki/data/db.dart';
+import 'package:rieki/data/reports_service.dart';
 import 'package:rieki/data/sales_service.dart';
+
 import 'dart:io';
 
 import 'package:rieki/data/store.dart';
@@ -43,12 +45,14 @@ void main() {
       ),
       const [],
     );
-    dealer = await db.into(db.customers).insert(
-      CustomersCompanion.insert(name: 'Shree Sweets', type: CustomerType.business, stateCode: const Value('27')),
-    );
-    outOfState = await db.into(db.customers).insert(
-      CustomersCompanion.insert(name: 'Goa Mart', type: CustomerType.business, stateCode: const Value('30')),
-    );
+    dealer = await db
+        .into(db.customers)
+        .insert(
+          CustomersCompanion.insert(name: 'Shree Sweets', type: CustomerType.business, stateCode: const Value('27')),
+        );
+    outOfState = await db
+        .into(db.customers)
+        .insert(CustomersCompanion.insert(name: 'Goa Mart', type: CustomerType.business, stateCode: const Value('30')));
     store = RiekiStore(db);
     while (!store.ready) {
       await settle();
@@ -65,7 +69,6 @@ void main() {
   SaleDraft dealerBill({int? customer, Rational? paid}) {
     final d = SaleDraft()
       ..customerId = customer
-      ..channel = SaleChannel.dealer
       ..pricesIncludeTax = false
       ..date = DateTime(2026, 11, 6);
     d.lines.add(
@@ -167,13 +170,38 @@ void main() {
   test('invoice PDF for golden sale S1 (saved to test/screens/demo_invoice.pdf)', () async {
     await setUpWith(GstScheme.regular);
     await (db.update(db.businesses)).write(const BusinessesCompanion(gstin: Value('27AAPFU0939F1ZV')));
-    await (db.update(db.customers)..where((c) => c.id.equals(dealer)))
-        .write(const CustomersCompanion(gstin: Value('27AAGCB7383J1Z2'), phone: Value('9800000000')));
+    await (db.update(db.customers)..where((c) => c.id.equals(dealer))).write(
+      const CustomersCompanion(gstin: Value('27AAGCB7383J1Z2'), phone: Value('9800000000')),
+    );
     final id = await store.salesSvc.post(dealerBill(customer: dealer, paid: di(760)));
     await settle();
     final bytes = await buildInvoicePdf(store, id);
     expect(bytes.length, greaterThan(1000));
     Directory('test/screens').createSync(recursive: true);
     File('test/screens/demo_invoice.pdf').writeAsBytesSync(bytes);
+  });
+
+  test('owner channel with commission: bill → saved → reports net of commission', () async {
+    await setUpWith(GstScheme.regular);
+    expect(store.channels.map((c) => c.name), containsAll(['Counter', 'Dealer / wholesale', 'Online', 'Orders']));
+    final web = await db.into(db.salesChannels).insert(
+      SalesChannelsCompanion.insert(name: 'Website', commissionPct: Value(di(10)), feePerBill: Value(di(5))),
+    );
+    await settle();
+    final dr = dealerBill(customer: dealer, paid: di(1260))..channelId = web;
+    final p = store.salesSvc.preview(dr);
+    expect(p.channelName, 'Website');
+    expect(fixed(p.commission, 2), '125.00'); // 10% of 1,200 + ₹5
+    expect(fixed(p.profitAfterCommission, 2), '267.47'); // 392.47 − 125
+    await store.salesSvc.post(dr);
+    await settle();
+    final s = store.sales.single;
+    expect(s.channelName, 'Website');
+    expect(s.commission, di(125));
+    final month = Period.presets(DateTime(2026, 11, 20)).firstWhere((x) => x.label == 'This month');
+    final pnl = store.reports.pnl(month);
+    expect(fixed(pnl.commissions, 2), '125.00');
+    expect(fixed(pnl.netProfit, 2), '267.47');
+    expect(fixed(store.reports.byChannel(month).single.profit, 2), '267.47');
   });
 }

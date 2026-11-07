@@ -38,4 +38,10 @@ void main() {
     expect(amountInWords(d('100000')), 'Rupees One Lakh Only');
     expect(amountInWords(zero), 'Rupees Zero Only');
   });
+
+  test('channel commission: % of value before GST + fixed fee per bill', () {
+    expect(channelCommission(di(1200), pct: d('18.5'), feePerBill: di(10)), di(232));
+    expect(channelCommission(d('99.99'), pct: di(15)), d('15.00'));
+    expect(channelCommission(di(500)), zero);
+  });
 }
