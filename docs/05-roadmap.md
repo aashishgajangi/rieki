@@ -16,7 +16,9 @@ Status legend: ✅ done · 🔨 in progress · ⏳ next · ○ later
 - ✅ Recipes stored in the database: add/remove ingredients, units, direct costs
 - ✅ Industry packs: food, reseller, electronics (config only)
 - ✅ Settings screen to edit the business profile after setup
-- ⏳ Excel import for items
+- ✅ Excel/CSV import for items: download item list → edit → import with a
+  row-by-row preview (new / update / problems), all-or-nothing save;
+  blank cells keep saved values; unit changes refused
 
 ## M2 — Purchase & inventory
 - ✅ Purchase bill entry: live landed cost per line, freight/charges, bill
@@ -27,7 +29,8 @@ Status legend: ✅ done · 🔨 in progress · ⏳ next · ○ later
 - ✅ Stock: live qty/value/avg cost, expiry alerts, batches (FEFO order),
   history, physical count (shortage/excess), write-off with reason
 - ✅ Recipes cost from stock average → last purchase → typed cost (R4)
-- ⏳ Supplier price history screen; purchase returns; edit = reverse + re-enter
+- ✅ Purchase returns; edit = reverse + re-enter (v0.15)
+- ⏳ Supplier price history screen
 - ✅ **Phase A (M2.5)** — offline e-invoice QR scan (camera on phone, image
   file or paste on desktop): fills supplier (by GSTIN, creates if new), bill
   no., date; checks total vs QR (round-off < ₹1 ok), item count, buyer GSTIN,
@@ -91,7 +94,7 @@ orders → one bill screen with a **channel** field; tracks credit (udhaar).
   profit by product / channel / customer
 - ✅ Monthly bills averaged per calendar month (not scaled by days); stock
   found in counts never counted as profit (conservative) — both tested
-- ○ Export to Excel/PDF for accountant; Tally export (M6)
+- ✅ Export to Excel/PDF for accountant; Tally export (M6)
 
 ## Backup & restore (2026-11-07)
 - ✅ Consistent snapshots (SQLite VACUUM INTO); automatic daily copy on device

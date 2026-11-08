@@ -4,6 +4,7 @@
 @Tags(['screenshots'])
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -12,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/drift.dart' show Value;
+import 'package:rieki/features/items/import_items_screen.dart';
 import 'package:rieki/features/reports/export_screen.dart';
 import 'package:rieki/data/db.dart';
 import 'package:rieki/data/sample_data.dart';
@@ -306,6 +308,18 @@ void main() {
     await tester.tap(find.descendant(of: find.byType(GridView), matching: find.text('Recipes')));
     await tester.pump(const Duration(milliseconds: 500));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/07_phone_recipe.png'));
+    // Import preview with a new row, an update and a problem row.
+    final csv = 'Name,Unit,GST %,Cost per unit,Category\nCashews,kg,5,780,Raw material\n'
+        '${store.activeItems.firstWhere((i) => i.standardCost != null).name},,,999,\nCocoa,bag,5,,\n';
+    tester.state<NavigatorState>(find.byType(Navigator).first).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ImportItemsScreen(preload: (Uint8List.fromList(utf8.encode(csv)), 'items.csv')),
+      ),
+    );
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/07c_phone_import.png'));
     await teardown(tester, store);
   });
 }

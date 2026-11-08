@@ -723,6 +723,18 @@ class AppDatabase extends _$AppDatabase {
     return id;
   });
 
+  /// Spreadsheet import: adds new items and updates existing ones (only the
+  /// fields set) in one transaction — all rows or none. Conversions are kept.
+  Future<void> importItems(List<ItemsCompanion> rows) => transaction(() async {
+    for (final r in rows) {
+      if (r.id.present) {
+        await (update(items)..where((i) => i.id.equals(r.id.value))).write(r);
+      } else {
+        await into(items).insert(r);
+      }
+    }
+  });
+
   Future<void> setStandardCost(int itemId, Rational? cost) =>
       (update(items)..where((i) => i.id.equals(itemId))).write(ItemsCompanion(standardCost: Value(cost)));
 

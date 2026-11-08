@@ -6,6 +6,7 @@ import '../../data/store.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/help_texts.dart';
+import 'import_items_screen.dart';
 import 'item_editor.dart';
 
 String kindLabel(ItemKind k) => switch (k) {
@@ -42,10 +43,22 @@ class _ItemsScreenState extends State<ItemsScreen> {
           help: Help.items,
           title: 'Items',
           subtitle: 'Raw materials, packing, semi-finished and finished goods',
-          action: FilledButton.icon(
-            onPressed: () => showEditor(context, const ItemEditor()),
-            icon: const Icon(Icons.add),
-            label: const Text('New item'),
+          action: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () =>
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ImportItemsScreen())),
+                icon: const Icon(Icons.upload_file),
+                label: const Text('Import'),
+              ),
+              FilledButton.icon(
+                onPressed: () => showEditor(context, const ItemEditor()),
+                icon: const Icon(Icons.add),
+                label: const Text('New item'),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 18),
