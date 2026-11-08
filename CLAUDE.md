@@ -31,7 +31,12 @@ Read `docs/` before changing anything non-trivial:
    value is wrong, stop and ask.
 7. Every change to the core needs tests. Run `dart test` in
    `packages/rieki_core` before declaring work done, and report failures honestly.
-8. Indian conventions: ₹, paise, lakh/crore grouping in display, GST
+8. **Privacy is the product.** No ads, analytics, tracking, accounts or
+   automatic network calls. The Android release build has no INTERNET
+   permission (`android/app/src/release/AndroidManifest.xml`) and ML Kit's
+   telemetry backend is removed. Never add a dependency or feature that sends
+   data off the device without the owner's explicit decision (docs/06-strategy.md).
+9. Indian conventions: ₹, paise, lakh/crore grouping in display, GST
    (CGST+SGST intra-state, IGST inter-state), HSN codes.
 
 ## Layout

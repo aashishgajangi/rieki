@@ -3,6 +3,34 @@
 Decided with the owner on 2026-11-08. Change this file when a decision changes,
 and note the date.
 
+## Positioning: private by design (owner, 2026-11-08)
+
+**No ads. No tracking. No internet. Your business data stays 100% on your own
+devices.** Device-to-device sync uses the local network only.
+
+This is Rieki's main promise, for every business that does not want its
+recipes, costs, margins and supplier prices on someone else's server. It must
+stay *provably* true, so it is enforced in the build, not just promised:
+
+- The Android release app has **no internet permission** (removed in
+  `android/app/src/release/AndroidManifest.xml`). Anyone can check this in the
+  phone's app info. Its only permission is the camera (scanning, bill photos).
+- Google's usage-statistics sender that ML Kit bundles is **disabled** (its
+  backend removed in the main manifest). Text reading and barcode scanning
+  run fully on the device with bundled models; nothing is downloaded.
+- No accounts, no sign-up, no analytics, no ads, no crash reporter that sends
+  automatically. A crash report, if ever added, is a file the owner can read
+  and choose to share.
+- Rules for future features:
+  - **Wi-Fi sync:** local network only, encrypted, devices paired by the
+    owner. Needs the network permission back on Android — do it deliberately
+    and document what is allowed.
+  - **Licences:** checked offline (signed licence file).
+  - **Payments (Pro):** Google Play Billing runs inside the Play Store app;
+    check that it does not need Rieki's own internet permission.
+  - **Optional cloud backup/sync** (Google Drive, own cloud): only if owners
+    ask, off by default, end-to-end encrypted with a key only the owner has.
+
 ## Who Rieki is for (launch)
 
 | | Decision |
@@ -19,15 +47,14 @@ photos/PDFs, all offline.
 
 ## Product model
 
-- **Local-first stays the core.** Data lives on the owner's devices; works
-  without internet; we run no servers and hold no customer business data
-  (keeps obligations under India's DPDP Act 2023 light).
+- **Local-only is the core** (see Positioning). Data lives on the owner's
+  devices; we run no servers and hold no customer business data (keeps
+  obligations under India's DPDP Act 2023 light).
 - **Sync, in this order:**
   1. **Same Wi-Fi sync**, phone ↔ PC directly on the shop network: no
      internet, no server. **Built first.**
-  2. Owner's own Google Drive as the carrier (works anywhere, still no server
-     of ours).
-  3. Our own cloud as a paid extra, only if owners ask for it.
+  2. Later, only if owners ask: the owner's own Google Drive or our cloud,
+     off by default and end-to-end encrypted.
   - Bluetooth: not for data (slow, unreliable on desktop); printers only.
   - Before any sync: **each device gets its own invoice series** (e.g.
     INV/A/…, INV/B/…) so two devices never issue the same number. GST allows
@@ -86,7 +113,7 @@ photos/PDFs, all offline.
 
 1. Closed beta: **10–20 real businesses** for 1–2 months, ideally alongside
    their current system, comparing numbers.
-2. Opt-in crash reports (no business data).
+2. Crash reports only as files the owner chooses to send (nothing automatic).
 3. Every release tested against databases from older versions.
 4. Legal basics: privacy policy, terms, "check GST figures with your
    accountant" note.

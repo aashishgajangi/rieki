@@ -1,8 +1,20 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <application
         android:label="Rieki"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Privacy (docs/06-strategy.md): ML Kit (photo text reader, barcode
+             scanner) bundles Google's usage-statistics sender. Removing its
+             only backend means those statistics are never sent anywhere.
+             Text reading and scanning work fully on the device. -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="merge">
+            <meta-data
+                android:name="backend:com.google.android.datatransport.cct.CctBackendFactory"
+                tools:node="remove" />
+        </service>
         <activity
             android:name=".MainActivity"
             android:exported="true"
