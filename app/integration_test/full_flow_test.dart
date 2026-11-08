@@ -186,11 +186,27 @@ void main() {
     expect(store.sales.single.total > zero, isTrue);
     expect(store.inventory.onHand('${ids['Bread loaf 400 g']}'), di(37));
 
-    // 7b. Return 1 loaf through the screens → credit note
+    // 7a. Edit the bill through the screens: 3 → 4 loaves, same number
     await tapText(t, 'Bills');
     await tapFinder(t, find.textContaining('INV/${financialYear(DateTime.now())}/0001').first);
+    final before = store.sales.single.total;
+    await tapFinder(t, find.byTooltip('Edit bill'));
+    expect(find.textContaining('Edit bill INV/'), findsOneWidget);
+    await tapFinder(t, find.byIcon(Icons.add).first);
+    await tapFinder(t, find.textContaining('Save changes ₹'));
+    expect(find.textContaining('Save changes to INV/'), findsOneWidget);
+    await tapText(t, 'Save changes', last: true);
+    await settle(t, 1500);
+    expect(store.sales.length, 1);
+    expect(store.saleLines.single.qty, di(4));
+    expect(store.sales.single.total > before, isTrue);
+    expect(store.inventory.onHand('${ids['Bread loaf 400 g']}'), di(36));
+    expect(store.revisions.single.oldTotal, before);
+    expect(find.text('Edited once'), findsOneWidget); // back on the bill, history shown
+
+    // 7b. Return 1 loaf through the screens → credit note
     await tapFinder(t, find.byTooltip('Return items'));
-    expect(find.textContaining('can return 3'), findsOneWidget);
+    expect(find.textContaining('can return 4'), findsOneWidget);
     await t.enterText(find.byType(TextField).first, '1');
     await settle(t);
     await tapText(t, 'Customer changed mind');
@@ -200,7 +216,7 @@ void main() {
     await tapText(t, 'Done');
     await settle(t, 800);
     expect(store.creditNotes.single.refundMode, PayMode.cash);
-    expect(store.inventory.onHand('${ids['Bread loaf 400 g']}'), di(38)); // back in stock
+    expect(store.inventory.onHand('${ids['Bread loaf 400 g']}'), di(37)); // back in stock
     // close bill detail + bills list
     await t.binding.handlePopRoute();
     await settle(t);
@@ -243,9 +259,21 @@ void main() {
           ..gstRate = di(5)
           ..expiry = DateTime.now().add(const Duration(days: 90)),
       );
-    await store.stock.postPurchase(credit); // ₹420 owed
+    final creditId = await store.stock.postPurchase(credit); // ₹420 owed
     await settle(t, 800);
     expect(store.payables.outstanding(mill.id), di(420));
+    // Edit it through the screens (nothing used yet): opens filled in, saves.
+    await goTo(t, 'Purchase');
+    await tapFinder(t, find.textContaining(mill.name).first);
+    await tapFinder(t, find.byTooltip('Edit bill'));
+    expect(find.text('Edit purchase bill'), findsOneWidget);
+    await tapText(t, 'Save changes');
+    await tapText(t, 'Save changes', last: true);
+    await settle(t, 1500);
+    expect(store.revisionsOf('purchase', creditId).length, 1);
+    expect(store.payables.outstanding(mill.id), di(420)); // still on credit
+    await t.binding.handlePopRoute(); // close bill detail
+    await settle(t);
     await goTo(t, 'Suppliers');
     await tapFinder(t, find.text(mill.name).first);
     await tapText(t, 'Pay supplier');

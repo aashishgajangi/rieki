@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:rieki_core/rieki_core.dart';
 
@@ -154,14 +156,7 @@ class SalesService {
     final used = (await db.select(db.sales).get()).map((s) => s.invoiceNo);
     final no = invoiceNumber(prefix, d.date, nextInvoiceSeq(used, prefix, d.date));
     final p = _simulate(inv, d, ref: 'SL:$no');
-    final paidModes = {
-      for (final e in d.paid.entries)
-        if (e.value > zero) e.key: e.value,
-    };
-    final credit = creditPart(p.total, paidModes.values);
-    if (credit > zero && d.customerId == null) {
-      throw ArgumentError('Unpaid ${inr(credit)}: choose a customer to put it on credit (udhaar).');
-    }
+    final paidModes = _paidModes(d, p);
     final c = customer(d.customerId);
     final saleId = await db
         .into(db.sales)
@@ -187,6 +182,47 @@ class SalesService {
             notes: Value(d.notes),
           ),
         );
+    await _insertLines(saleId, d, p);
+    for (final m in p.movements) {
+      await _insertMovement(m);
+    }
+    await _insertPayments(saleId, d, paidModes);
+    return saleId;
+  });
+
+  Future<void> _insertMovement(StockMovement m) => db
+      .into(db.stockMovements)
+      .insert(
+        StockMovementsCompanion.insert(
+          id: Value(m.seq),
+          itemId: int.parse(m.itemId),
+          lotId: Value(m.lotId),
+          type: m.type,
+          qty: m.qty,
+          value: m.value,
+          at: m.at,
+          ref: Value(m.ref),
+          estimated: Value(m.estimated),
+          reverses: Value(m.reverses),
+        ),
+      );
+
+  Map<PayMode, Rational> _paidModes(SaleDraft d, SalePreview p) {
+    final paidModes = {
+      for (final e in d.paid.entries)
+        if (e.value > zero) e.key: e.value,
+    };
+    final credit = creditPart(p.total, paidModes.values);
+    if (credit > zero && d.customerId == null) {
+      throw ArgumentError('Unpaid ${inr(credit)}: choose a customer to put it on credit (udhaar).');
+    }
+    if (sumOf(paidModes.values) > p.total) {
+      throw ArgumentError('Paid ${inr(sumOf(paidModes.values))} is more than the bill ${inr(p.total)}');
+    }
+    return paidModes;
+  }
+
+  Future<void> _insertLines(int saleId, SaleDraft d, SalePreview p) async {
     for (var i = 0; i < p.lines.length; i++) {
       final l = p.lines[i];
       final il = p.invoice.lines[i];
@@ -213,9 +249,9 @@ class SalesService {
             ),
           );
     }
-    for (final m in p.movements) {
-      await _insertMovement(m);
-    }
+  }
+
+  Future<void> _insertPayments(int saleId, SaleDraft d, Map<PayMode, Rational> paidModes) async {
     for (final e in paidModes.entries) {
       await db
           .into(db.payments)
@@ -229,25 +265,142 @@ class SalesService {
             ),
           );
     }
-    return saleId;
+  }
+
+  /// Movements of a bill still in effect (not reversed by a cancel or edit).
+  static List<StockMovement> activeSaleMoves(Inventory inv, String invoiceNo) {
+    final reversed = {for (final m in inv.movements) ?m.reverses};
+    final ref = 'SL:$invoiceNo';
+    return inv.movements
+        .where((m) => m.ref == ref && m.type == MovementType.sale && !reversed.contains(m.seq))
+        .toList();
+  }
+
+  /// Edits a saved bill in place (docs R19): same id and invoice number.
+  /// Stock taken by the old bill is reversed back into its batches, then the
+  /// new lines take stock again; the bill's own payments are replaced by
+  /// [d.paid]; a snapshot of the old bill goes to the edit history.
+  Future<void> edit(int saleId, SaleDraft d, {String reason = ''}) => db.transaction(() async {
+    final sale = await (db.select(db.sales)..where((s) => s.id.equals(saleId))).getSingle();
+    if (sale.cancelled) throw ArgumentError('This bill is cancelled, so it cannot be edited.');
+    if ((await (db.select(db.creditNotes)..where((c) => c.saleId.equals(saleId))).get()).isNotEmpty) {
+      throw ArgumentError('This bill has returns, so it cannot be edited. Record another return instead.');
+    }
+    if (financialYear(d.date) != financialYear(sale.date)) {
+      throw ArgumentError(
+        'Keep the date in financial year ${financialYear(sale.date)}: bill ${sale.invoiceNo} belongs to that year.',
+      );
+    }
+    final oldLines = await (db.select(db.saleLines)..where((l) => l.saleId.equals(saleId))).get();
+    final oldPays = await (db.select(
+      db.payments,
+    )..where((x) => x.saleId.equals(saleId) & x.cancelled.equals(false))).get();
+    final lots = await db.select(db.lots).get();
+    final moves = await db.select(db.stockMovements).get();
+    final inv = Inventory.replay(lots.map(toLotInfo), moves.map(toMovement));
+    final ref = 'SL:${sale.invoiceNo}';
+    final reversals = [
+      for (final m in activeSaleMoves(inv, sale.invoiceNo)) inv.reverse(m.seq, at: sale.date, ref: '$ref-E'),
+    ];
+    final p = _simulate(inv, d, ref: ref); // throws InsufficientStock → nothing written
+    final paidModes = _paidModes(d, p);
+    final c = customer(d.customerId);
+    await db
+        .into(db.revisions)
+        .insert(
+          RevisionsCompanion.insert(
+            kind: 'sale',
+            docId: saleId,
+            at: DateTime.now(),
+            reason: Value(reason.trim()),
+            oldTotal: sale.total,
+            newTotal: p.total,
+            snapshot: jsonEncode({
+              'invoiceNo': sale.invoiceNo,
+              'date': sale.date.toIso8601String(),
+              'customer': sale.customerName,
+              'channel': sale.channelName,
+              'taxable': fixed(sale.taxable, 2),
+              'tax': fixed(sale.cgst + sale.sgst + sale.igst, 2),
+              'total': fixed(sale.total, 2),
+              'notes': sale.notes,
+              'lines': [
+                for (final l in oldLines)
+                  {
+                    'item': store.item(l.itemId)?.name ?? '${l.itemId}',
+                    'qty': qtyText(l.qty),
+                    'unit': l.unit,
+                    'price': fixed(l.price, 2),
+                    'gst': qtyText(l.gstRate),
+                    'taxable': fixed(l.taxable, 2),
+                  },
+              ],
+              'payments': [
+                for (final x in oldPays) {'mode': x.mode.name, 'amount': fixed(x.amount, 2)},
+              ],
+            }),
+          ),
+        );
+    for (final r in reversals) {
+      await _insertMovement(r);
+    }
+    await (db.update(db.sales)..where((s) => s.id.equals(saleId))).write(
+      SalesCompanion(
+        date: Value(d.date),
+        customerId: Value(d.customerId),
+        customerName: Value(c?.name ?? 'Walk-in customer'),
+        customerGstin: Value(c?.gstin),
+        placeOfSupply: Value(p.placeOfSupply),
+        interState: Value(p.interState),
+        channelName: Value(p.channelName),
+        commission: Value(p.commission),
+        taxable: Value(p.invoice.taxable),
+        cgst: Value(p.invoice.cgst),
+        sgst: Value(p.invoice.sgst),
+        igst: Value(p.invoice.igst),
+        roundOff: Value(p.invoice.roundOff),
+        total: Value(p.total),
+        costOfGoods: Value(p.costOfGoods),
+        notes: Value(d.notes),
+      ),
+    );
+    await (db.delete(db.saleLines)..where((l) => l.saleId.equals(saleId))).go();
+    await _insertLines(saleId, d, p);
+    for (final m in p.movements) {
+      await _insertMovement(m);
+    }
+    await (db.update(
+      db.payments,
+    )..where((x) => x.saleId.equals(saleId))).write(const PaymentsCompanion(cancelled: Value(true)));
+    await _insertPayments(saleId, d, paidModes);
   });
 
-  Future<void> _insertMovement(StockMovement m) => db
-      .into(db.stockMovements)
-      .insert(
-        StockMovementsCompanion.insert(
-          id: Value(m.seq),
-          itemId: int.parse(m.itemId),
-          lotId: Value(m.lotId),
-          type: m.type,
-          qty: m.qty,
-          value: m.value,
-          at: m.at,
-          ref: Value(m.ref),
-          estimated: Value(m.estimated),
-          reverses: Value(m.reverses),
-        ),
+  /// A draft filled from a saved bill, for the edit screen.
+  SaleDraft draftFrom(int saleId) {
+    final s = store.sales.firstWhere((x) => x.id == saleId);
+    final d = SaleDraft()
+      ..customerId = s.customerId
+      ..date = s.date
+      ..notes = s.notes
+      ..channelId = store.channels.where((c) => c.name == s.channelName).firstOrNull?.id;
+    final lines = store.saleLines.where((l) => l.saleId == saleId).toList()..sort((a, b) => a.id.compareTo(b.id));
+    d.pricesIncludeTax = lines.isEmpty ? true : lines.first.priceIncludesTax || !chargesGst;
+    for (final l in lines) {
+      d.lines.add(
+        SaleLineDraft()
+          ..itemId = l.itemId
+          ..qty = l.qty
+          ..unit = l.unit
+          ..price = l.price
+          ..discount = l.discount
+          ..gstRate = chargesGst ? l.gstRate : (store.item(l.itemId)?.gstRate ?? zero),
       );
+    }
+    for (final x in store.payments.where((x) => x.saleId == saleId && !x.cancelled)) {
+      d.paid[x.mode] = (d.paid[x.mode] ?? zero) + x.amount;
+    }
+    return d;
+  }
 
   /// Cancels a bill: stock returns to its batches, payments are cancelled,
   /// the invoice number stays used (GST rule: no gaps).
@@ -261,7 +414,7 @@ class SalesService {
     final moves = await db.select(db.stockMovements).get();
     final inv = Inventory.replay(lots.map(toLotInfo), moves.map(toMovement));
     final ref = 'SL:${sale.invoiceNo}';
-    for (final m in inv.movements.where((m) => m.ref == ref && m.type == MovementType.sale).toList()) {
+    for (final m in activeSaleMoves(inv, sale.invoiceNo)) {
       await _insertMovement(inv.reverse(m.seq, at: DateTime.now(), ref: '$ref-X'));
     }
     await (db.update(db.sales)..where((s) => s.id.equals(saleId))).write(

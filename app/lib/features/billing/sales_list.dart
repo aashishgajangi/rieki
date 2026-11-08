@@ -4,7 +4,8 @@ import 'package:rieki_core/rieki_core.dart';
 import '../../data/store.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
-import 'billing_screen.dart' show payLabel;
+import '../../widgets/edit_history.dart';
+import 'billing_screen.dart' show BillingScreen, payLabel;
 import 'invoice_pdf.dart';
 import 'return_editor.dart';
 
@@ -152,6 +153,13 @@ class SaleDetail extends StatelessWidget {
             ),
           if (!s.cancelled && !store.returns.hasReturns(s.id))
             IconButton(
+              tooltip: 'Edit bill',
+              onPressed: () =>
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => BillingScreen(editSaleId: s.id))),
+              icon: const Icon(Icons.edit_outlined),
+            ),
+          if (!s.cancelled && !store.returns.hasReturns(s.id))
+            IconButton(
               tooltip: 'Cancel bill',
               onPressed: () async {
                 final reason = TextEditingController();
@@ -256,6 +264,7 @@ class SaleDetail extends StatelessWidget {
               ),
           ],
           if (s.notes.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(s.notes)),
+          EditHistory(kind: 'sale', docId: s.id),
         ],
       ),
     );

@@ -163,6 +163,9 @@ Future<void> runStress(int seed, int ops) async {
       store.purchaseBills.length,
       store.debitNotes.length,
       store.supplierPayments.length,
+      store.revisions.length,
+      store.saleLines.length,
+      store.payments.length,
     );
     try {
       await op();
@@ -177,6 +180,9 @@ Future<void> runStress(int seed, int ops) async {
         store.purchaseBills.length,
         store.debitNotes.length,
         store.supplierPayments.length,
+        store.revisions.length,
+        store.saleLines.length,
+        store.payments.length,
       );
       expect(after, before, reason: '$name failed ($e) but changed data (seed $seed)');
       count('$name refused');
@@ -264,11 +270,54 @@ Future<void> runStress(int seed, int ops) async {
             ..restock = rnd.nextBool());
         await store.returns.post(dr);
       });
+    } else if (roll < 73) {
+      await attempt('edit sale', () async {
+        // Mostly bills without returns (those are refused, tested sometimes).
+        final live = store.sales
+            .where((s) => !s.cancelled && (rnd.nextInt(5) == 0 || !store.creditNotes.any((c) => c.saleId == s.id)))
+            .toList();
+        if (live.isEmpty) throw ArgumentError('no bills');
+        final s = live[rnd.nextInt(live.length)];
+        final dr = store.salesSvc.draftFrom(s.id)
+          ..date = s.date.add(Duration(minutes: rnd.nextInt(90)))
+          ..notes = 'edited';
+        for (final l in dr.lines) {
+          l.qty = di(1 + rnd.nextInt(14));
+          if (rnd.nextBool()) l.price = d('${20 + rnd.nextInt(30)}.${rnd.nextInt(100)}');
+        }
+        if (rnd.nextInt(4) == 0) dr.customerId = rnd.nextBool() ? null : customers[rnd.nextInt(2)];
+        final total = store.salesSvc.preview(dr).total;
+        dr.paid.clear();
+        if (dr.customerId == null || rnd.nextBool()) {
+          dr.paid[PayMode.values[rnd.nextInt(3)]] = total;
+        } else if (rnd.nextBool()) {
+          dr.paid[PayMode.cash] = roundTo(total * d('0.5'), 0);
+        }
+        if (rnd.nextInt(8) == 0) dr.paid[PayMode.cash] = total + di(100); // must be refused
+        await store.salesSvc.edit(s.id, dr, reason: 'stress');
+      });
     } else if (roll < 76) {
       await attempt('cancel sale', () async {
         final live = store.sales.where((s) => !s.cancelled).toList();
         if (live.isEmpty) throw ArgumentError('no bills');
         await store.salesSvc.cancel(live[rnd.nextInt(live.length)].id);
+      });
+    } else if (roll < 78) {
+      await attempt('edit purchase', () async {
+        // Recent bills mostly (older stock is usually used, which is refused).
+        final live = store.purchaseBills.where((b) => !b.reversed).take(3).toList();
+        if (live.isEmpty) throw ArgumentError('no bills');
+        final b = live[rnd.nextInt(live.length)];
+        final dr = await store.stock.draftFrom(b.id);
+        for (final l in dr.lines) {
+          l.qty = roundTo(l.qty * d('0.${5 + rnd.nextInt(10)}') + one, 3);
+          if (rnd.nextBool()) l.rate = d('${rnd.nextInt(300)}.${rnd.nextInt(100)}');
+        }
+        final payable = store.stock.preview(dr)!.payable;
+        dr.paid = dr.supplierId == null || rnd.nextBool()
+            ? {PayMode.cash: payable}
+            : (rnd.nextBool() ? {} : {PayMode.upi: roundTo(payable * d('0.3'), 0)});
+        await store.stock.editPurchase(b.id, dr, reason: 'stress');
       });
     } else if (roll < 81) {
       await attempt('reverse purchase', () async {
@@ -359,7 +408,15 @@ Future<void> runStress(int seed, int ops) async {
   // ignore: avoid_print
   print('seed $seed: ${counts.entries.map((e) => '${e.key} ${e.value}').join(', ')}');
   // each kind of operation must actually have happened
-  for (final k in ['purchase ok', 'production ok', 'sale ok', 'return ok', 'supplier return ok']) {
+  for (final k in [
+    'purchase ok',
+    'production ok',
+    'sale ok',
+    'return ok',
+    'supplier return ok',
+    'edit sale ok',
+    'edit purchase ok',
+  ]) {
     expect(counts[k] ?? 0, greaterThan(0), reason: '$k never happened (seed $seed)');
   }
   // 8. Accountant exports over all time: Tally vouchers balance and agree

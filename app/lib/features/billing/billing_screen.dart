@@ -22,7 +22,9 @@ String payLabel(PayMode m) => switch (m) {
 
 /// Fast POS billing.
 class BillingScreen extends StatefulWidget {
-  const BillingScreen({super.key});
+  /// When set, the screen edits this saved bill instead of making a new one.
+  final int? editSaleId;
+  const BillingScreen({super.key, this.editSaleId});
   @override
   State<BillingScreen> createState() => _BillingScreenState();
 }
@@ -30,6 +32,27 @@ class BillingScreen extends StatefulWidget {
 class _BillingScreenState extends State<BillingScreen> {
   SaleDraft draft = SaleDraft();
   bool paymentTouched = false;
+
+  /// "Paid in full" default: cash for new bills; an edited bill keeps its mode.
+  PayMode defaultMode = PayMode.cash;
+  bool _editLoaded = false;
+  SaleRow? editing;
+
+  void _loadEdit(RiekiStore store) {
+    if (_editLoaded || widget.editSaleId == null) return;
+    _editLoaded = true;
+    editing = store.sales.firstWhere((s) => s.id == widget.editSaleId);
+    draft = store.salesSvc.draftFrom(widget.editSaleId!);
+    final paid = sumOf(draft.paid.values);
+    if (draft.paid.length == 1 && paid == editing!.total) {
+      // Paid in full: stay "paid in full" in the same mode as the total changes.
+      defaultMode = draft.paid.keys.single;
+      draft.paid.clear();
+    } else {
+      paymentTouched = true;
+    }
+  }
+
   String query = '';
   String? error;
   bool posting = false;
@@ -82,7 +105,66 @@ class _BillingScreenState extends State<BillingScreen> {
     gen++;
   }
 
+  Future<void> _saveEdit(RiekiStore store, SalePreview p) async {
+    final old = editing!;
+    final reason = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Save changes to ${old.invoiceNo}?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Total ${inr(old.total)} → ${inr(p.total)}'),
+            const SizedBox(height: 6),
+            const Text(
+              'The bill keeps its number. Stock and payments are updated, and the old version is kept in the bill\'s '
+              'edit history.',
+            ),
+            TextField(
+              controller: reason,
+              decoration: const InputDecoration(labelText: 'What changed? (optional)'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Back')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Save changes')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    if (!paymentTouched) {
+      draft.paid
+        ..clear()
+        ..[defaultMode] = p.total;
+    }
+    setState(() => posting = true);
+    try {
+      await store.salesSvc.edit(old.id, draft, reason: reason.text.trim());
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.of(context).pop(true);
+      messenger.showSnackBar(SnackBar(content: Text('Bill ${old.invoiceNo} updated')));
+    } catch (e) {
+      setState(() {
+        posting = false;
+        error = _message(store, e);
+      });
+    }
+  }
+
+  String _message(RiekiStore store, Object e) => switch (e) {
+    InsufficientStock(:final itemId, :final available) =>
+      'Not enough ${store.nameOf(itemId)} in stock (have ${qtyText(available)}). '
+          'Record production or a purchase first.',
+    ArgumentError(:final message) => '$message',
+    _ => '$e',
+  };
+
   Future<void> _save(RiekiStore store, SalePreview p) async {
+    if (editing != null) return _saveEdit(store, p);
     if (!paymentTouched) draft.paid[PayMode.cash] = p.total;
     setState(() => posting = true);
     try {
@@ -120,13 +202,7 @@ class _BillingScreenState extends State<BillingScreen> {
     } catch (e) {
       setState(() {
         posting = false;
-        error = switch (e) {
-          InsufficientStock(:final itemId, :final available) =>
-            'Not enough ${store.nameOf(itemId)} in stock (have ${qtyText(available)}). '
-                'Record production or a purchase first.',
-          ArgumentError(:final message) => '$message',
-          _ => '$e',
-        };
+        error = _message(store, e);
       });
     }
   }
@@ -134,6 +210,7 @@ class _BillingScreenState extends State<BillingScreen> {
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
+    _loadEdit(store);
     final wide = MediaQuery.sizeOf(context).width >= 1000;
     SalePreview? p;
     String? previewError;
@@ -152,18 +229,20 @@ class _BillingScreenState extends State<BillingScreen> {
     final cart = _cart(store, p, previewError);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Billing'),
+        title: Text(editing == null ? 'Billing' : 'Edit bill ${editing!.invoiceNo}'),
         actions: [
-          IconButton(
-            tooltip: 'How does this work?',
-            onPressed: () => showHelp(context, 'Billing', Help.billing),
-            icon: const Icon(Icons.help_outline),
-          ),
-          TextButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SalesListScreen())),
-            icon: const Icon(Icons.receipt_long_outlined),
-            label: const Text('Bills'),
-          ),
+          if (editing == null) ...[
+            IconButton(
+              tooltip: 'How does this work?',
+              onPressed: () => showHelp(context, 'Billing', Help.billing),
+              icon: const Icon(Icons.help_outline),
+            ),
+            TextButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SalesListScreen())),
+              icon: const Icon(Icons.receipt_long_outlined),
+              label: const Text('Bills'),
+            ),
+          ],
           const SizedBox(width: 8),
         ],
       ),
@@ -395,7 +474,7 @@ class _BillingScreenState extends State<BillingScreen> {
                       SizedBox(width: 44, child: Text(payLabel(m))),
                       DecimalField(
                         key: ValueKey('pay$m$gen'),
-                        value: paymentTouched ? (draft.paid[m] ?? zero) : (m == PayMode.cash ? p.total : zero),
+                        value: paymentTouched ? (draft.paid[m] ?? zero) : (m == defaultMode ? p.total : zero),
                         prefix: '₹',
                         width: 120,
                         onChanged: (v) => setState(() {
@@ -403,7 +482,7 @@ class _BillingScreenState extends State<BillingScreen> {
                             paymentTouched = true;
                             draft.paid
                               ..clear()
-                              ..[PayMode.cash] = p.total;
+                              ..[defaultMode] = p.total;
                           }
                           draft.paid[m] = v;
                         }),
@@ -427,7 +506,7 @@ class _BillingScreenState extends State<BillingScreen> {
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
               onPressed: posting || credit < zero ? null : () => _save(store, p),
               icon: const Icon(Icons.check),
-              label: Text('Save bill ${inr(p.total)}'),
+              label: Text(editing == null ? 'Save bill ${inr(p.total)}' : 'Save changes ${inr(p.total)}'),
             ),
             if (credit < zero)
               Padding(

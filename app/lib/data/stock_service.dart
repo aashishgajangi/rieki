@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:drift/drift.dart';
@@ -168,7 +169,81 @@ class StockService {
   }
 
   /// Posts a purchase bill: creates one lot per line at landed cost.
-  Future<int> postPurchase(PurchaseDraft d) => db.transaction(() async {
+  Future<int> postPurchase(PurchaseDraft d) => db.transaction(() => _post(d));
+
+  /// Edits a saved bill in place (docs R19): same bill id. Its stock receipts
+  /// are reversed (only if none of that stock has been used yet) and the new
+  /// lines are received into new batches; the bill's own payments are
+  /// replaced by [d.paid]; the old bill goes to the edit history.
+  Future<void> editPurchase(int billId, PurchaseDraft d, {String reason = ''}) =>
+      db.transaction(() => _post(d, replaceId: billId, reason: reason));
+
+  /// Receipts of a bill still in effect (not reversed by a reversal or edit).
+  static List<StockMovement> activeReceipts(Inventory inv, int billId) {
+    final reversed = {for (final m in inv.movements) ?m.reverses};
+    return inv.movements
+        .where((m) => m.ref == 'PB$billId' && m.type == MovementType.purchase && !reversed.contains(m.seq))
+        .toList();
+  }
+
+  /// Why a bill cannot be edited right now, or null if it can.
+  String? editBlocker(int billId) {
+    final b = store.purchaseBills.where((x) => x.id == billId).firstOrNull;
+    if (b == null) return 'Bill not found';
+    if (b.reversed) return 'This bill is reversed, so it cannot be edited.';
+    if (store.debitNotes.any((n) => n.billId == billId)) {
+      return 'Items from this bill were returned to the supplier, so it cannot be edited.';
+    }
+    final inv = store.inventory;
+    for (final m in activeReceipts(inv, billId)) {
+      final lot = inv.lotsOf(m.itemId).where((l) => l.id == m.lotId).firstOrNull;
+      if (lot == null || lot.remainingQty != m.qty) {
+        return 'Some stock from this bill (${store.nameOf(m.itemId)}) is already used, so the bill cannot be '
+            'edited. Return items to the supplier or record a stock count instead.';
+      }
+    }
+    return null;
+  }
+
+  /// A draft filled from a saved bill, for the edit screen.
+  Future<PurchaseDraft> draftFrom(int billId) async {
+    final b = store.purchaseBills.firstWhere((x) => x.id == billId);
+    final d = PurchaseDraft()
+      ..supplierId = b.supplierId
+      ..billNo = b.billNo
+      ..date = b.billDate
+      ..billDiscount = b.billDiscount
+      ..notes = b.notes;
+    d.lines.clear();
+    final lines = store.purchaseLines.where((l) => l.billId == billId).toList()..sort((a, b) => a.id.compareTo(b.id));
+    for (final l in lines) {
+      final lot = store.lot(l.lotId);
+      d.lines.add(
+        PurchaseLineDraft()
+          ..itemId = l.itemId
+          ..qty = l.qty
+          ..unit = l.unit
+          ..rate = l.rate
+          ..rateIncludesTax = l.rateIncludesTax
+          ..discount = l.lineDiscount
+          ..gstRate = l.gstRate
+          ..itcEligible = l.itcEligible
+          ..batchNo = lot?.batchNo ?? ''
+          ..expiry = lot?.expiry
+          ..mfgDate = lot?.mfgDate,
+      );
+    }
+    final charges = await (db.select(db.purchaseCharges)..where((c) => c.billId.equals(billId))).get();
+    d.charges.addAll([for (final c in charges) (c.name, c.amount)]);
+    final pays = store.supplierPayments.where((p) => p.billId == billId && !p.cancelled);
+    d.paid = {};
+    for (final p in pays) {
+      d.paid![p.mode] = (d.paid![p.mode] ?? zero) + p.amount;
+    }
+    return d;
+  }
+
+  Future<int> _post(PurchaseDraft d, {int? replaceId, String reason = ''}) async {
     final complete = d.lines.where((l) => l.itemId != null).toList();
     if (complete.isEmpty) throw ArgumentError('Add at least one item');
     for (final l in complete) {
@@ -189,25 +264,113 @@ class StockService {
       throw ArgumentError('Unpaid ${inr(result.payable - paidTotal)}: choose the supplier to keep it on credit.');
     }
     final inv = await _loadInventory();
-    final billId = await db
-        .into(db.purchaseBills)
-        .insert(
-          PurchaseBillsCompanion.insert(
-            supplierId: Value(d.supplierId),
-            billNo: Value(d.billNo.trim()),
-            billDate: d.date,
-            gstScheme: store.business?.gstScheme ?? GstScheme.regular,
-            interState: Value(isInterStateSupplier(d.supplierId)),
-            billDiscount: Value(d.billDiscount),
-            taxable: result.totalTaxable,
-            gst: result.totalGst,
-            charges: result.totalCharges,
-            payable: result.payable,
-            notes: Value(d.notes),
-            irn: Value(d.eInvoice?.irn),
-            eInvoiceTotal: Value(d.eInvoice?.totalValue),
-          ),
-        );
+    final PurchaseBillRow? old = replaceId == null
+        ? null
+        : await (db.select(db.purchaseBills)..where((b) => b.id.equals(replaceId))).getSingle();
+    if (old != null) {
+      if (old.reversed) throw ArgumentError('This bill is reversed, so it cannot be edited.');
+      if ((await (db.select(db.debitNotes)..where((n) => n.billId.equals(old.id))).get()).isNotEmpty) {
+        throw ArgumentError('Items from this bill were returned to the supplier, so it cannot be edited.');
+      }
+      final reversals = <StockMovement>[];
+      for (final m in activeReceipts(inv, old.id)) {
+        try {
+          reversals.add(inv.reverse(m.seq, at: old.billDate, ref: 'PB${old.id}-E'));
+        } on ArgumentError {
+          throw ArgumentError(
+            'Some stock from this bill (${store.nameOf(m.itemId)}) is already used, so the bill cannot be edited. '
+            'Return items to the supplier or record a stock count instead.',
+          );
+        }
+      }
+      final oldLines = await (db.select(db.purchaseBillLines)..where((l) => l.billId.equals(old.id))).get();
+      final oldCharges = await (db.select(db.purchaseCharges)..where((c) => c.billId.equals(old.id))).get();
+      final oldPays = await (db.select(
+        db.supplierPayments,
+      )..where((p) => p.billId.equals(old.id) & p.cancelled.equals(false))).get();
+      await db
+          .into(db.revisions)
+          .insert(
+            RevisionsCompanion.insert(
+              kind: 'purchase',
+              docId: old.id,
+              at: DateTime.now(),
+              reason: Value(reason.trim()),
+              oldTotal: old.payable,
+              newTotal: result.payable,
+              snapshot: jsonEncode({
+                'billNo': old.billNo,
+                'date': old.billDate.toIso8601String(),
+                'supplier': store.suppliers.where((x) => x.id == old.supplierId).firstOrNull?.name ?? '',
+                'taxable': fixed(old.taxable, 2),
+                'gst': fixed(old.gst, 2),
+                'charges': fixed(old.charges, 2),
+                'total': fixed(old.payable, 2),
+                'lines': [
+                  for (final l in oldLines)
+                    {
+                      'item': store.item(l.itemId)?.name ?? '${l.itemId}',
+                      'qty': qtyText(l.qty),
+                      'unit': l.unit,
+                      'rate': fixed(l.rate, 2),
+                      'gst': qtyText(l.gstRate),
+                      'taxable': fixed(l.taxable, 2),
+                    },
+                ],
+                'otherCharges': [
+                  for (final c in oldCharges) {'name': c.name, 'amount': fixed(c.amount, 2)},
+                ],
+                'payments': [
+                  for (final p in oldPays) {'mode': p.mode.name, 'amount': fixed(p.amount, 2)},
+                ],
+              }),
+            ),
+          );
+      await _writeMovements(reversals, note: 'Bill edited');
+      await (db.update(db.purchaseBills)..where((b) => b.id.equals(old.id))).write(
+        PurchaseBillsCompanion(
+          supplierId: Value(d.supplierId),
+          billNo: Value(d.billNo.trim()),
+          billDate: Value(d.date),
+          gstScheme: Value(store.business?.gstScheme ?? GstScheme.regular),
+          interState: Value(isInterStateSupplier(d.supplierId)),
+          billDiscount: Value(d.billDiscount),
+          taxable: Value(result.totalTaxable),
+          gst: Value(result.totalGst),
+          charges: Value(result.totalCharges),
+          payable: Value(result.payable),
+          notes: Value(d.notes),
+          irn: Value(d.eInvoice?.irn ?? old.irn),
+          eInvoiceTotal: Value(d.eInvoice?.totalValue ?? old.eInvoiceTotal),
+        ),
+      );
+      await (db.delete(db.purchaseCharges)..where((c) => c.billId.equals(old.id))).go();
+      await (db.delete(db.purchaseBillLines)..where((l) => l.billId.equals(old.id))).go();
+      await (db.update(
+        db.supplierPayments,
+      )..where((p) => p.billId.equals(old.id))).write(const SupplierPaymentsCompanion(cancelled: Value(true)));
+    }
+    final billId =
+        old?.id ??
+        await db
+            .into(db.purchaseBills)
+            .insert(
+              PurchaseBillsCompanion.insert(
+                supplierId: Value(d.supplierId),
+                billNo: Value(d.billNo.trim()),
+                billDate: d.date,
+                gstScheme: store.business?.gstScheme ?? GstScheme.regular,
+                interState: Value(isInterStateSupplier(d.supplierId)),
+                billDiscount: Value(d.billDiscount),
+                taxable: result.totalTaxable,
+                gst: result.totalGst,
+                charges: result.totalCharges,
+                payable: result.payable,
+                notes: Value(d.notes),
+                irn: Value(d.eInvoice?.irn),
+                eInvoiceTotal: Value(d.eInvoice?.totalValue),
+              ),
+            );
     for (final (n, a) in d.charges) {
       await db.into(db.purchaseCharges).insert(PurchaseChargesCompanion.insert(billId: billId, name: n, amount: a));
     }
@@ -272,7 +435,7 @@ class StockService {
           );
     }
     return billId;
-  });
+  }
 
   /// Reverses a whole bill. Fails (nothing written) if any of its stock has
   /// already been used — reverse those uses first.
@@ -283,7 +446,7 @@ class StockService {
       throw ArgumentError('Items from this bill were returned to the supplier, so the bill cannot be reversed.');
     }
     final inv = await _loadInventory();
-    final receipts = inv.movements.where((m) => m.ref == 'PB$billId' && m.type == MovementType.purchase).toList();
+    final receipts = activeReceipts(inv, billId);
     final out = <StockMovement>[];
     for (final m in receipts) {
       try {

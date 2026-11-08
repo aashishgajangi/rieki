@@ -3,6 +3,7 @@ import 'package:rieki_core/rieki_core.dart';
 
 import 'db.dart';
 import 'stock_service.dart';
+import 'sales_service.dart';
 import 'store.dart';
 
 /// Sales returns → GST credit notes (docs R13).
@@ -180,9 +181,10 @@ class ReturnsService {
       // Back into stock at original cost, keeping the earliest expiry of the
       // batches this bill took the item from.
       DateTime? expiry;
-      for (final m in inv.movements.where(
-        (m) => m.ref == 'SL:${p.sale.invoiceNo}' && m.itemId == '${c.line.itemId}' && m.lotId != null,
-      )) {
+      for (final m in SalesService.activeSaleMoves(
+        inv,
+        p.sale.invoiceNo,
+      ).where((m) => m.itemId == '${c.line.itemId}' && m.lotId != null)) {
         final e = inv.lotsOf(m.itemId).where((l) => l.id == m.lotId).firstOrNull?.expiry;
         if (e != null && (expiry == null || e.isBefore(expiry))) expiry = e;
       }

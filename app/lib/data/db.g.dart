@@ -13369,6 +13369,421 @@ class SupplierPaymentsCompanion extends UpdateCompanion<SupplierPaymentRow> {
   }
 }
 
+class $RevisionsTable extends Revisions with TableInfo<$RevisionsTable, RevisionRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RevisionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'),
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _docIdMeta = const VerificationMeta('docId');
+  @override
+  late final GeneratedColumn<int> docId = GeneratedColumn<int>(
+    'doc_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _atMeta = const VerificationMeta('at');
+  @override
+  late final GeneratedColumn<DateTime> at = GeneratedColumn<DateTime>(
+    'at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _reasonMeta = const VerificationMeta('reason');
+  @override
+  late final GeneratedColumn<String> reason = GeneratedColumn<String>(
+    'reason',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational, String> oldTotal = GeneratedColumn<String>(
+    'old_total',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<Rational>($RevisionsTable.$converteroldTotal);
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational, String> newTotal = GeneratedColumn<String>(
+    'new_total',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<Rational>($RevisionsTable.$converternewTotal);
+  static const VerificationMeta _snapshotMeta = const VerificationMeta('snapshot');
+  @override
+  late final GeneratedColumn<String> snapshot = GeneratedColumn<String>(
+    'snapshot',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, kind, docId, at, reason, oldTotal, newTotal, snapshot];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'revisions';
+  @override
+  VerificationContext validateIntegrity(Insertable<RevisionRow> instance, {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('kind')) {
+      context.handle(_kindMeta, kind.isAcceptableOrUnknown(data['kind']!, _kindMeta));
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('doc_id')) {
+      context.handle(_docIdMeta, docId.isAcceptableOrUnknown(data['doc_id']!, _docIdMeta));
+    } else if (isInserting) {
+      context.missing(_docIdMeta);
+    }
+    if (data.containsKey('at')) {
+      context.handle(_atMeta, at.isAcceptableOrUnknown(data['at']!, _atMeta));
+    } else if (isInserting) {
+      context.missing(_atMeta);
+    }
+    if (data.containsKey('reason')) {
+      context.handle(_reasonMeta, reason.isAcceptableOrUnknown(data['reason']!, _reasonMeta));
+    }
+    if (data.containsKey('snapshot')) {
+      context.handle(_snapshotMeta, snapshot.isAcceptableOrUnknown(data['snapshot']!, _snapshotMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  RevisionRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RevisionRow(
+      id: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      kind: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}kind'])!,
+      docId: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}doc_id'])!,
+      at: attachedDatabase.typeMapping.read(DriftSqlType.dateTime, data['${effectivePrefix}at'])!,
+      reason: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}reason'])!,
+      oldTotal: $RevisionsTable.$converteroldTotal.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}old_total'])!,
+      ),
+      newTotal: $RevisionsTable.$converternewTotal.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}new_total'])!,
+      ),
+      snapshot: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}snapshot'])!,
+    );
+  }
+
+  @override
+  $RevisionsTable createAlias(String alias) {
+    return $RevisionsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Rational, String> $converteroldTotal = _r;
+  static TypeConverter<Rational, String> $converternewTotal = _r;
+}
+
+class RevisionRow extends DataClass implements Insertable<RevisionRow> {
+  final int id;
+  final String kind;
+  final int docId;
+  final DateTime at;
+  final String reason;
+  final Rational oldTotal;
+  final Rational newTotal;
+
+  /// JSON of the bill as it was before this edit (lines, payments).
+  final String snapshot;
+  const RevisionRow({
+    required this.id,
+    required this.kind,
+    required this.docId,
+    required this.at,
+    required this.reason,
+    required this.oldTotal,
+    required this.newTotal,
+    required this.snapshot,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['kind'] = Variable<String>(kind);
+    map['doc_id'] = Variable<int>(docId);
+    map['at'] = Variable<DateTime>(at);
+    map['reason'] = Variable<String>(reason);
+    {
+      map['old_total'] = Variable<String>($RevisionsTable.$converteroldTotal.toSql(oldTotal));
+    }
+    {
+      map['new_total'] = Variable<String>($RevisionsTable.$converternewTotal.toSql(newTotal));
+    }
+    map['snapshot'] = Variable<String>(snapshot);
+    return map;
+  }
+
+  RevisionsCompanion toCompanion(bool nullToAbsent) {
+    return RevisionsCompanion(
+      id: Value(id),
+      kind: Value(kind),
+      docId: Value(docId),
+      at: Value(at),
+      reason: Value(reason),
+      oldTotal: Value(oldTotal),
+      newTotal: Value(newTotal),
+      snapshot: Value(snapshot),
+    );
+  }
+
+  factory RevisionRow.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RevisionRow(
+      id: serializer.fromJson<int>(json['id']),
+      kind: serializer.fromJson<String>(json['kind']),
+      docId: serializer.fromJson<int>(json['docId']),
+      at: serializer.fromJson<DateTime>(json['at']),
+      reason: serializer.fromJson<String>(json['reason']),
+      oldTotal: serializer.fromJson<Rational>(json['oldTotal']),
+      newTotal: serializer.fromJson<Rational>(json['newTotal']),
+      snapshot: serializer.fromJson<String>(json['snapshot']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'kind': serializer.toJson<String>(kind),
+      'docId': serializer.toJson<int>(docId),
+      'at': serializer.toJson<DateTime>(at),
+      'reason': serializer.toJson<String>(reason),
+      'oldTotal': serializer.toJson<Rational>(oldTotal),
+      'newTotal': serializer.toJson<Rational>(newTotal),
+      'snapshot': serializer.toJson<String>(snapshot),
+    };
+  }
+
+  RevisionRow copyWith({
+    int? id,
+    String? kind,
+    int? docId,
+    DateTime? at,
+    String? reason,
+    Rational? oldTotal,
+    Rational? newTotal,
+    String? snapshot,
+  }) => RevisionRow(
+    id: id ?? this.id,
+    kind: kind ?? this.kind,
+    docId: docId ?? this.docId,
+    at: at ?? this.at,
+    reason: reason ?? this.reason,
+    oldTotal: oldTotal ?? this.oldTotal,
+    newTotal: newTotal ?? this.newTotal,
+    snapshot: snapshot ?? this.snapshot,
+  );
+  RevisionRow copyWithCompanion(RevisionsCompanion data) {
+    return RevisionRow(
+      id: data.id.present ? data.id.value : this.id,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      docId: data.docId.present ? data.docId.value : this.docId,
+      at: data.at.present ? data.at.value : this.at,
+      reason: data.reason.present ? data.reason.value : this.reason,
+      oldTotal: data.oldTotal.present ? data.oldTotal.value : this.oldTotal,
+      newTotal: data.newTotal.present ? data.newTotal.value : this.newTotal,
+      snapshot: data.snapshot.present ? data.snapshot.value : this.snapshot,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RevisionRow(')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('docId: $docId, ')
+          ..write('at: $at, ')
+          ..write('reason: $reason, ')
+          ..write('oldTotal: $oldTotal, ')
+          ..write('newTotal: $newTotal, ')
+          ..write('snapshot: $snapshot')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, kind, docId, at, reason, oldTotal, newTotal, snapshot);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RevisionRow &&
+          other.id == this.id &&
+          other.kind == this.kind &&
+          other.docId == this.docId &&
+          other.at == this.at &&
+          other.reason == this.reason &&
+          other.oldTotal == this.oldTotal &&
+          other.newTotal == this.newTotal &&
+          other.snapshot == this.snapshot);
+}
+
+class RevisionsCompanion extends UpdateCompanion<RevisionRow> {
+  final Value<int> id;
+  final Value<String> kind;
+  final Value<int> docId;
+  final Value<DateTime> at;
+  final Value<String> reason;
+  final Value<Rational> oldTotal;
+  final Value<Rational> newTotal;
+  final Value<String> snapshot;
+  const RevisionsCompanion({
+    this.id = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.docId = const Value.absent(),
+    this.at = const Value.absent(),
+    this.reason = const Value.absent(),
+    this.oldTotal = const Value.absent(),
+    this.newTotal = const Value.absent(),
+    this.snapshot = const Value.absent(),
+  });
+  RevisionsCompanion.insert({
+    this.id = const Value.absent(),
+    required String kind,
+    required int docId,
+    required DateTime at,
+    this.reason = const Value.absent(),
+    required Rational oldTotal,
+    required Rational newTotal,
+    required String snapshot,
+  }) : kind = Value(kind),
+       docId = Value(docId),
+       at = Value(at),
+       oldTotal = Value(oldTotal),
+       newTotal = Value(newTotal),
+       snapshot = Value(snapshot);
+  static Insertable<RevisionRow> custom({
+    Expression<int>? id,
+    Expression<String>? kind,
+    Expression<int>? docId,
+    Expression<DateTime>? at,
+    Expression<String>? reason,
+    Expression<String>? oldTotal,
+    Expression<String>? newTotal,
+    Expression<String>? snapshot,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (kind != null) 'kind': kind,
+      if (docId != null) 'doc_id': docId,
+      if (at != null) 'at': at,
+      if (reason != null) 'reason': reason,
+      if (oldTotal != null) 'old_total': oldTotal,
+      if (newTotal != null) 'new_total': newTotal,
+      if (snapshot != null) 'snapshot': snapshot,
+    });
+  }
+
+  RevisionsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? kind,
+    Value<int>? docId,
+    Value<DateTime>? at,
+    Value<String>? reason,
+    Value<Rational>? oldTotal,
+    Value<Rational>? newTotal,
+    Value<String>? snapshot,
+  }) {
+    return RevisionsCompanion(
+      id: id ?? this.id,
+      kind: kind ?? this.kind,
+      docId: docId ?? this.docId,
+      at: at ?? this.at,
+      reason: reason ?? this.reason,
+      oldTotal: oldTotal ?? this.oldTotal,
+      newTotal: newTotal ?? this.newTotal,
+      snapshot: snapshot ?? this.snapshot,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (docId.present) {
+      map['doc_id'] = Variable<int>(docId.value);
+    }
+    if (at.present) {
+      map['at'] = Variable<DateTime>(at.value);
+    }
+    if (reason.present) {
+      map['reason'] = Variable<String>(reason.value);
+    }
+    if (oldTotal.present) {
+      map['old_total'] = Variable<String>($RevisionsTable.$converteroldTotal.toSql(oldTotal.value));
+    }
+    if (newTotal.present) {
+      map['new_total'] = Variable<String>($RevisionsTable.$converternewTotal.toSql(newTotal.value));
+    }
+    if (snapshot.present) {
+      map['snapshot'] = Variable<String>(snapshot.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RevisionsCompanion(')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('docId: $docId, ')
+          ..write('at: $at, ')
+          ..write('reason: $reason, ')
+          ..write('oldTotal: $oldTotal, ')
+          ..write('newTotal: $newTotal, ')
+          ..write('snapshot: $snapshot')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -13397,6 +13812,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $DebitNotesTable debitNotes = $DebitNotesTable(this);
   late final $DebitNoteLinesTable debitNoteLines = $DebitNoteLinesTable(this);
   late final $SupplierPaymentsTable supplierPayments = $SupplierPaymentsTable(this);
+  late final $RevisionsTable revisions = $RevisionsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables => allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
@@ -13426,6 +13842,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     debitNotes,
     debitNoteLines,
     supplierPayments,
+    revisions,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -24182,6 +24599,205 @@ typedef $$SupplierPaymentsTableProcessedTableManager =
       SupplierPaymentRow,
       PrefetchHooks Function({bool supplierId, bool billId})
     >;
+typedef $$RevisionsTableCreateCompanionBuilder = RevisionsCompanion Function({
+  Value<int> id,
+  required String kind,
+  required int docId,
+  required DateTime at,
+  Value<String> reason,
+  required Rational oldTotal,
+  required Rational newTotal,
+  required String snapshot,
+});
+typedef $$RevisionsTableUpdateCompanionBuilder = RevisionsCompanion Function({
+  Value<int> id,
+  Value<String> kind,
+  Value<int> docId,
+  Value<DateTime> at,
+  Value<String> reason,
+  Value<Rational> oldTotal,
+  Value<Rational> newTotal,
+  Value<String> snapshot,
+});
+
+class $$RevisionsTableFilterComposer extends Composer<_$AppDatabase, $RevisionsTable> {
+  $$RevisionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get kind => $composableBuilder(column: $table.kind, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get docId => $composableBuilder(column: $table.docId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get at => $composableBuilder(column: $table.at, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get reason =>
+      $composableBuilder(column: $table.reason, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<Rational, Rational, String> get oldTotal =>
+      $composableBuilder(column: $table.oldTotal, builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<Rational, Rational, String> get newTotal =>
+      $composableBuilder(column: $table.newTotal, builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<String> get snapshot =>
+      $composableBuilder(column: $table.snapshot, builder: (column) => ColumnFilters(column));
+}
+
+class $$RevisionsTableOrderingComposer extends Composer<_$AppDatabase, $RevisionsTable> {
+  $$RevisionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get docId =>
+      $composableBuilder(column: $table.docId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get reason =>
+      $composableBuilder(column: $table.reason, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get oldTotal =>
+      $composableBuilder(column: $table.oldTotal, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get newTotal =>
+      $composableBuilder(column: $table.newTotal, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get snapshot =>
+      $composableBuilder(column: $table.snapshot, builder: (column) => ColumnOrderings(column));
+}
+
+class $$RevisionsTableAnnotationComposer extends Composer<_$AppDatabase, $RevisionsTable> {
+  $$RevisionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get kind => $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get docId => $composableBuilder(column: $table.docId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get at => $composableBuilder(column: $table.at, builder: (column) => column);
+
+  GeneratedColumn<String> get reason => $composableBuilder(column: $table.reason, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational, String> get oldTotal =>
+      $composableBuilder(column: $table.oldTotal, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational, String> get newTotal =>
+      $composableBuilder(column: $table.newTotal, builder: (column) => column);
+
+  GeneratedColumn<String> get snapshot => $composableBuilder(column: $table.snapshot, builder: (column) => column);
+}
+
+class $$RevisionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $RevisionsTable,
+          RevisionRow,
+          $$RevisionsTableFilterComposer,
+          $$RevisionsTableOrderingComposer,
+          $$RevisionsTableAnnotationComposer,
+          $$RevisionsTableCreateCompanionBuilder,
+          $$RevisionsTableUpdateCompanionBuilder,
+          (RevisionRow, BaseReferences<_$AppDatabase, $RevisionsTable, RevisionRow>),
+          RevisionRow,
+          PrefetchHooks Function()
+        > {
+  $$RevisionsTableTableManager(_$AppDatabase db, $RevisionsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$RevisionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$RevisionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () => $$RevisionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<int> docId = const Value.absent(),
+                Value<DateTime> at = const Value.absent(),
+                Value<String> reason = const Value.absent(),
+                Value<Rational> oldTotal = const Value.absent(),
+                Value<Rational> newTotal = const Value.absent(),
+                Value<String> snapshot = const Value.absent(),
+              }) => RevisionsCompanion(
+                id: id,
+                kind: kind,
+                docId: docId,
+                at: at,
+                reason: reason,
+                oldTotal: oldTotal,
+                newTotal: newTotal,
+                snapshot: snapshot,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String kind,
+                required int docId,
+                required DateTime at,
+                Value<String> reason = const Value.absent(),
+                required Rational oldTotal,
+                required Rational newTotal,
+                required String snapshot,
+              }) => RevisionsCompanion.insert(
+                id: id,
+                kind: kind,
+                docId: docId,
+                at: at,
+                reason: reason,
+                oldTotal: oldTotal,
+                newTotal: newTotal,
+                snapshot: snapshot,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$RevisionsTable, RevisionRow>(table),
+                  BaseReferences<_$AppDatabase, $RevisionsTable, RevisionRow>(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$RevisionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $RevisionsTable,
+      RevisionRow,
+      $$RevisionsTableFilterComposer,
+      $$RevisionsTableOrderingComposer,
+      $$RevisionsTableAnnotationComposer,
+      $$RevisionsTableCreateCompanionBuilder,
+      $$RevisionsTableUpdateCompanionBuilder,
+      (RevisionRow, BaseReferences<_$AppDatabase, $RevisionsTable, RevisionRow>),
+      RevisionRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -24218,4 +24834,5 @@ class $AppDatabaseManager {
   $$DebitNoteLinesTableTableManager get debitNoteLines => $$DebitNoteLinesTableTableManager(_db, _db.debitNoteLines);
   $$SupplierPaymentsTableTableManager get supplierPayments =>
       $$SupplierPaymentsTableTableManager(_db, _db.supplierPayments);
+  $$RevisionsTableTableManager get revisions => $$RevisionsTableTableManager(_db, _db.revisions);
 }

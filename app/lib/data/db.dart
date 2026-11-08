@@ -483,6 +483,22 @@ class SupplierPayments extends Table {
   BoolColumn get cancelled => boolean().withDefault(const Constant(false))();
 }
 
+/// Edit history (schema v14): a snapshot of a bill before each edit. Bills
+/// are edited in place (same number); the stock ledger gets reversals.
+@DataClassName('RevisionRow')
+class Revisions extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get kind => text()(); // 'sale' | 'purchase'
+  IntColumn get docId => integer()();
+  DateTimeColumn get at => dateTime()();
+  TextColumn get reason => text().withDefault(const Constant(''))();
+  TextColumn get oldTotal => text().map(_r)();
+  TextColumn get newTotal => text().map(_r)();
+
+  /// JSON of the bill as it was before this edit (lines, payments).
+  TextColumn get snapshot => text()();
+}
+
 @DriftDatabase(
   tables: [
     Businesses,
@@ -510,6 +526,7 @@ class SupplierPayments extends Table {
     DebitNotes,
     DebitNoteLines,
     SupplierPayments,
+    Revisions,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -552,7 +569,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
   /// add a column only if it is not there yet.
@@ -578,6 +595,9 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
+      }
+      if (from < 14) {
+        await m.createTable(revisions);
       }
       if (from < 13) {
         await _addColumnIfMissing(m, businesses, businesses.tallyLedgers);

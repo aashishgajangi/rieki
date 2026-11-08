@@ -334,3 +334,17 @@ Shree Sweets Dr 1,575 / Sales Cr 1,500 / Output CGST Cr 37.50 / SGST Cr
 37.50; Surat Oils purchase Cr 930.22 / Purchase Dr 863.55 / Input IGST Dr
 16.67 / Freight Dr 50; Output tax ledgers total 6,084 and Input 153.92 =
 the Excel GST summary.
+
+## R19. Editing a saved bill
+- Sales and purchase bills are edited in place: same id, same invoice / bill
+  number. A snapshot of the old bill (lines, payments, totals, reason) goes to
+  the edit history (Revisions table, schema v14).
+- Stock: the old bill's movements are reversed (append-only ledger, dated at
+  the old bill date), then the new lines move stock again. Cancel, returns and
+  reversal only use movements not already reversed.
+- Payments taken with the bill are cancelled (kept) and replaced by the edit
+  screen's payments; later receipts / supplier payments are untouched.
+- Refused (nothing written): cancelled / reversed bills; bills with returns
+  (credit or debit notes); a sale moved to another financial year (its number
+  belongs to that year); not enough stock; paid more than the bill; unpaid
+  part without a customer / supplier; a purchase whose stock is already used.

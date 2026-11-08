@@ -7,6 +7,7 @@ import '../../data/stock_service.dart';
 import '../../data/store.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/edit_history.dart';
 import '../../widgets/help_texts.dart';
 import '../../widgets/decimal_field.dart';
 import 'purchase_return_editor.dart';
@@ -91,14 +92,52 @@ class PurchaseScreen extends StatelessWidget {
 
 /// New purchase bill with live landed-cost preview.
 class PurchaseEditor extends StatefulWidget {
-  const PurchaseEditor({super.key});
+  /// Edit a saved bill (with its draft from StockService.draftFrom).
+  final int? editBillId;
+  final PurchaseDraft? initial;
+  const PurchaseEditor({super.key, this.editBillId, this.initial});
+
+  /// Opens the editor for a saved bill, or explains why it cannot be edited.
+  static Future<void> openEdit(BuildContext context, RiekiStore store, int billId) async {
+    final why = store.stock.editBlocker(billId);
+    if (why != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(why)));
+      return;
+    }
+    final d = await store.stock.draftFrom(billId);
+    if (!context.mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => PurchaseEditor(editBillId: billId, initial: d),
+      ),
+    );
+  }
+
   @override
   State<PurchaseEditor> createState() => _PurchaseEditorState();
 }
 
 class _PurchaseEditorState extends State<PurchaseEditor> {
-  final draft = PurchaseDraft();
-  final billNo = TextEditingController();
+  late final PurchaseDraft draft = widget.initial ?? PurchaseDraft();
+  late final billNo = TextEditingController(text: draft.billNo);
+
+  /// "Paid in full" in this mode, following the total as lines change.
+  PayMode? _fullMode;
+  bool get editing => widget.editBillId != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final p = draft.paid;
+    if (editing && p != null && p.length == 1) {
+      final b = widget.initial;
+      // Paid in full before the edit → stay paid in full in the same mode.
+      final old = AppScope.read(context).purchaseBills.where((x) => x.id == widget.editBillId).firstOrNull;
+      if (b != null && old != null && p.values.single == old.payable) _fullMode = p.keys.single;
+    }
+  }
+
   String? error;
   bool posting = false;
   int _keySeed = 0;
@@ -125,6 +164,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
     }
     draft.lines.removeWhere((l) => l.itemId == null);
     final warnings = _warnings(store);
+    if (editing) return _saveEdit(store, warnings);
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -137,7 +177,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
             children: [
               for (final w in warnings) Padding(padding: const EdgeInsets.only(bottom: 8), child: Banner2(w)),
               const Text(
-                'Stock is added at the landed cost shown. Posted bills cannot be edited — if something is wrong you can reverse the bill and enter it again.',
+                'Stock is added at the landed cost shown. You can edit the bill later, as long as none of its stock has been used.',
               ),
             ],
           ),
@@ -162,11 +202,62 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
   }
 
   /// Problems worth a second look before posting.
+  Future<void> _saveEdit(RiekiStore store, List<String> warnings) async {
+    final old = store.purchaseBills.firstWhere((b) => b.id == widget.editBillId);
+    final r = store.stock.preview(draft);
+    if (r != null && _fullMode != null) draft.paid = {_fullMode!: r.payable};
+    final reason = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Save changes to this bill?'),
+        content: SizedBox(
+          width: 440,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final w in warnings) Padding(padding: const EdgeInsets.only(bottom: 8), child: Banner2(w)),
+              if (r != null) Text('Total ${inr(old.payable)} → ${inr(r.payable)}'),
+              const SizedBox(height: 6),
+              const Text(
+                'Its stock is replaced at the new landed cost and payments on this bill are updated. '
+                'The old version is kept in the bill\'s edit history.',
+              ),
+              TextField(
+                controller: reason,
+                decoration: const InputDecoration(labelText: 'What changed? (optional)'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Check again')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Save changes')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => posting = true);
+    try {
+      await store.stock.editPurchase(old.id, draft, reason: reason.text.trim());
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.of(context).pop();
+      messenger.showSnackBar(const SnackBar(content: Text('Bill updated')));
+    } catch (e) {
+      setState(() {
+        posting = false;
+        error = e is ArgumentError ? '${e.message}' : '$e';
+      });
+    }
+  }
+
   List<String> _warnings(RiekiStore store) {
     draft.billNo = billNo.text;
     final out = <String>[];
     final dup = store.stock.findDuplicate(draft);
-    if (dup != null) {
+    if (dup != null && dup.id != widget.editBillId) {
       out.add('This looks already entered: bill ${dup.billNo} on ${fmtDate(dup.billDate)} (${inr(dup.payable)}).');
     }
     final e = draft.eInvoice;
@@ -284,9 +375,11 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
   /// How much of this bill is paid now; the rest stays owed to the supplier.
   Widget _paidNow(RiekiStore store, LandedCostResult r) {
     final t = Theme.of(context);
+    if (_fullMode != null) draft.paid = {_fullMode!: r.payable};
     final paid = draft.paid == null ? r.payable : sumOf(draft.paid!.values);
     final credit = r.payable - paid;
     void setFull(PayMode m) => setState(() {
+      _fullMode = m;
       draft.paid = {m: r.payable};
       _payGen++;
     });
@@ -314,6 +407,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
                   label: const Text('Pay later (credit)'),
                   selected: draft.paid != null && paid == zero,
                   onSelected: (_) => setState(() {
+                    _fullMode = null;
                     draft.paid = {};
                     _payGen++;
                   }),
@@ -329,7 +423,10 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
                   value: paid,
                   prefix: '₹',
                   width: 150,
-                  onChanged: (v) => setState(() => draft.paid = {PayMode.cash: v > r.payable ? r.payable : v}),
+                  onChanged: (v) => setState(() {
+                    _fullMode = null;
+                    draft.paid = {PayMode.cash: v > r.payable ? r.payable : v};
+                  }),
                 ),
               ],
             ),
@@ -383,7 +480,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('New purchase'),
+        title: Text(editing ? 'Edit purchase bill' : 'New purchase'),
         actions: [
           IconButton(
             tooltip: 'Scan e-invoice QR',
@@ -395,7 +492,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
             child: FilledButton.icon(
               onPressed: posting ? null : () => _post(store),
               icon: const Icon(Icons.check),
-              label: const Text('Post bill'),
+              label: Text(editing ? 'Save changes' : 'Post bill'),
             ),
           ),
         ],
@@ -882,6 +979,12 @@ class BillDetail extends StatelessWidget {
               icon: const Icon(Icons.assignment_return_outlined),
             ),
           if (!b.reversed && !store.purchaseReturns.hasReturns(billId))
+            IconButton(
+              tooltip: 'Edit bill',
+              onPressed: () => PurchaseEditor.openEdit(context, store, billId),
+              icon: const Icon(Icons.edit_outlined),
+            ),
+          if (!b.reversed && !store.purchaseReturns.hasReturns(billId))
             TextButton.icon(
               icon: const Icon(Icons.undo),
               label: const Text('Reverse'),
@@ -976,6 +1079,7 @@ class BillDetail extends StatelessWidget {
             ),
           if (b.supplierId != null && !b.reversed && store.payables.paidOnBill(billId) < b.payable)
             _kv(context, 'Not yet paid on this bill', inr(b.payable - store.payables.paidOnBill(billId))),
+          EditHistory(kind: 'purchase', docId: billId),
           if (store.purchaseReturns.hasReturns(billId)) ...[
             const Divider(height: 24),
             Text('Returned to supplier (debit notes)', style: t.textTheme.titleSmall),
