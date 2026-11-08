@@ -14,6 +14,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:rieki/features/items/import_items_screen.dart';
+import 'package:rieki/features/purchase/purchase_screen.dart' show PurchaseEditor;
+import 'package:rieki/import/bill_to_draft.dart';
 import 'package:rieki/features/stock/stock_screen.dart' show StockDetail;
 import 'package:rieki/features/suppliers/suppliers_screen.dart' show SupplierLedger;
 import 'package:rieki/features/reports/export_screen.dart';
@@ -348,6 +350,37 @@ void main() {
       await tester.pump(const Duration(milliseconds: 150));
     }
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/06b_supplier_items.png'));
+    await teardown(tester, store);
+  });
+
+  testWidgets('bill read: new items', (tester) async {
+    final store = await pumpApp(tester, size: const Size(400, 860));
+    final words = <BillWord>[
+      for (final (i, line) in [
+        'Delight Distributors',
+        'Invoice No: DD/901   Date: 02/11/2026',
+        'Description          Qty   Unit   Rate     Amount',
+        'Cashew W240 1kg      2     Kgs    780.00   1,560.00',
+        'Butter 500 g         4     Box    260.00   1,040.00',
+        'Maida                10    kg     30.00    300.00',
+        'Total                                      2,900.00',
+      ].indexed)
+        for (final m in RegExp(r'\S+').allMatches(line))
+          BillWord(m[0]!, left: m.start * 10, right: m.end * 10, top: i * 20, bottom: i * 20 + 14),
+    ];
+    final d = billToDraft(store, readBill(words));
+    tester.state<NavigatorState>(find.byType(Navigator).first).push(
+      MaterialPageRoute<void>(builder: (_) => PurchaseEditor(initial: d)),
+    );
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/09b_bill_read.png'));
+    await tester.tap(find.text('Add 2 new items'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/09c_new_items.png'));
     await teardown(tester, store);
   });
 

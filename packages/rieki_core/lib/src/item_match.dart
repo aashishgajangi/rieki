@@ -1,3 +1,7 @@
+import 'bill_reader.dart' show ReadLine;
+import 'num.dart';
+import 'units.dart';
+
 /// Matching the item name printed on a supplier's bill to one of the
 /// business's items (docs R21). Exact remembered names win; otherwise a
 /// word-overlap score, and only a clear winner is suggested.
@@ -64,4 +68,48 @@ K? matchItem<K>(
   // A perfect match (every word, nothing extra) beats any partial one.
   final clear = bestScore - second >= 15 || (bestScore == 100 && second < 100);
   return bestScore >= 60 && clear ? best : null;
+}
+
+/// A new item suggested from a bill line the business does not have yet
+/// (docs R21). The owner reviews it before it is saved.
+class NewItemSuggestion {
+  final String name;
+  final String stockUnit;
+
+  /// "1 Bag = 50 kg" when the bill's unit is a pack and the pack size is
+  /// printed in the name; null otherwise.
+  final (String packUnit, Rational qty)? pack;
+  final Rational? gstRate;
+  final String hsn;
+  const NewItemSuggestion({required this.name, required this.stockUnit, this.pack, this.gstRate, this.hsn = ''});
+}
+
+/// Stock unit and pack conversion from what the bill prints:
+/// - a standard unit ("Kgs", "Ltr", "Nos") is the stock unit;
+/// - a pack unit ("Bag", "Box", "Pkt") with a size in the name
+///   ("Maida 50kg Bag", "Oil 15L") → stock in that size's unit, with
+///   "1 Bag = 50 kg";
+/// - otherwise pieces.
+NewItemSuggestion suggestNewItem(ReadLine l) {
+  final name = l.description.replaceAll(RegExp(r'\s+'), ' ').trim();
+  final printed = l.unit.trim();
+  final std = Units.fromText(printed);
+  final size = RegExp(r'(\d+(?:\.\d+)?)\s*(kg|kgs|g|gm|gms|gram|grams|ltr|litre|liter|l|ml)\b', caseSensitive: false)
+      .allMatches(name)
+      .lastOrNull;
+  if (std != null) {
+    return NewItemSuggestion(name: name, stockUnit: std.code, gstRate: l.gstRate, hsn: l.hsn);
+  }
+  if (size != null) {
+    final u = Units.fromText(size.group(2)!)!;
+    final qty = d(size.group(1)!);
+    return NewItemSuggestion(
+      name: name,
+      stockUnit: u.code,
+      pack: printed.isEmpty || qty <= zero ? null : (printed.toLowerCase().replaceAll('.', ''), qty),
+      gstRate: l.gstRate,
+      hsn: l.hsn,
+    );
+  }
+  return NewItemSuggestion(name: name, stockUnit: 'pcs', gstRate: l.gstRate, hsn: l.hsn);
 }

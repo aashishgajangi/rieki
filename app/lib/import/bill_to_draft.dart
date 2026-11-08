@@ -1,5 +1,7 @@
 import 'package:rieki_core/rieki_core.dart';
 
+import 'package:drift/drift.dart' show Value;
+
 import '../data/db.dart';
 import '../data/stock_service.dart';
 import '../data/store.dart';
@@ -29,6 +31,7 @@ PurchaseDraft billToDraft(RiekiStore store, ReadBill b, {PurchaseDraft? into}) {
     final l = PurchaseLineDraft()
       ..billText = r.description
       ..billUnit = r.unit
+      ..billHsn = r.hsn
       ..qty = r.qty != null && r.qty! > zero ? r.qty! : one
       ..rate = r.rate ?? (r.amount != null && r.qty != null && r.qty! > zero ? r.amount! / r.qty! : null)
       ..discount = r.discount ?? zero
@@ -84,4 +87,78 @@ Future<void> learnAliases(RiekiStore store, PurchaseDraft d) async {
       if (l.billText.trim().isNotEmpty && l.itemId != null) l.billText: l.itemId!,
   };
   if (map.isNotEmpty) await store.db.rememberAliases(d.supplierId, map);
+}
+
+/// Bill lines that have no item yet.
+List<PurchaseLineDraft> unmatchedLines(PurchaseDraft d) =>
+    [for (final l in d.lines) if (l.itemId == null && l.billText.trim().isNotEmpty) l];
+
+/// What the bill suggests for a new item from [l].
+NewItemSuggestion suggestionFor(PurchaseLineDraft l) => suggestNewItem(
+  ReadLine(description: l.billText, unit: l.billUnit, hsn: l.billHsn, gstRate: l.gstFromBill ? l.gstRate : null),
+);
+
+/// The owner's reviewed choice for one new item.
+class NewItemChoice {
+  final PurchaseLineDraft line;
+  String name;
+  String stockUnit;
+  (String, Rational)? pack;
+  Rational gstRate;
+  final String hsn;
+  NewItemChoice(this.line, NewItemSuggestion s, {Rational? defaultGst})
+    : name = s.name,
+      stockUnit = s.stockUnit,
+      pack = s.pack,
+      gstRate = s.gstRate ?? defaultGst ?? di(5),
+      hsn = s.hsn;
+}
+
+/// Creates the chosen items (all or none) and puts them on their bill
+/// lines. A name that already exists (any case) uses that item instead.
+Future<void> createItemsFromBill(RiekiStore store, PurchaseDraft d, List<NewItemChoice> choices) async {
+  final ids = <PurchaseLineDraft, int>{};
+  await store.db.transaction(() async {
+    final made = <String, int>{};
+    for (final c in choices) {
+      final name = c.name.trim();
+      if (name.isEmpty) continue;
+      final key = name.toLowerCase();
+      final existing = store.activeItems.where((i) => i.name.toLowerCase() == key).firstOrNull?.id ?? made[key];
+      if (existing != null) {
+        ids[c.line] = existing;
+        continue;
+      }
+      final pack = c.pack;
+      final id = await store.db.saveItem(
+        ItemsCompanion.insert(
+          name: name,
+          kind: ItemKind.purchased,
+          stockUnit: c.stockUnit,
+          tracking: store.pack.defaultTracking,
+          expiryTracked: Value(store.pack.expiry),
+          gstRate: c.gstRate,
+          hsn: Value(c.hsn),
+        ),
+        [
+          if (pack != null && pack.$1 != c.stockUnit)
+            ItemConversionsCompanion.insert(itemId: 0, fromQty: one, fromUnit: pack.$1, toQty: pack.$2, toUnit: c.stockUnit),
+        ],
+      );
+      made[key] = id;
+      ids[c.line] = id;
+    }
+  });
+  // Wait until the store has the new items and their units.
+  final withPack = {for (final c in choices) if (c.pack != null && ids[c.line] != null) ids[c.line]!};
+  bool loaded() =>
+      ids.values.every((id) => store.item(id) != null) &&
+      withPack.every((id) => store.conversions.any((cv) => cv.itemId == id));
+  for (var i = 0; i < 100 && !loaded(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
+  for (final e in ids.entries) {
+    final it = store.item(e.value);
+    if (it != null) applyItemToBillLine(store, e.key, it, d.date);
+  }
 }

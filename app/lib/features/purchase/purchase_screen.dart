@@ -17,6 +17,7 @@ import '../../widgets/common.dart';
 import '../../widgets/edit_history.dart';
 import '../../widgets/help_texts.dart';
 import '../../widgets/decimal_field.dart';
+import 'new_items_dialog.dart';
 import 'purchase_return_editor.dart';
 import 'qr_scan.dart';
 
@@ -454,6 +455,19 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
     });
   }
 
+  /// Create items for bill lines that have none (docs R21).
+  Future<void> _newItems(RiekiStore store, List<PurchaseLineDraft> lines) async {
+    final choices = await showNewItemsDialog(context, store, lines);
+    if (choices == null || !mounted) return;
+    try {
+      await createItemsFromBill(store, draft, choices);
+    } catch (e) {
+      if (mounted) setState(() => error = 'Items not created: $e');
+      return;
+    }
+    if (mounted) setState(() => error = null);
+  }
+
   Future<String?> _askSupplierName(String gstin, {String? suggested, bool fromQr = true}) {
     final c = TextEditingController(text: suggested ?? '');
     final state = gstStateByCode(gstin.substring(0, 2));
@@ -631,7 +645,12 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
           ],
           if (reading) const Padding(padding: EdgeInsets.only(bottom: 12), child: LinearProgressIndicator()),
           if (draft.readBill != null) ...[
-            _ReadBillCard(b: draft.readBill!, notes: unitNotes(store, draft)),
+            _ReadBillCard(
+              b: draft.readBill!,
+              notes: unitNotes(store, draft),
+              unmatched: unmatchedLines(draft).length,
+              onAddNew: () => _newItems(store, unmatchedLines(draft)),
+            ),
             const SizedBox(height: 12),
           ],
           if (draft.eInvoice == null && draft.readBill == null && _linesEmpty)
@@ -729,6 +748,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
                 landed: previewByLine[l],
                 onChanged: () => setState(() => error = null),
                 onRemove: draft.lines.length > 1 ? () => setState(() => draft.lines.remove(l)) : null,
+                onNewItem: () => _newItems(store, [l]),
               ),
             ),
           Align(
@@ -830,7 +850,9 @@ class _LineCard extends StatelessWidget {
     required this.landed,
     required this.onChanged,
     required this.onRemove,
+    this.onNewItem,
   });
+  final VoidCallback? onNewItem;
 
   @override
   Widget build(BuildContext context) {
@@ -866,6 +888,7 @@ class _LineCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: DropdownMenu<int>(
+                    key: ValueKey('item-${l.itemId}'),
                     initialSelection: l.itemId,
                     expandedInsets: EdgeInsets.zero,
                     enableFilter: true,
@@ -901,6 +924,15 @@ class _LineCard extends StatelessWidget {
                   'On bill: ${l.billText}${l.billUnit.isEmpty ? '' : ' (${l.billUnit})'}'
                   '${l.itemId == null ? ' — choose the item' : ''}',
                   style: t.textTheme.bodySmall?.copyWith(color: l.itemId == null ? RiekiColors.loss : null),
+                ),
+              ),
+            if (l.billText.isNotEmpty && l.itemId == null && onNewItem != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: onNewItem,
+                  icon: const Icon(Icons.add_box_outlined, size: 18),
+                  label: const Text('Add as new item'),
                 ),
               ),
             if (item != null) ...[
@@ -1289,7 +1321,9 @@ class BillDetail extends StatelessWidget {
 class _ReadBillCard extends StatelessWidget {
   final ReadBill b;
   final List<String> notes;
-  const _ReadBillCard({required this.b, required this.notes});
+  final int unmatched;
+  final VoidCallback onAddNew;
+  const _ReadBillCard({required this.b, required this.notes, required this.unmatched, required this.onAddNew});
 
   @override
   Widget build(BuildContext context) {
@@ -1333,6 +1367,22 @@ class _ReadBillCard extends StatelessWidget {
                 ),
               ),
             for (final n in notes) Padding(padding: const EdgeInsets.only(top: 8), child: Banner2(n)),
+            if (unmatched > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text('$unmatched line${unmatched == 1 ? ' is' : 's are'} not one of your items yet.'),
+                    FilledButton.tonalIcon(
+                      onPressed: onAddNew,
+                      icon: const Icon(Icons.add_box_outlined),
+                      label: Text(unmatched == 1 ? 'Add as new item' : 'Add $unmatched new items'),
+                    ),
+                  ],
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(

@@ -222,6 +222,17 @@ TOTAL             1,300.00
     expect(b.checks.where((c) => c.state == CheckState.fail), isEmpty, reason: '${b.checks}');
   });
 
+  test('numbers that are part of the name stay; the serial number goes', () {
+    final b = readBill(page('''
+Sl  Description        Qty   Unit   Rate     Amount
+1   Butter 500 g       4     Box    260.00   1,040.00
+2.  Cashew W240 1kg    2     Kgs    780.00   1,560.00
+    Butter 100 g       1     Box    60.00    60.00
+Total                                        2,660.00
+'''));
+    expect(b.lines.map((l) => l.description), ['Butter 500 g', 'Cashew W240 1kg', 'Butter 100 g']);
+  });
+
   test('blank page', () {
     final b = readBill(const []);
     expect(b.isEmpty, isTrue);

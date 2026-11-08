@@ -393,7 +393,11 @@ _Col? _headerCol(String word) {
 class _Header {
   final int lineIndex;
   final Map<_Col, int> x; // column centre
-  _Header(this.lineIndex, this.x);
+
+  /// Left edge of the first heading right of the description: text that
+  /// ends before it belongs to the description.
+  final int? descLimit;
+  _Header(this.lineIndex, this.x, this.descLimit);
 }
 
 /// A header row needs a description column and at least two of qty, rate,
@@ -403,12 +407,28 @@ _Header? _findHeader(List<BillLine> lines, int from) {
     // Join this line with the next when headings wrap onto two lines.
     final words = [...lines[i].words];
     final cols = <_Col, int>{};
+    final lefts = <_Col, int>{};
+    final otherLefts = <int>[];
     for (final w in words) {
       final c = _headerCol(w.text);
-      if (c != null && c != _Col.other) cols.putIfAbsent(c, () => w.cx);
+      if (c != null && c != _Col.other) {
+        cols.putIfAbsent(c, () => w.cx);
+        lefts.putIfAbsent(c, () => w.left);
+      }
+      // Batch / Exp / Sl headings also bound the description.
+      if (c == _Col.other) otherLefts.add(w.left);
     }
     final strong = [_Col.qty, _Col.rate, _Col.amount, _Col.hsn].where(cols.containsKey).length;
-    if (cols.containsKey(_Col.desc) && strong >= 2) return _Header(i, cols);
+    if (cols.containsKey(_Col.desc) && strong >= 2) {
+      final descX = cols[_Col.desc]!;
+      final right = [
+        for (final e in lefts.entries)
+          if (e.key != _Col.desc && cols[e.key]! > descX) e.value,
+        for (final x in otherLefts)
+          if (x > descX) x,
+      ];
+      return _Header(i, cols, right.isEmpty ? null : right.reduce((a, b) => a < b ? a : b));
+    }
   }
   return null;
 }
@@ -468,6 +488,7 @@ ReadBill readBill(List<BillWord> words, {String? ownGstin}) {
     var i = header.lineIndex + 1;
     var page = lines[header.lineIndex].page;
     var cols = header.x;
+    var descLimit = header.descLimit;
     while (i < lines.length) {
       final l = lines[i];
       if (l.page != page) {
@@ -476,6 +497,7 @@ ReadBill readBill(List<BillWord> words, {String? ownGstin}) {
         if (h2 == null || lines[h2.lineIndex].page != l.page) break;
         page = l.page;
         cols = h2.x;
+        descLimit = h2.descLimit;
         i = h2.lineIndex + 1;
         continue;
       }
@@ -485,7 +507,7 @@ ReadBill readBill(List<BillWord> words, {String? ownGstin}) {
         // "Total" rows that only repeat the qty column end the table too.
         break;
       }
-      final row = _readRow(l, cols);
+      final row = _readRow(l, cols, descLimit);
       if (row != null) {
         items.add(row);
       } else if (items.isNotEmpty && _isTextOnly(l)) {
@@ -715,11 +737,16 @@ DateTime? _firstDate(List<BillLine> lines) {
 }
 
 /// A table row read by column positions, then checked by arithmetic.
-ReadLine? _readRow(BillLine l, Map<_Col, int> cols) {
+ReadLine? _readRow(BillLine l, Map<_Col, int> cols, [int? descLimit]) {
   final byCol = <_Col, List<String>>{};
   final colList = cols.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
   for (final w in l.words) {
-    // Nearest column centre; text left of the first number goes to desc.
+    // Text that ends before the next heading starts is description.
+    if (descLimit != null && w.right <= descLimit + w.height ~/ 2 && parseAmount(w.text) == null && cols.containsKey(_Col.desc)) {
+      byCol.putIfAbsent(_Col.desc, () => []).add(w.text);
+      continue;
+    }
+    // Otherwise the nearest column centre.
     var best = colList.first.key;
     var bestD = 1 << 30;
     for (final c in colList) {
@@ -731,7 +758,13 @@ ReadLine? _readRow(BillLine l, Map<_Col, int> cols) {
     }
     byCol.putIfAbsent(best, () => []).add(w.text);
   }
-  final desc = (byCol[_Col.desc] ?? const []).where((t) => parseAmount(t) == null || t.length > 8).join(' ').trim();
+  // Description words; only a leading serial number ("1", "2.") is dropped —
+  // sizes in the name ("Butter 500 g") stay.
+  final descWords = [...(byCol[_Col.desc] ?? const <String>[])];
+  if (descWords.isNotEmpty && descWords.first == l.words.first.text && RegExp(r'^\d{1,3}\.?$').hasMatch(descWords.first)) {
+    descWords.removeAt(0);
+  }
+  final desc = descWords.join(' ').trim();
   final hsnWords = byCol[_Col.hsn] ?? const <String>[];
   final numbers = <Rational>[
     for (final w in l.words)

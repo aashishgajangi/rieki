@@ -95,6 +95,46 @@ void main() {
     expect(store.stock.findDuplicate(d), isNotNull);
   });
 
+  test('new items from the bill: "Maida 50kg Bag" → kg item with 1 bag = 50 kg; posts correctly', () async {
+    final b = await readBillFile(await invoicePdf(seller, own), 'bill.pdf', ownGstin: own);
+    // Pretend Flour Maida does not exist: archive it.
+    await db.saveItem(ItemsCompanion(id: Value(maida), archived: const Value(true)), [
+      ItemConversionsCompanion.insert(itemId: 0, fromQty: one, fromUnit: 'bag', toQty: di(50), toUnit: 'kg'),
+    ]);
+    await settle();
+    final d = billToDraft(store, b);
+    final un = unmatchedLines(d);
+    expect(un.map((l) => l.billText), ['Maida 50kg Bag']);
+    final c = NewItemChoice(un.single, suggestionFor(un.single));
+    expect((c.name, c.stockUnit, c.pack, c.gstRate, c.hsn), ('Maida 50kg Bag', 'kg', ('bag', di(50)), di(5), '11010000'));
+    c.name = 'Maida';
+    await createItemsFromBill(store, d, [c]);
+    final made = store.activeItems.firstWhere((i) => i.name == 'Maida');
+    expect((made.stockUnit, made.gstRate, made.hsn, made.kind), ('kg', di(5), '11010000', ItemKind.purchased));
+    final line = d.lines.first;
+    expect((line.itemId, line.unit, line.qty, line.rate), (made.id, 'bag', di(10), di(1500)));
+    expect(unmatchedLines(d), isEmpty);
+    expect(store.stock.preview(d)!.payable, b.total);
+    await store.stock.postPurchase(d);
+    await learnAliases(store, d);
+    await settle();
+    expect(store.inventory.onHand('${made.id}'), di(500)); // 10 bags × 50 kg
+    expect(store.inventory.averageCost('${made.id}'), di(30)); // ₹1,500 a bag = ₹30/kg
+    // Next bill: matched to the new item by memory.
+    expect(billToDraft(store, b).lines.first.itemId, made.id);
+  });
+
+  test('new item with a name that exists is not duplicated', () async {
+    final b = await readBillFile(await invoicePdf(seller, own), 'bill.pdf', ownGstin: own);
+    final d = billToDraft(store, b);
+    final c = NewItemChoice(unmatchedLines(d).single, suggestionFor(unmatchedLines(d).single))..name = 'flour maida';
+    final before = store.items.length;
+    await createItemsFromBill(store, d, [c]);
+    await settle();
+    expect(store.items.length, before);
+    expect((d.lines.first.itemId, d.lines.first.unit), (maida, 'bag'));
+  });
+
   test('unknown unit on the bill is pointed out', () async {
     final b = readBill([
       for (final (i, line) in [

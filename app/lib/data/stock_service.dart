@@ -29,6 +29,7 @@ class PurchaseLineDraft {
   /// printed, and whether the GST rate came from the bill.
   String billText = '';
   String billUnit = '';
+  String billHsn = '';
   bool gstFromBill = false;
 }
 
