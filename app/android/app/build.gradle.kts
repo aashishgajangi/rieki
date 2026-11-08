@@ -1,8 +1,17 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Play upload key (app/android/key.properties, not in git).
+val keyProps = Properties().apply {
+    val f = rootProject.file("key.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+val forPlay = System.getenv("RIEKI_PLAY") == "1"
 
 android {
     namespace = "com.gajangi.rieki"
@@ -29,11 +38,23 @@ android {
         versionName = flutter.versionName
     }
 
+    // Play upload key: only for Play Store bundles (tool/build_play.sh sets
+    // RIEKI_PLAY=1). Phone test builds keep the debug key, so the release app
+    // already on the owner's phone can still be updated without losing data.
+    signingConfigs {
+        if (forPlay) {
+            create("play") {
+                storeFile = file(keyProps.getProperty("storeFile") ?: error("app/android/key.properties missing — see docs/06-strategy.md"))
+                storePassword = keyProps.getProperty("storePassword")
+                keyAlias = keyProps.getProperty("keyAlias")
+                keyPassword = keyProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (forPlay) "play" else "debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

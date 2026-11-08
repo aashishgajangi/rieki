@@ -88,6 +88,43 @@ photos/PDFs, all offline.
   - Windows/Linux: licence keys sold from rieki.app (Razorpay).
   - Licence check must work offline (signed licence file, checked locally).
 
+## How Pro is sold and controlled (decided 2026-11-08)
+
+**On Play:** Rieki is a **free app** ("Free · In-app purchases"). Pro is an
+in-app **yearly subscription through Google Play Billing**. During the beta
+everything is unlocked and there is no payment code.
+
+**One Pro per business, on all its devices** (up to 3 devices; more as an
+add-on later), wherever it was bought:
+
+| Bought on | Works on the other devices by |
+|---|---|
+| rieki.app (Razorpay) | A signed **licence file** emailed to the buyer; opened in Rieki on every device, Android included (the Android app must not link to buying outside Play). |
+| Play (Android) | **Sync pairing:** the phone passes Google's signed proof of purchase to the PC, which checks the signature offline; refreshed on every sync, valid ~35 days without one. Or **order number:** owner enters the Google order number on rieki.app and gets a licence file by email. |
+| Microsoft Store | Not used for payment; the Windows app uses the rieki.app licence (Microsoft allows own payments for apps, with no fee). |
+
+**Control without internet:**
+- Android: Rieki asks the Play Store app on the phone (kept fresh by the
+  phone's own connection) and checks Google's purchase signature.
+- Licence file: business name, devices, expiry, signed (e.g. Ed25519) with a
+  private key only Gajangi holds; verified offline with the public key in the
+  app. Editing it breaks the signature. Clock set backwards past dates Rieki
+  has already seen (its own records) is treated as expired.
+- Devices register when pairing, so a 3-device licence can't sync ten PCs.
+
+**When Pro ends:** reminder 30 days before → ~15 days grace with a banner →
+back to Free. **Data is never locked**: every record, report and backup
+stays readable and exportable (GST records must be kept for years). Free
+users who never pay are expected and welcome.
+
+**Fees:** Play keeps 15% on subscriptions; prices shown include GST, which
+Google handles for Play sales in India. Roughly ₹1,400–1,450 net per ₹1,999.
+
+**The only server** is a small web service on rieki.app for payments and
+licences (buyer email, order number, expiry). It never sees business data.
+Offline apps can be cracked by a determined expert; we accept that and keep
+honest buying cheap and easy rather than add online checks.
+
 ## Brand and web
 
 - Name **Rieki** (利益, "profit"), by **Gajangi Technologies**.
@@ -121,7 +158,7 @@ photos/PDFs, all offline.
 ## Release order (next steps)
 
 1. Owner buys **rieki.app**; set up support email.
-2. Play signing key + App Bundle build.
+2. ~~Play signing key + App Bundle build~~ (done 2026-11-08: `tool/build_play.sh`).
 3. Simple rieki.app site: home, privacy policy, terms.
 4. Play listing → closed beta.
 5. Same Wi-Fi sync (with per-device invoice series).

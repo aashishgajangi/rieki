@@ -71,7 +71,15 @@ cd app && GRADLE_OPTS="-Dorg.gradle.configuration-cache=false" flutter build apk
 adb install -r build/app/outputs/flutter-apk/app-release.apk
 ```
 Flutter uses the SDK at ~/Android/Sdk (`flutter config --android-sdk`).
-Release APK is signed with the debug key — fine for testing, not for Play Store.
+Release APK is signed with the debug key — for phones/testing; Play uses tool/build_play.sh.
+
+## Play Store bundle
+`tool/build_play.sh` builds `app-release.aab` signed with the **upload key**
+(`~/.rieki-signing/rieki-upload.jks`, password in the git-ignored
+`app/android/key.properties`) and fails if a network permission sneaks in.
+Only that script signs with the upload key (`RIEKI_PLAY=1`); every other
+build, including APKs for the phones, stays debug-signed, so the installed
+app keeps updating without data loss. Never commit the key or its password.
 
 ## Linux release
 `third_party/pdfrx_engine` is a patched copy (Linux release compiler crash) —
