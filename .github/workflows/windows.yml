@@ -1,0 +1,39 @@
+# Builds the Windows app on GitHub's Windows machines (Flutter can't build
+# Windows apps on Linux). Run it from the Actions tab ("Run workflow") or by
+# pushing a tag like v0.22. Download the zip from the run's "Artifacts".
+name: Windows build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+      - name: Core tests (exact maths)
+        working-directory: packages/rieki_core
+        run: |
+          dart pub get
+          dart test
+      - name: Build
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build windows --release
+      - name: Pack
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path app/pubspec.yaml -Pattern '^version:\s*(\S+)').Matches[0].Groups[1].Value -replace '\+','_'
+          Compress-Archive -Path app/build/windows/x64/runner/Release/* -DestinationPath "Rieki-$v-windows.zip"
+          echo "ZIP=Rieki-$v-windows.zip" >> $env:GITHUB_ENV
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rieki-windows
+          path: ${{ env.ZIP }}
