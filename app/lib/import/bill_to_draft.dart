@@ -36,7 +36,12 @@ PurchaseDraft billToDraft(RiekiStore store, ReadBill b, {PurchaseDraft? into}) {
       ..rate = r.rate ?? (r.amount != null && r.qty != null && r.qty! > zero ? r.amount! / r.qty! : null)
       ..discount = r.discount ?? zero
       ..gstFromBill = r.gstRate != null
-      ..gstRate = r.gstRate ?? zero;
+      ..gstRate = r.gstRate ?? zero
+      ..billQty = r.qty
+      ..billRate = r.rate
+      ..billAmount = r.amount;
+    // A discount as big as the line is a misread, never a real discount.
+    if (l.rate != null && l.discount >= l.qty * l.rate!) l.discount = zero;
     l.itemId = matchItem(r.description, buyable, rememberedForSupplier: remSupplier, rememberedAny: remAny);
     if (l.itemId != null) applyItemToBillLine(store, l, store.item(l.itemId!)!, d.date);
     d.lines.add(l);
@@ -52,6 +57,12 @@ SupplierRow? supplierForBill(RiekiStore store, ReadBill b) {
   if (b.sellerGstin != null) {
     final byGstin = active.where((s) => s.gstin == b.sellerGstin).firstOrNull;
     if (byGstin != null) return byGstin;
+  }
+  // GSTIN unreadable but PAN printed: a GSTIN contains the PAN (characters
+  // 3–12), so a known supplier is found by it.
+  if (b.sellerGstin == null && b.sellerPan != null) {
+    final byPan = active.where((s) => (s.gstin ?? '').length == 15 && s.gstin!.substring(2, 12) == b.sellerPan).toList();
+    if (byPan.length == 1) return byPan.single;
   }
   final name = b.sellerName;
   if (name == null || name.trim().isEmpty) return null;

@@ -31,6 +31,19 @@ class PurchaseLineDraft {
   String billUnit = '';
   String billHsn = '';
   bool gstFromBill = false;
+
+  /// The bill's own figures for this line (qty, rate, amount before GST), to
+  /// compare with what the owner enters.
+  Rational? billQty, billRate, billAmount;
+
+  /// Value of the line as entered, before GST (what the bill calls amount).
+  Rational? get enteredValue {
+    final r = rate;
+    if (r == null) return null;
+    var gross = qty * r;
+    if (rateIncludesTax) gross = gross / (one + pct(gstRate));
+    return gross - discount;
+  }
 }
 
 class PurchaseDraft {

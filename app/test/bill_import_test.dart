@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rieki/data/db.dart';
 import 'package:rieki/data/store.dart';
 import 'package:rieki/import/bill_source.dart';
+import 'package:rieki/data/stock_service.dart';
+import 'package:rieki/features/purchase/purchase_screen.dart';
 import 'package:rieki/import/bill_to_draft.dart';
 import 'package:rieki_core/rieki_core.dart';
 
@@ -177,6 +179,42 @@ void main() {
     await settle();
     final other = readBill(words(['Shree Flour Mills Pune', 'GSTIN $seller', ...memo.skip(2)]), ownGstin: own);
     expect(supplierForBill(store, other)?.id, mill); // by GSTIN, not by the similar name
+  });
+
+  test('GSTIN unreadable: supplier found by PAN; a misread discount never reaches the bill', () async {
+    // The supplier's GSTIN holds the PAN AAACS1234A; the bill shows only the PAN.
+    final b = ReadBill(
+      sellerPan: 'AAACS1234A',
+      billNo: 'X-1',
+      lines: [
+        ReadLine(description: 'Sugar', qty: di(30), unit: 'kg', rate: di(101), discount: di(30330), amount: di(30330), gstRate: di(5)),
+      ],
+    );
+    expect(supplierForBill(store, b)?.id, mill);
+    final d = billToDraft(store, b);
+    expect(d.supplierId, mill);
+    final l = d.lines.single;
+    expect(l.discount, zero); // ₹30,330 off a ₹3,030 line is a misread, dropped
+    expect((l.billQty, l.billRate, l.billAmount), (di(30), di(101), di(30330)));
+    expect(l.enteredValue, di(3030)); // shown against the bill's ₹30,330 for the owner to fix
+  });
+
+  test('a discount bigger than the line: a clear message naming the line', () async {
+    final d = PurchaseDraft()..supplierId = mill;
+    d.lines.single
+      ..itemId = sugar
+      ..unit = 'kg'
+      ..qty = di(30)
+      ..rate = di(101)
+      ..discount = di(30330);
+    Object? err;
+    try {
+      store.stock.preview(d);
+    } catch (e) {
+      err = e;
+    }
+    expect(err, isNotNull);
+    expect(purchaseErrorText(store, d, err!), startsWith('Sugar: the discount ₹30,330.00 is more than the line value ₹3,030.00'));
   });
 
   test('unknown unit on the bill is pointed out', () async {

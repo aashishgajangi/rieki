@@ -23,6 +23,138 @@ List<Row> rows(ReadBill b) => [for (final l in b.lines) (l.qty ?? di(-1), l.rate
 List<BillCheck> fails(ReadBill b) => b.checks.where((c) => c.state == CheckState.fail).toList();
 
 void main() {
+  // Anonymised from two real WhatsApp photos (2026-11-09): names, GSTINs,
+  // PAN and bank details replaced; word positions exactly as the phone read
+  // them. Tally layout with "30- 0 KG" quantities, two rate columns (incl.
+  // and excl. tax), a Gross Amt column, the seller's GSTIN unreadable and the
+  // buyer's GSTIN in the "Consignee"/"Buyer" box.
+  final buyer = '27AABCD1234E1Z${gstinCheckChar('27AABCD1234E1Z')}';
+  test('Tally photo: "30- 0 KG", two rate columns, gross amount, total in words', () {
+    final b = readBill(ocr('''
+Tax@389 Invoice@419 (ORIGINAL@601 FOR@664 RECIPIENT)@691
+Tax@404 Invoice@424
+SHREE@96 Dated@621
+64,@114 APMCROTS@130 Invoice@477 No@516 Way@553 Bil@583 No@599
+ASE1.@119 sECTOR@166 10,@229 ADI26-277121@476 5-Nov-26@622
+FSSAL@95 N@165 1151701700o020@186 Delivery@477 Note@521
+Reference@477 No,@532 &@553 Date@565 Broker@619 Name@662
+GSTININ@96 ABEmait@192 Com@293 RAMESH@624 KUMAR@667 SHAH@731
+State@104 Name@138 Matharashtra,@183 Cdo@265 27@308 Buyer's@478 Order@517 No@551 Dated@624
+Consignee@97 (Ship@161 to)@193
+DEMO@97 FOODS@141 PVT@193 LTD@223 Dispatch@478 Doc@526 No.@550 Delivery@625 Note@669 Date@698
+PLOT@98 NO@138 1@171 AB@181 INDUSTRIAL@247 ESTATE,@330
+HINDUSTAN@99 NAKA@169 CHARKOP,@204 KANDIVALI@267 (E),@327 MUMBAI@347 Dispatched@479 through@539 Destination@621
+FSSAI@106 NO@147 11512008002212@176
+GSTINuIN@103 27AABCD1Z34E12Z@210
+Maharashtra@218 Code@292 :@327 27@334
+DEMO@101 FOODS@144 PVT@195 LTp@224
+PLOT@107 NO@145 ADO@188
+INDUSTRIAL@249 ESTATE,@330
+HINDUSTAN@100 NAKA@170 CHARKOP.@206 KANDIVALLIEL@268 MUMBAI@349
+FSSAI@105 NO:@149 11512008002212@175
+GSTINUIN@100 :@204 $buyer@210
+State@100 Name@136 Maharashtra,@207 Code:27@293
+SI@107 Description@124 of@177 Goods@195 HSN@233 SAC@257 LOT@288 No@315 Quantity@344 Rate@416 Rate@468 per@517 Gross@556 Disc@606 Disc@647 Amount@715
+No@97 (nc@398 of@420 Tax)@430 Amt@556 Amt@651
+1@103 ALMOND@116 08021200@218 30-@340 0@364 KG@374 997.50@414 950.00@472 KG@515 28,500.00@541 28,500.00@719
+BADAM@117
+1@129 BAG@138 TOUCH@169
+2@99 ALMOND@113 O8021200@218 30-@340 0@363 KG@376 1,061.55@409 1,011.00@464 KG@518 30,330.00@544 0.00@670 30,330.00@722
+BADAM@115
+1@131 BAG@136 INDE@167
+58,830@725 00@766
+1.470.75@733
+2.5%@250 @cGST@288
+1,470.75@733
+2.5%@245 sGST@299 0.50@761
+ROUNDING@229 OFF@308
+61,772.00@739
+Total@177 60-@343 0@368 KG@379 E.@763 &0.E@778
+Amount@80 Chargeable@124 (in@185 words)@205
+INR@77 Sixty@112 One@152 Thousand@184 Seven@259 Hundred@305 Seventy@367 Two@424 Only@455
+HSN/SAC@236 Taxable@461 CGST@557 sGST/UTGST@649 Total@769
+Value@468 Rate@533 Amount@573 Rate@645 Amount@690 Tax@750 Amount@775
+58,830.002.50%@465 1,470.75@584 2.50%@642 1,470.75@700 2,941.50@772
+Total@419 58,830.00@460 1,470.75@581
+ords)@162 INR@211 TWo@239 Thousand@273 Nine@347 Hundred@382 Forty@444 One@481 and@513 Fifty@542 paise@576 Only@618
+AN@162 ABCFS1234K@237
+Outstanding@203 Details@283
+:5,74,875.00@227 Dr@317 Company's@458 Bank@524 Details@557
+61,772.00@251 Dr@313 Bank@458 Name@489 DEMO@575 BANK@615
+'''));
+    expect(rows(b), [(di(30), di(950), di(28500)), (di(30), di(1011), di(30330))], reason: '${b.lines}');
+    expect(b.lines.every((l) => l.arithmeticOk && l.discount == null && l.unit == 'kg'), isTrue, reason: '${b.lines}');
+    expect(b.lines.map((l) => l.description), ['ALMOND BADAM 1 BAG TOUCH', 'ALMOND BADAM 1 BAG INDE']);
+    // The only readable GSTIN is the buyer's (in the Consignee/Buyer box):
+    // it must never become the supplier's.
+    expect(b.sellerGstin, isNull);
+    expect(b.sellerPan, 'ABCFS1234K');
+    expect(b.date, DateTime(2026, 11, 5));
+    expect(b.total, di(61772));
+    expect((b.cgst, b.sgst, b.roundOff), (d('1470.75'), d('1470.75'), d('0.50')));
+    expect(fails(b), isEmpty, reason: '${b.checks}');
+  });
+
+  test('photo: rate "1.275 09" (comma and point misread), size in the name, total from words', () {
+    final b = readBill(ocr('''
+NAME@356
+TAX@383 INVOICE@420 Dafed@642
+G-NOV-26@643
+26-27/11786@446 ModefTerms@642 of@724 Psymert@740
+SALES@108 Dellverg@446 Note@497
+MUMBAL@74 400074@133 Reference@445 io@511 &@536 Date@549
+GSTINLUIN@77 27ABCode27@153
+Buyer@66 (B@101 o@134 Destination@646
+Demo@64 Foods@98 Pvt@144 Ltd.@170 Dispatched@446 through@518
+Mumba@64 27AABCD1Z34E@195 1@307 2ZZ@314
+Description@186 of@256 Goods@272 HSN/SAC@459 Quantity@549 Rate@638 Arnount@771
+S@53
+1@68 Chocolate@73 Coated@146 Cashew@201 CDF@263 CA@304 10@336 Kg@357 18062000@450 7.00@552 Kg@588 1.275@640 09@679 Kg@715 8,925.63@795
+CGST@399 223.14@811
+SGST@400 223.14@811
+ROUND@348 OFF@410 0.09@830
+Total@412 7.00@564 Kg@602 9,372.00@805
+hount@27 Chargeable@69 (in@148 words)@168 E&OE@825
+upees@20 Nine@76 Thousand@118 Three@202 Hundred@253 Seventy@327 Two@396 Only@435
+Taxable@391 CGST@528 SGSTUTGST@663 Total@824
+Value@400 Rate@483 Amount@553 Rate@645 Amount@715 Tax@801 Amount@830
+8,9256@404 563250%@442 223.14@586 250%@643 223.@741 14@772 44628@841
+Total:@323 8,925.63@405 223.14@579 223.14@741 446@848 28@874
+Tax@5 Amount@36 (in@91 words)@110 Rupeos@183 Four@249 Hundred@292 Forty@368 Six@414 and@444 Twenty@478 Elght@542 paise@590 Only@638
+Companys@11 PAN@89 AAKFRO980Q@220
+'''));
+    expect(rows(b), [(di(7), d('1275.09'), d('8925.63'))], reason: '${b.lines}');
+    expect(b.lines.single.description, 'Chocolate Coated Cashew CDF CA 10 Kg');
+    expect(b.lines.single.unit, 'kg');
+    expect(b.lines.single.arithmeticOk, isTrue);
+    expect(b.sellerGstin, isNull);
+    expect(b.sellerPan, 'AAKFR0980Q');
+    expect(b.billNo, '26-27/11786');
+    expect(b.date, DateTime(2026, 11, 6));
+    expect(b.total, di(9372));
+    expect((b.cgst, b.sgst), (d('223.14'), d('223.14')));
+    expect(fails(b), isEmpty, reason: '${b.checks}');
+  });
+
+  test('amounts in words (Indian), with OCR slips', () {
+    expect(parseAmountInWords('INR Sixty One Thousand Seven Hundred Seventy Two Only'), di(61772));
+    expect(parseAmountInWords('Rupeos Four Hundred Forty Six and Twenty Elght paise Only'), d('446.28'));
+    expect(parseAmountInWords('upees Nine Thousand Three Hundred Seventy Two Only'), di(9372));
+    expect(parseAmountInWords('Rupees Two Lakh Five Thousand and Fifty Paise Only'), d('205000.50'));
+    expect(parseAmountInWords('One Crore Twenty Lakhs Only'), di(12000000));
+    expect(parseAmountInWords('Rupees One Hundred and Five Only'), di(105));
+    expect(parseAmountInWords('We hereby certify that the goods are as described'), isNull);
+    expect(parseAmountInWords('Total 58,830.00 Only'), isNull);
+  });
+
+  test('a tiny line amount needs a close match (1 × 10 is not 9)', () {
+    final b = readBill(ocr('''
+Item@100 Qty@500 Rate@600 Amount@700
+Pins@100 1@500 10.00@600 9.00@700
+'''));
+    expect(b.lines.single.arithmeticOk, isFalse, reason: '${b.lines}');
+  });
+
   test('splitting glued cells', () {
     List<String> split(String s) => splitGlued(BillWord(s, left: 0, right: s.length * 10, top: 0, bottom: 10)).map((w) => w.text).toList();
     expect(split('Nos2,100.00'), ['Nos', '2,100.00']);

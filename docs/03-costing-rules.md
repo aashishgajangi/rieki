@@ -395,7 +395,8 @@ Nothing is posted without the owner reviewing every field.
   below it (boxed layouts). Dates are read day-first (05/10/2026 = 5 Oct).
 - **Item rows**: columns from the table heading (Description, HSN, Qty,
   Unit/per, Rate, Disc, GST %, Amount); a row is checked with
-  **qty × rate − discount = amount (within ₹1)**. If the columns don't add
+  **qty × rate − discount = amount** (within ₹1 on big lines, but only
+  0.2% of the amount and at least 5 paise on small ones: 1 × 10 is not 9). If the columns don't add
   up but another combination of the row's numbers does, that one is used
   and the line is still marked as checked; otherwise the line is flagged.
   Without a recognisable heading, any line whose numbers multiply out is an
@@ -407,6 +408,30 @@ Nothing is posted without the owner reviewing every field.
   (±₹1, or ±5 paise when a round-off is printed); CGST = SGST.
 - Amounts: Indian (1,23,456.50) or Western grouping; "(-)0.40" is negative;
   ₹, Rs., /- ignored. "12,34" is rejected as malformed.
+- **Added 2026-11-09 (real photos):**
+  - Two rate columns (incl. and excl. tax): the one that makes qty × rate =
+    amount is used. A "Gross Amt" column is the value before discount
+    (discount = gross − amount). A discount as big as the amount is a
+    misread and is dropped — never posted.
+  - Tally quantities "30- 0 KG" mean 30 kg. The serial number and sizes in
+    the item name ("10 Kg") are not used as qty/rate. Garbled numbers such
+    as "1.275 09" (₹1,275.09) are tried only when arithmetic then confirms
+    exactly one reading. A short note under an item ("1 BAG TOUCH") joins
+    its description.
+  - **Amount in words** ("Rupees Nine Thousand Three Hundred Seventy Two
+    Only", lakh/crore, paise; one OCR slip per word allowed): becomes the
+    bill total when the same figure is printed or the bill adds up to it;
+    "Tax Amount (in words)" corrects CGST/SGST (or IGST) the same way. A
+    round-off printed without its figure is the remainder under ₹1.
+  - The **supplier's GSTIN is never one printed in the buyer's box** ("Bill
+    to", "Buyer", "Consignee", "Ship to"; not "Buyer's Order No"), even when
+    the seller's own GSTIN is unreadable. The seller's **PAN** (labelled
+    "PAN") is read; a known supplier whose GSTIN contains it is matched.
+  - Bill number by financial-year form ("26-27/11786") when its label is not
+    read; OCR look-alikes in the day of a date ("G-NOV-26" → 6 Nov).
+  - In the app, each line read from a bill shows the bill's own figures
+    ("Bill says: 30 kg × ₹1,011.00 = ₹30,330.00") and turns red when the line
+    as entered no longer matches.
 
 ## R22. Stock classes and stock audit
 

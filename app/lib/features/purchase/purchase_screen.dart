@@ -204,7 +204,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
     } catch (e) {
       setState(() {
         posting = false;
-        error = e is ArgumentError ? '${e.message}' : '$e';
+        error = purchaseErrorText(store, draft, e);
       });
     }
   }
@@ -256,7 +256,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
     } catch (e) {
       setState(() {
         posting = false;
-        error = e is ArgumentError ? '${e.message}' : '$e';
+        error = purchaseErrorText(store, draft, e);
       });
     }
   }
@@ -633,7 +633,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
     try {
       preview = store.stock.preview(draft);
     } catch (e) {
-      previewError = e is UnitConversionError ? 'Unit problem: ${e.message}' : '$e';
+      previewError = e is UnitConversionError ? 'Unit problem: ${e.message}' : purchaseErrorText(store, draft, e);
     }
     final previewByLine = <PurchaseLineDraft, LandedLine>{};
     if (preview != null) {
@@ -961,6 +961,7 @@ class _LineCard extends StatelessWidget {
                   style: t.textTheme.bodySmall?.copyWith(color: l.itemId == null ? RiekiColors.loss : null),
                 ),
               ),
+            if (l.billAmount != null) _BillFigures(l),
             if (l.billText.isNotEmpty && l.itemId == null && onNewItem != null)
               Align(
                 alignment: Alignment.centerLeft,
@@ -1482,6 +1483,49 @@ class _EInvoiceCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+/// A purchase problem in the owner's words, naming the line.
+String purchaseErrorText(RiekiStore store, PurchaseDraft d, Object e) {
+  final msg = e is ArgumentError ? '${e.message}' : '$e';
+  if (msg.startsWith('discount exceeds value')) {
+    for (final l in d.lines) {
+      final v = l.enteredValue;
+      if (v != null && v < zero) {
+        final name = l.itemId == null ? (l.billText.isEmpty ? 'A line' : l.billText) : store.item(l.itemId!)?.name ?? 'A line';
+        return '$name: the discount ${inr(l.discount)} is more than the line value ${inr(v + l.discount)}. '
+            'Check the quantity, rate and discount against the bill.';
+      }
+    }
+    return 'A line\'s discount is more than its value. Check the quantity, rate and discount against the bill.';
+  }
+  return msg;
+}
+
+/// The bill's own figures for a line read from a photo/PDF, and whether the
+/// line as entered still matches them.
+class _BillFigures extends StatelessWidget {
+  final PurchaseLineDraft l;
+  const _BillFigures(this.l);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final unit = l.billUnit.isEmpty ? '' : ' ${l.billUnit}';
+    final figures = l.billQty != null && l.billRate != null
+        ? '${qtyText(l.billQty!)}$unit × ${inr(l.billRate!)} = ${inr(l.billAmount!)}'
+        : 'amount ${inr(l.billAmount!)}';
+    final now = l.enteredValue;
+    final differs = now != null && (now - l.billAmount!).abs() > one;
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Text(
+        'Bill says: $figures${differs ? ' — you entered ${inr(now)}, check it' : ''}',
+        style: t.textTheme.bodySmall?.copyWith(color: differs ? RiekiColors.loss : t.colorScheme.onSurfaceVariant),
       ),
     );
   }

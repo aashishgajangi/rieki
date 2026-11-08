@@ -78,6 +78,11 @@ class ReadBill {
 
   /// Seller's phone (from the seller's block, above "Bill to"/buyer).
   final String? sellerPhone;
+
+  /// Seller's PAN (printed as "PAN" / "Company's PAN"). A GSTIN contains
+  /// the PAN, so a known supplier can be found by it when the GSTIN itself
+  /// is unreadable.
+  final String? sellerPan;
   final String billNo;
   final DateTime? date;
   final Rational? taxable;
@@ -91,6 +96,7 @@ class ReadBill {
     this.buyerGstin,
     this.sellerName,
     this.sellerPhone,
+    this.sellerPan,
     this.billNo = '',
     this.date,
     this.taxable,
@@ -110,6 +116,7 @@ class ReadBill {
     buyerGstin: buyerGstin,
     sellerName: sellerName,
     sellerPhone: sellerPhone,
+    sellerPan: sellerPan,
     billNo: billNo,
     date: date,
     taxable: taxable,
@@ -390,7 +397,125 @@ DateTime? parseBillDate(String text) {
     final r = make(int.parse(m.group(3)!), mo, int.parse(m.group(1)!));
     if (r != null) return r;
   }
+  // OCR look-alikes in the day: "G-NOV-26" (6), "S-Oct-26" (5), "l1-Nov" (11).
+  for (final m in RegExp(r'(?<![\dA-Za-z])([\dGSOIlBZ]{1,2})[-/.]([A-Za-z0][A-Za-z0][A-Za-z])[A-Za-z]*[-/.](\d{4}|\d{2})(?!\d)')
+      .allMatches(s)) {
+    final day = m.group(1)!.split('').map((c) => const {'G': '6', 'S': '5', 'O': '0', 'I': '1', 'l': '1', 'B': '8', 'Z': '2'}[c] ?? c).join();
+    final mo = _months[m.group(2)!.toLowerCase().replaceAll('0', 'o')];
+    if (mo == null) continue;
+    final r = make(int.parse(m.group(3)!), mo, int.parse(day));
+    if (r != null) return r;
+  }
   return null;
+}
+
+// -------------------------------------------------------- amount in words
+
+const _wordNum = {
+  'zero': 0, 'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5, 'six': 6, 'seven': 7, 'eight': 8, 'nine': 9,
+  'ten': 10, 'eleven': 11, 'twelve': 12, 'thirteen': 13, 'fourteen': 14, 'fifteen': 15, 'sixteen': 16,
+  'seventeen': 17, 'eighteen': 18, 'nineteen': 19, 'twenty': 20, 'thirty': 30, 'forty': 40, 'fourty': 40,
+  'fifty': 50, 'sixty': 60, 'seventy': 70, 'eighty': 80, 'ninety': 90,
+};
+const _wordScale = {'hundred': 100, 'thousand': 1000, 'lakh': 100000, 'lakhs': 100000, 'lac': 100000, 'lacs': 100000, 'crore': 10000000, 'crores': 10000000};
+const _wordOther = {'and', 'only', 'paise', 'paisa', 'rupees', 'rupee', 'inr', 'rs'};
+
+int _edits(String a, String b) {
+  if ((a.length - b.length).abs() > 1) return 2;
+  var prev = List<int>.generate(b.length + 1, (i) => i);
+  for (var i = 1; i <= a.length; i++) {
+    final cur = [i, ...List<int>.filled(b.length, 0)];
+    for (var j = 1; j <= b.length; j++) {
+      final cost = a[i - 1] == b[j - 1] ? 0 : 1;
+      cur[j] = [prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost].reduce((x, y) => x < y ? x : y);
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/// The word a token stands for, allowing one OCR slip in words of 4+ letters
+/// ("Elght" → eight, "Rupeos" → rupees). Null if unknown or ambiguous.
+String? _numberWord(String token) {
+  final t = token.toLowerCase();
+  final vocab = [..._wordNum.keys, ..._wordScale.keys, ..._wordOther];
+  if (vocab.contains(t)) return t;
+  if (t.length < 4) return null;
+  final near = vocab.where((v) => v.length >= 4 && _edits(t, v) <= 1).toSet();
+  return near.length == 1 ? near.single : null;
+}
+
+int _wordsValue(List<String> ws) {
+  var total = 0, current = 0;
+  for (final w in ws) {
+    final n = _wordNum[w];
+    if (n != null) {
+      current += n;
+      continue;
+    }
+    final sc = _wordScale[w];
+    if (sc == 100) {
+      current = (current == 0 ? 1 : current) * 100;
+    } else if (sc != null) {
+      total += (current == 0 ? 1 : current) * sc;
+      current = 0;
+    }
+  }
+  return total + current;
+}
+
+/// An amount written in words on Indian bills: "Rupees Sixty One Thousand
+/// Seven Hundred Seventy Two and Fifty Paise Only" → 61772.50. Lakh and crore
+/// understood. Needs number words ending with "Only"; null otherwise.
+Rational? parseAmountInWords(String text) {
+  final raw = text.split(RegExp(r'[^A-Za-z]+')).where((t) => t.isNotEmpty).toList();
+  final ws = [for (final t in raw) _numberWord(t)];
+  final first = ws.indexWhere((w) => w != null && (_wordNum.containsKey(w) || _wordScale.containsKey(w)));
+  final only = ws.lastIndexOf('only');
+  if (first < 0 || only <= first) return null;
+  final body = <String>[];
+  for (var i = first; i < only; i++) {
+    final w = ws[i];
+    if (w == null) return null; // a word that is not part of an amount
+    body.add(w);
+  }
+  final p = body.indexWhere((w) => w == 'paise' || w == 'paisa');
+  var rupees = body, paise = <String>[];
+  if (p >= 0) {
+    final and = body.sublist(0, p).lastIndexOf('and');
+    rupees = and < 0 ? <String>[] : body.sublist(0, and);
+    paise = body.sublist(and < 0 ? 0 : and + 1, p);
+  }
+  final r = _wordsValue(rupees), ps = _wordsValue(paise);
+  if (ps >= 100 || (r == 0 && ps == 0)) return null;
+  return di(r) + di(ps) / hundred;
+}
+
+// ------------------------------------------------------------------ PAN
+
+/// A PAN in [token] (5 letters, 4 digits, 1 letter; 4th letter the holder
+/// type), fixing OCR look-alikes where the layout says digit or letter.
+String? _pan(String token) {
+  final t = token.toUpperCase().replaceAll(RegExp(r'[^0-9A-Z]'), '');
+  if (t.length != 10) return null;
+  final b = StringBuffer();
+  for (var i = 0; i < 10; i++) {
+    final c = t[i];
+    final wantDigit = i >= 5 && i <= 8;
+    if (wantDigit && !_isDigit(c)) {
+      final f = _toDigit[c];
+      if (f == null) return null;
+      b.write(f);
+    } else if (!wantDigit && _isDigit(c)) {
+      final f = _toLetter[c];
+      if (f == null) return null;
+      b.write(f);
+    } else {
+      b.write(c);
+    }
+  }
+  final p = b.toString();
+  return 'PCHFATBLJG'.contains(p[3]) ? p : null;
 }
 
 // --------------------------------------------------------------- GSTIN
@@ -459,7 +584,7 @@ bool _isDigit(String c) => c.codeUnitAt(0) >= 48 && c.codeUnitAt(0) <= 57;
 
 // ------------------------------------------------------------- reading
 
-enum _Col { desc, hsn, qty, unit, rate, disc, gst, amount, other }
+enum _Col { desc, hsn, qty, unit, rate, gross, disc, gst, amount, other }
 
 String _norm(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z%]'), '');
 
@@ -475,20 +600,26 @@ _Col? _headerCol(String word) {
   if (const ['uom', 'unit', 'per', 'units'].contains(w)) return _Col.unit;
   if (const ['rate', 'price', 'unitprice', 'mrp', 'rateper'].contains(w)) return _Col.rate;
   if (w.startsWith('disc')) return _Col.disc;
+  if (w == 'gross' || w == 'grossamt' || w == 'grossamount') return _Col.gross;
   if (w == 'gst' || w == 'gst%' || w == 'tax%' || w == 'taxrate' || w == 'gstrate' || w == '%') return _Col.gst;
   if (const ['amount', 'value', 'taxablevalue', 'taxable', 'amt', 'total'].contains(w)) return _Col.amount;
+  // OCR slips in "Amount": "Arnount", "Amounl", "Arnt".
+  if (RegExp(r'^a(m|rn)[a-z]{1,4}t$').hasMatch(w) || w == 'amounl') return _Col.amount;
   if (const ['sl', 'sr', 'sno', 'srno', 'slno', 'no', '#', 'batch', 'exp', 'expiry', 'mfg'].contains(w)) return _Col.other;
   return null;
 }
 
 class _Header {
   final int lineIndex;
-  final Map<_Col, int> x; // column centre
+  final Map<_Col, int> x; // column centre (first heading of each kind)
+
+  /// Every heading's centre, including a second "Rate" (incl. / excl. tax).
+  final List<(_Col, int)> all;
 
   /// Left edge of the first heading right of the description: text that
   /// ends before it belongs to the description.
   final int? descLimit;
-  _Header(this.lineIndex, this.x, this.descLimit);
+  _Header(this.lineIndex, this.x, this.all, this.descLimit);
 }
 
 /// A header row needs a description column and at least two of qty, rate,
@@ -500,11 +631,13 @@ _Header? _findHeader(List<BillLine> lines, int from) {
     final cols = <_Col, int>{};
     final lefts = <_Col, int>{};
     final otherLefts = <int>[];
+    final all = <(_Col, int)>[];
     for (final w in words) {
       final c = _headerCol(w.text);
       if (c != null && c != _Col.other) {
         cols.putIfAbsent(c, () => w.cx);
         lefts.putIfAbsent(c, () => w.left);
+        all.add((c, w.cx));
       }
       // Batch / Exp / Sl headings also bound the description.
       if (c == _Col.other) otherLefts.add(w.left);
@@ -518,7 +651,7 @@ _Header? _findHeader(List<BillLine> lines, int from) {
         for (final x in otherLefts)
           if (x > descX) x,
       ];
-      return _Header(i, cols, right.isEmpty ? null : right.reduce((a, b) => a < b ? a : b));
+      return _Header(i, cols, all, right.isEmpty ? null : right.reduce((a, b) => a < b ? a : b));
     }
   }
   return null;
@@ -536,11 +669,32 @@ ReadBill readBill(List<BillWord> words, {String? ownGstin}) {
   if (lines.isEmpty) return const ReadBill(checks: [BillCheck('No text found on the bill', CheckState.fail)]);
   final allText = lines.map((l) => l.text).join('\n');
 
-  // GSTINs: the seller is the first one that is not ours.
+  // GSTINs: the seller is the first one that is not ours and not printed in
+  // the buyer's box ("Bill to", "Buyer", "Consignee", "Ship to") — when the
+  // seller's own GSTIN is unreadable, the buyer's must not take its place.
   final gstins = findGstins(allText);
   final own = ownGstin?.toUpperCase();
-  final seller = gstins.where((g) => g != own).firstOrNull;
-  final buyer = own != null && gstins.contains(own) ? own : gstins.where((g) => g != seller).firstOrNull;
+  final inBuyerBox = _buyerBoxGstins(lines);
+  final seller = gstins.where((g) => g != own && !inBuyerBox.contains(g)).firstOrNull;
+  final buyer = own != null && gstins.contains(own)
+      ? own
+      : inBuyerBox.firstOrNull ?? gstins.where((g) => g != seller).firstOrNull;
+
+  // Seller's PAN, labelled "PAN" (or "AN" with the P cut off); never the
+  // buyer's (inside the buyer's GSTIN).
+  String? sellerPan;
+  for (final l in lines) {
+    if (!l.words.any((w) => RegExp(r'^p?an[:.]?$|^panno[:.]?$', caseSensitive: false).hasMatch(w.text))) continue;
+    for (final w in l.words) {
+      final p = _pan(w.text);
+      if (p != null && (buyer == null || buyer.substring(2, 12) != p)) {
+        sellerPan = p;
+        break;
+      }
+    }
+    if (sellerPan != null) break;
+  }
+  if (seller != null) sellerPan ??= seller.substring(2, 12);
 
   // Seller name: first line on page 1 above the seller GSTIN that is not a
   // heading like "Tax Invoice".
@@ -556,7 +710,8 @@ ReadBill readBill(List<BillWord> words, {String? ownGstin}) {
         .hasMatch(t)) {
       continue;
     }
-    if (parseAmount(t) != null || RegExp(r'^\d').hasMatch(t)) continue;
+    if (parseAmount(t) != null || RegExp(r'^\d').hasMatch(t) || parseBillDate(t) != null) continue;
+    if (RegExp(r'^(name|m/?s\.?|to)$', caseSensitive: false).hasMatch(t)) continue;
     sellerName = t;
     break;
   }
@@ -579,6 +734,7 @@ ReadBill readBill(List<BillWord> words, {String? ownGstin}) {
         RegExp(r'\b(invoice|inv|bill|voucher|memo)\s*(no|number|#)\b\.?|\binvoice\s*#', caseSensitive: false),
         (s) => RegExp(r'\d').hasMatch(s) && parseBillDate(s) == null && s.length <= 30 ? s : null,
       ) ??
+      _fyNumber(firstPage) ??
       '';
   final date = _labelledDate(lines) ?? _firstDate(firstPage);
 
@@ -590,6 +746,7 @@ ReadBill readBill(List<BillWord> words, {String? ownGstin}) {
     var i = header.lineIndex + 1;
     var page = lines[header.lineIndex].page;
     var cols = header.x;
+    var all = header.all;
     var descLimit = header.descLimit;
     while (i < lines.length) {
       final l = lines[i];
@@ -599,6 +756,7 @@ ReadBill readBill(List<BillWord> words, {String? ownGstin}) {
         if (h2 == null || lines[h2.lineIndex].page != l.page) break;
         page = l.page;
         cols = h2.x;
+        all = h2.all;
         descLimit = h2.descLimit;
         i = h2.lineIndex + 1;
         continue;
@@ -609,10 +767,10 @@ ReadBill readBill(List<BillWord> words, {String? ownGstin}) {
         // "Total" rows that only repeat the qty column end the table too.
         break;
       }
-      final row = _readRow(l, cols, descLimit);
+      final row = _readRow(l, cols, descLimit, all);
       if (row != null) {
         items.add(row);
-      } else if (items.isNotEmpty && _isTextOnly(l)) {
+      } else if (items.isNotEmpty && (_isTextOnly(l) || _isItemNote(l, descLimit))) {
         // Wrapped description → append to the item above.
         final last = items.removeLast();
         items.add(_withDescription(last, '${last.description} $t'));
@@ -652,15 +810,64 @@ ReadBill readBill(List<BillWord> words, {String? ownGstin}) {
   }
 
   final taxable = amountAfter(RegExp(r'taxable\s*(value|amount|amt)?|sub\s*-?\s*total', caseSensitive: false));
-  final cgst = amountAfter(RegExp(r'\bc\.?\s*gst\b|central\s*tax', caseSensitive: false));
-  final sgst = amountAfter(RegExp(r'\b(s|u)\.?\s*gst\b|state\s*tax|ut\s*tax', caseSensitive: false));
-  final igst = amountAfter(RegExp(r'\bi\.?\s*gst\b|integrated\s*tax', caseSensitive: false));
-  final roundOff = amountAfter(RegExp(r'round(ed|ing)?\s*(off|-?\s*off)?|r\/off', caseSensitive: false));
+  var cgst = amountAfter(RegExp(r'\bc\.?\s*gst\b|central\s*tax', caseSensitive: false));
+  var sgst = amountAfter(RegExp(r'\b(s|u)\.?\s*gst\b|state\s*tax|ut\s*tax', caseSensitive: false));
+  var igst = amountAfter(RegExp(r'\bi\.?\s*gst\b|integrated\s*tax', caseSensitive: false));
+  var roundOff = amountAfter(RegExp(r'round(ed|ing)?\s*(off|-?\s*off)?|r\/off', caseSensitive: false));
   var total = amountAfter(
     RegExp(r'grand\s*total|invoice\s*(total|value|amount)|total\s*(invoice\s*)?(amount|value)|net\s*(amount|payable|total)|amount\s*payable|bill\s*amount',
         caseSensitive: false),
   );
   total ??= amountAfter(RegExp(r'^\s*total\b', caseSensitive: false), last: true);
+
+  // Amounts written in words ("Amount Chargeable (in words)", "Tax Amount
+  // (in words)") — OCR rarely garbles a whole word, so these are the
+  // strongest evidence on a photo. Used only when they agree with the bill.
+  final itemsSum = items.fold<Rational?>(zero, (s, l) => s == null || l.amount == null ? null : s + l.amount!);
+  final printed = {for (final l in lines) for (final w in l.words) ?parseAmount(w.text)};
+  final inWords = <(Rational, bool)>[]; // value, labelled as tax
+  for (var i = 0; i < lines.length; i++) {
+    final v = parseAmountInWords(lines[i].text);
+    if (v == null) continue;
+    final ctx = '${i > 0 ? lines[i - 1].text : ''} ${lines[i].text}'.toLowerCase();
+    inWords.add((v, RegExp(r'\btax\b').hasMatch(ctx) && !RegExp(r'chargeable|invoice\s*(total|value)').hasMatch(ctx)));
+  }
+  Rational? totalWords, taxWords;
+  final untaxed = inWords.where((e) => !e.$2).map((e) => e.$1).toList();
+  if (untaxed.isNotEmpty) totalWords = untaxed.reduce((a, b) => a > b ? a : b);
+  taxWords = inWords.where((e) => e.$2).map((e) => e.$1).firstOrNull ??
+      untaxed.where((v) => totalWords != null && v * di(2) < totalWords).firstOrNull;
+  final baseGuess = taxable ?? (itemsSum != null && itemsSum > zero ? itemsSum : null);
+  var usedWords = false;
+  if (totalWords != null && totalWords != total) {
+    // Trust the words when the same figure is printed, or the bill adds up to it.
+    final readTax = (cgst ?? zero) + (sgst ?? zero) + (igst ?? zero);
+    final addsUp = baseGuess != null && (_close(baseGuess + (taxWords ?? readTax), totalWords, one));
+    if (printed.contains(totalWords) || addsUp) {
+      total = totalWords;
+      usedWords = true;
+    }
+  }
+  if (taxWords != null && total != null && baseGuess != null && _close(baseGuess + taxWords, total, one)) {
+    final readTax = (cgst ?? zero) + (sgst ?? zero) + (igst ?? zero);
+    if (!_close(readTax, taxWords, d('0.05'))) {
+      final igstBill = RegExp(r'\bi\.?\s*gst\b|integrated', caseSensitive: false).hasMatch(allText) &&
+          !RegExp(r'\bc\.?\s*gst\b|central', caseSensitive: false).hasMatch(allText);
+      if (igstBill) {
+        igst = taxWords;
+        cgst = sgst = null;
+      } else {
+        cgst = sgst = roundTo(taxWords / di(2), 2);
+        igst = null;
+      }
+      usedWords = true;
+    }
+  }
+  // Round-off printed without its figure: what is left, if under ₹1.
+  if (roundOff == null && total != null && baseGuess != null) {
+    final rest = total - baseGuess - ((cgst ?? zero) + (sgst ?? zero) + (igst ?? zero));
+    if (rest != zero && rest.abs() < one) roundOff = rest;
+  }
 
   // GST rate per line when the table has no GST column: from the totals.
   final linesSum = items.fold<Rational?>(zero, (s, l) => s == null || l.amount == null ? null : s + l.amount!);
@@ -724,12 +931,14 @@ ReadBill readBill(List<BillWord> words, {String? ownGstin}) {
   if (cgst != null && sgst != null && cgst != sgst) {
     checks.add(BillCheck('CGST ${fixed(cgst, 2)} and SGST ${fixed(sgst, 2)} differ', CheckState.warn));
   }
+  if (usedWords) checks.add(BillCheck('Total confirmed by the amount in words (${fixed(total!, 2)})', CheckState.ok));
 
   return ReadBill(
     sellerGstin: seller,
     buyerGstin: buyer,
     sellerName: sellerName,
     sellerPhone: sellerPhone,
+    sellerPan: sellerPan,
     billNo: billNo,
     date: date,
     taxable: taxable,
@@ -743,7 +952,56 @@ ReadBill readBill(List<BillWord> words, {String? ownGstin}) {
   );
 }
 
+/// GSTINs printed in the buyer's box: below (or right of) a "Bill to",
+/// "Buyer", "Consignee", "Ship to" label, in that label's column, above the
+/// item table. "Buyer's Order No" is not a buyer box.
+Set<String> _buyerBoxGstins(List<BillLine> lines) {
+  final out = <String>{};
+  final label = RegExp(r"consignee|buyer(?!'?s?\s*order)|bill(ed)?\s*to|ship(ped)?\s*to|\bcustomer\b|\bparty\b", caseSensitive: false);
+  final header = _findHeader(lines, 0)?.lineIndex ?? lines.length;
+  final pageLeft = lines.expand((l) => l.words).map((w) => w.left).fold<int>(1 << 30, (a, b) => a < b ? a : b);
+  final pageRight = lines.expand((l) => l.words).map((w) => w.right).fold<int>(0, (a, b) => a > b ? a : b);
+  final half = (pageRight - pageLeft) ~/ 2;
+  for (var i = 0; i < header && i < lines.length; i++) {
+    final m = label.firstMatch(lines[i].text);
+    if (m == null) continue;
+    final lw = lines[i].words.firstWhere(
+      (w) => label.hasMatch(w.text) || m.group(0)!.toLowerCase().startsWith(w.text.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '')),
+      orElse: () => lines[i].words.first,
+    );
+    for (var j = i; j < header && j < lines.length; j++) {
+      for (final seg in segments(lines[j])) {
+        final left = seg.first.left;
+        if (left < lw.left - 2 * lw.height || left > lw.left + half) continue;
+        if (j == i && seg.last.right < lw.left) continue;
+        out.addAll(findGstins(seg.map((w) => w.text).join(' ')));
+      }
+    }
+  }
+  return out;
+}
+
+/// A bill number in financial-year form when its label was not read:
+/// "26-27/11786", "AD/26-27/7121" (second year = first + 1).
+String? _fyNumber(List<BillLine> lines) {
+  for (final l in lines.take(25)) {
+    for (final w in l.words) {
+      final m = RegExp(r'^(?:[A-Za-z]{1,6}/)?(\d{2})-(\d{2})/[A-Za-z0-9-]*\d$').firstMatch(w.text);
+      if (m != null && int.parse(m.group(2)!) == int.parse(m.group(1)!) + 1) return w.text;
+    }
+  }
+  return null;
+}
+
 bool _close(Rational a, Rational b, Rational tol) => (a - b).abs() <= tol;
+
+/// qty × rate (− discount) against a printed line amount: up to ₹1 for
+/// rounding on big lines, but only paise on small ones (1 × 10 is not 9).
+bool _lineClose(Rational value, Rational amount) {
+  final pct = amount.abs() * d('0.002');
+  final tol = pct < d('0.05') ? d('0.05') : (pct > one ? one : pct);
+  return (value - amount).abs() <= tol;
+}
 
 final _slabs = [for (final s in ['0', '0.25', '3', '5', '12', '18', '28', '40']) d(s)];
 
@@ -780,6 +1038,14 @@ ReadLine _withGst(ReadLine l, Rational g) => ReadLine(
       amount: l.amount,
       arithmeticOk: l.arithmeticOk,
     );
+
+/// A short note under an item in the description column ("1 BAG TOUCH"):
+/// words with at most one small whole number, no amounts.
+bool _isItemNote(BillLine l, int? descLimit) {
+  if (descLimit == null || l.words.length > 5 || l.words.any((w) => w.left > descLimit)) return false;
+  final nums = l.words.map((w) => parseAmount(w.text)).whereType<Rational>().toList();
+  return nums.length <= 1 && nums.every((n) => n.isInteger && n < di(1000)) && l.words.any((w) => RegExp(r'[A-Za-z]{2,}').hasMatch(w.text));
+}
 
 bool _isTextOnly(BillLine l) => l.words.every((w) => parseAmount(w.text) == null && parsePercent(w.text) == null);
 
@@ -846,23 +1112,27 @@ DateTime? _firstDate(List<BillLine> lines) {
 }
 
 /// A table row read by column positions, then checked by arithmetic.
-ReadLine? _readRow(BillLine l, Map<_Col, int> cols, [int? descLimit]) {
+ReadLine? _readRow(BillLine l, Map<_Col, int> cols, [int? descLimit, List<(_Col, int)>? allCols]) {
   final byCol = <_Col, List<String>>{};
-  final colList = cols.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
+  final colList = [...(allCols ?? [for (final e in cols.entries) (e.key, e.value)])]..sort((a, b) => a.$2.compareTo(b.$2));
+  final inDesc = <BillWord>{};
   for (final w in l.words) {
-    // Text that ends before the next heading starts is description.
-    if (descLimit != null && w.right <= descLimit + w.height ~/ 2 && parseAmount(w.text) == null && cols.containsKey(_Col.desc)) {
+    // Text that ends before the next heading starts is description — sizes
+    // in the name ("10 Kg") included.
+    if (descLimit != null && w.right <= descLimit + w.height ~/ 2 && cols.containsKey(_Col.desc) &&
+        (parseAmount(w.text) == null || (w != l.words.first && w.right < descLimit))) {
       byCol.putIfAbsent(_Col.desc, () => []).add(w.text);
+      inDesc.add(w);
       continue;
     }
     // Otherwise the nearest column centre.
-    var best = colList.first.key;
+    var best = colList.first.$1;
     var bestD = 1 << 30;
     for (final c in colList) {
-      final dist = (w.cx - c.value).abs();
+      final dist = (w.cx - c.$2).abs();
       if (dist < bestD) {
         bestD = dist;
-        best = c.key;
+        best = c.$1;
       }
     }
     byCol.putIfAbsent(best, () => []).add(w.text);
@@ -875,10 +1145,24 @@ ReadLine? _readRow(BillLine l, Map<_Col, int> cols, [int? descLimit]) {
   }
   final desc = descWords.join(' ').trim();
   final hsnWords = byCol[_Col.hsn] ?? const <String>[];
-  final numbers = <Rational>[
+  // The row's number words: not the serial number, not the item name, not
+  // the HSN code, not GST %.
+  final serial = l.words.first.text == (byCol[_Col.desc]?.firstOrNull) && RegExp(r'^\d{1,3}\.?$').hasMatch(l.words.first.text)
+      ? l.words.first
+      : null;
+  final numWords = [
     for (final w in l.words)
-      if (!hsnWords.contains(w.text) && parsePercent(w.text) == null)
-        ?parseAmount(w.text.replaceAll(RegExp(r'[A-Za-z.]+$'), '').replaceAll(RegExp(r'/[A-Za-z.]*$'), '')),
+      if (w != serial && !inDesc.contains(w) && !hsnWords.contains(w.text) && parsePercent(w.text) == null) w,
+  ];
+  // Tally prints whole quantities as "30- 0 KG": the "0" belongs to the 30.
+  final skip = <BillWord>{};
+  for (var i = 0; i + 1 < numWords.length; i++) {
+    if (RegExp(r'^\d+-$').hasMatch(numWords[i].text) && RegExp(r'^\d{1,3}$').hasMatch(numWords[i + 1].text)) skip.add(numWords[i + 1]);
+  }
+  final numbers = <Rational>[
+    for (final w in numWords)
+      if (!skip.contains(w))
+        ?parseAmount(w.text.replaceAll(RegExp(r'[A-Za-z.]+$'), '').replaceAll(RegExp(r'/[A-Za-z.]*$'), '').replaceAll(RegExp(r'-$'), '')),
   ];
   if (desc.isEmpty || numbers.length < 2) return null;
 
@@ -895,9 +1179,14 @@ ReadLine? _readRow(BillLine l, Map<_Col, int> cols, [int? descLimit]) {
   }
   var rate = parseAmount((byCol[_Col.rate] ?? const []).firstOrNull?.replaceAll(RegExp(r'/[A-Za-z.]*$'), '') ?? '');
   var amount = parseAmount((byCol[_Col.amount] ?? const []).lastOrNull ?? '');
+  final gross = parseAmount((byCol[_Col.gross] ?? const []).lastOrNull ?? '');
   final discText = col(_Col.disc);
   final discPct = parsePercent(discText);
   var discount = discPct == null ? parseAmount(discText) : null;
+  // "Gross Amt" − discount = amount: the difference is the discount.
+  if (gross != null && amount != null && gross > amount && (discount == null || discount == zero)) discount = gross - amount;
+  // A discount as big as the amount itself is a misread column.
+  if (discount != null && amount != null && discount >= amount) discount = null;
   final gstWords = byCol[_Col.gst] ?? const [];
   Rational? gst;
   for (final g in gstWords) {
@@ -909,7 +1198,7 @@ ReadLine? _readRow(BillLine l, Map<_Col, int> cols, [int? descLimit]) {
 
   if (discPct != null && qty != null && rate != null) discount = roundTo(qty * rate * discPct / hundred, 2);
   bool check(Rational? q, Rational? r, Rational? a) =>
-      q != null && r != null && a != null && _close(q * r - (discount ?? zero), a, one);
+      q != null && r != null && a != null && _lineClose(q * r - (discount ?? zero), a);
   var ok = check(qty, rate, amount);
   if (!ok) {
     // Columns may be shifted (merged cells, OCR): try the row's numbers.
@@ -936,7 +1225,7 @@ ReadLine? _readRow(BillLine l, Map<_Col, int> cols, [int? descLimit]) {
         final rs = digits.substring(k);
         if (rs.startsWith('0')) continue;
         final q = d(digits.substring(0, k)), r = d('$rs${m.group(2)}');
-        if (q > zero && _close(q * r - (discount ?? zero), amt, one)) found.add((q, r));
+        if (q > zero && _lineClose(q * r - (discount ?? zero), amt)) found.add((q, r));
       }
     }
     if (found.length == 1) {
@@ -945,6 +1234,36 @@ ReadLine? _readRow(BillLine l, Map<_Col, int> cols, [int? descLimit]) {
       amount = amt;
       ok = true;
     }
+  }
+  if (!ok) {
+    // OCR-garbled numbers ("1.275 09" for 1,275.09): every reading of every
+    // number word, accepted only if exactly one qty × rate = amount fits.
+    final cands = <List<Rational>>[];
+    for (var i = 0; i < numWords.length; i++) {
+      final w = numWords[i];
+      if (skip.contains(w)) continue;
+      var c = numberCandidates(w.text.replaceAll(RegExp(r'[A-Za-z]+$'), '').replaceAll(RegExp(r'-$'), ''));
+      final next = i + 1 < numWords.length ? numWords[i + 1].text : '';
+      if (c.isNotEmpty && RegExp(r'^\d{2}$').hasMatch(next)) {
+        // "1.275 09" / "1,275 09" / "650 00": the decimals after a gap.
+        final whole = w.text.replaceAll(RegExp(r'[.,]'), '');
+        if (RegExp(r'^\d{1,3}([.,]\d{3})*$').hasMatch(w.text)) c = [...c, d('$whole.$next')];
+      }
+      if (c.isNotEmpty) cands.add(c);
+    }
+    if (amount != null && (cands.isEmpty || !cands.last.contains(amount))) cands.add([amount]);
+    final t = cands.length >= 3 ? _candidateTriple(cands) : null;
+    if (t != null && (discount == null || discount == zero)) {
+      qty = t.$1;
+      rate = t.$2;
+      amount = t.$3;
+      ok = true;
+    }
+  }
+  // Never hand out a discount bigger than the line itself.
+  if (discount != null && qty != null && rate != null && discount >= qty * rate) {
+    discount = null;
+    ok = false;
   }
   if (qty == null && rate == null && amount == null) return null;
   return ReadLine(
@@ -974,7 +1293,7 @@ ReadLine? _readRow(BillLine l, Map<_Col, int> cols, [int? descLimit]) {
         if (n[i] <= zero || n[j] <= zero || n[k] <= zero) continue;
         final gross = n[i] * n[j];
         final off = discPct != null ? roundTo(gross * discPct / hundred, 2) : (discount ?? zero);
-        if (_close(gross - off, n[k], one)) {
+        if (_lineClose(gross - off, n[k])) {
           return (n[i], n[j], n[k]);
         }
       }
@@ -1071,7 +1390,7 @@ bool _packWord(String w) => const {'nos', 'no', 'pac', 'pack', 'pkt', 'box', 'ba
         for (final a in n[k]) {
           for (final q in n[i]) {
             for (final r in n[j]) {
-              if (q > zero && r > zero && a > zero && _close(q * r, a, one)) found.add((q, r, a));
+              if (q > zero && r > zero && a > zero && _lineClose(q * r, a)) found.add((q, r, a));
             }
           }
         }
