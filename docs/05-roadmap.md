@@ -130,9 +130,8 @@ orders → one bill screen with a **channel** field; tracks credit (udhaar).
   closing stock) + PDF summary; share on phone, save on desktop
 - ✅ Tally export (XML, schema v13): ledgers + vouchers files, balanced
   vouchers with bill-wise refs, owner-editable ledger names ({rate} per-rate)
-- 🔨 Edit bills safely (schema v14): sales + purchases edited in place with
-  same number, edit history, stress-tested; all desktop tests pass.
-  TODO: run tool/phone_test.sh (E2E has UI edit steps), then tag v0.15-edit
+- ✅ Edit bills safely (schema v14): sales + purchases edited in place with
+  same number, edit history, stress-tested; device E2E edits via the UI
 - ✅ Stress test extended (supplier returns, opening stock); device E2E covers
   both through the screens
 
