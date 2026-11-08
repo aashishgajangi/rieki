@@ -1,4 +1,4 @@
-package `in`.rieki.rieki
+package com.gajangi.rieki
 
 import io.flutter.embedding.android.FlutterActivity
 

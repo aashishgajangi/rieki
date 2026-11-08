@@ -556,13 +556,19 @@ class AppDatabase extends _$AppDatabase {
     native: DriftNativeOptions(databasePath: databaseFilePath),
   );
 
-  /// App-private data folder (e.g. ~/.local/share/in.rieki.rieki on Linux,
-  /// %APPDATA% on Windows). Early builds stored the file in Documents; it is
-  /// moved here once, together with any journal files.
+  /// App-private data folder (e.g. ~/.local/share/com.gajangi.rieki on Linux,
+  /// %APPDATA%\Gajangi Technologies\Rieki on Windows). Builds before the app
+  /// ID became com.gajangi.rieki used another folder, and early builds stored
+  /// the file in Documents; the data is moved here once.
   static Future<String> databaseFilePath() async {
     final dir = await getApplicationSupportDirectory();
     await dir.create(recursive: true);
     final target = File('${dir.path}/rieki.sqlite');
+    if (!target.existsSync()) {
+      for (final old in oldDataFolders(dir)) {
+        if (moveOldDataFolder(old, dir)) break;
+      }
+    }
     if (!target.existsSync()) {
       try {
         final legacyDir = await getApplicationDocumentsDirectory();
@@ -879,4 +885,52 @@ class AppDatabase extends _$AppDatabase {
       (update(formulaDirectCosts)..where((x) => x.id.equals(id))).write(c);
 
   Future<void> deleteDirectCost(int id) => (delete(formulaDirectCosts)..where((x) => x.id.equals(id))).go();
+}
+
+/// Data folders of builds before the app ID became com.gajangi.rieki,
+/// next to the current folder [dir]: Linux ~/.local/share/in.rieki.rieki,
+/// Windows %APPDATA%\in.rieki\rieki. (Android keeps data per app, so a
+/// phone's old data is moved by hand with adb.)
+List<Directory> oldDataFolders(Directory dir) {
+  final sep = Platform.pathSeparator;
+  return [
+    Directory('${dir.parent.path}${sep}in.rieki.rieki'),
+    Directory('${dir.parent.parent.path}${sep}in.rieki${sep}rieki'),
+  ].where((d) => d.absolute.path != dir.absolute.path).toList();
+}
+
+/// Moves everything (database, journal files, backups) from [from] into
+/// [to] when [from] holds a database and [to] does not. Files already in
+/// [to] are never overwritten. True if a database was moved.
+bool moveOldDataFolder(Directory from, Directory to) {
+  final sep = Platform.pathSeparator;
+  if (!File('${from.path}${sep}rieki.sqlite').existsSync()) return false;
+  if (File('${to.path}${sep}rieki.sqlite').existsSync()) return false;
+  to.createSync(recursive: true);
+  for (final e in from.listSync()) {
+    final dest = '${to.path}$sep${e.uri.pathSegments.where((s) => s.isNotEmpty).last}';
+    if (FileSystemEntity.typeSync(dest) != FileSystemEntityType.notFound) continue;
+    try {
+      e.renameSync(dest);
+    } on FileSystemException {
+      if (e is File) {
+        e.copySync(dest);
+        e.deleteSync();
+      } else if (e is Directory) {
+        _copyDir(e, Directory(dest));
+        e.deleteSync(recursive: true);
+      }
+    }
+  }
+  return true;
+}
+
+void _copyDir(Directory from, Directory to) {
+  to.createSync(recursive: true);
+  for (final e in from.listSync()) {
+    final name = e.uri.pathSegments.where((s) => s.isNotEmpty).last;
+    final dest = '${to.path}${Platform.pathSeparator}$name';
+    if (e is File) e.copySync(dest);
+    if (e is Directory) _copyDir(e, Directory(dest));
+  }
 }

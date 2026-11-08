@@ -78,5 +78,5 @@ cd app && GRADLE_OPTS="-Dorg.gradle.configuration-cache=false" \
 ```
 **Never omit `--no-uninstall`** — the default uninstalls the app and deletes the
 owner's real data. Back up first: install the debug APK, then
-`adb exec-out run-as in.rieki.rieki cat files/rieki.sqlite > backup.sqlite`.
+`adb exec-out run-as com.gajangi.rieki cat files/rieki.sqlite > backup.sqlite`.
 Afterwards reinstall the release APK.
