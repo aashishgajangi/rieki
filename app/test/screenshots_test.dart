@@ -48,9 +48,9 @@ Future<void> _loadFonts() async {
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
-  Future<RiekiStore> pumpApp(WidgetTester tester, {bool sample = true, Size size = const Size(1440, 960)}) async {
+  Future<RiekiStore> pumpApp(WidgetTester tester, {bool sample = true, Size size = const Size(1440, 960), double dpr = 1}) async {
     tester.view.physicalSize = size;
-    tester.view.devicePixelRatio = 1;
+    tester.view.devicePixelRatio = dpr;
     addTearDown(tester.view.reset);
     await tester.runAsync(_loadFonts);
     final db = AppDatabase(NativeDatabase.memory());
@@ -433,6 +433,64 @@ void main() {
       await tester.pump(const Duration(milliseconds: 150));
     }
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/07c_phone_import.png'));
+    await teardown(tester, store);
+  });
+  // Google Play phone screenshots: 1080 × 1920 (432 × 768 at 2.5×), demo data.
+  // flutter test --tags screenshots --run-skipped --update-goldens test/screenshots_test.dart
+  testWidgets('play store phone screenshots', (tester) async {
+    const play = Size(1080, 1920);
+    Future<void> settleUi() async {
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+    }
+
+    var store = await pumpApp(tester, size: play, dpr: 2.5);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('store/1_home.png'));
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.byIcon(Icons.more_horiz)));
+    await settleUi();
+    await tester.tap(find.descendant(of: find.byType(GridView), matching: find.text('Recipes')));
+    await settleUi();
+    await settleUi();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('store/2_recipe_costing.png'));
+    await teardown(tester, store);
+
+    store = await pumpApp(tester, size: play, dpr: 2.5);
+    final words = <BillWord>[
+      for (final (i, line) in [
+        'Delight Distributors',
+        'Invoice No: DD/901   Date: 02/11/2026',
+        'Description          Qty   Unit   Rate     Amount',
+        'Cashew W240 1kg      2     Kgs    780.00   1,560.00',
+        'Butter 500 g         4     Box    260.00   1,040.00',
+        'Maida                10    kg     30.00    300.00',
+        'Total                                      2,900.00',
+      ].indexed)
+        for (final m in RegExp(r'\S+').allMatches(line))
+          BillWord(m[0]!, left: m.start * 10, right: m.end * 10, top: i * 20, bottom: i * 20 + 14),
+    ];
+    tester.state<NavigatorState>(find.byType(Navigator).first).push(
+      MaterialPageRoute<void>(builder: (_) => PurchaseEditor(initial: billToDraft(store, readBill(words)))),
+    );
+    await settleUi();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('store/3_bill_read.png'));
+    await teardown(tester, store);
+
+    store = await pumpApp(tester, size: play, dpr: 2.5);
+    final byName = {for (final i in store.items) i.name: i.id};
+    store.stock.recordCounts({
+      for (final (n, q) in [('Maida', '48'), ('Sugar', '20'), ('Bread pouch', '300'), ('Salt', '4')])
+        if (byName[n] != null) byName[n]!: d(q),
+    });
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    tester.state<NavigatorState>(find.byType(Navigator).first).push(
+      MaterialPageRoute<void>(builder: (_) => const Scaffold(body: SafeArea(child: StockScreen()))),
+    );
+    await settleUi();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('store/4_stock.png'));
     await teardown(tester, store);
   });
 }
