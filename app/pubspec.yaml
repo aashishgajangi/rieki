@@ -111,3 +111,8 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+dependency_overrides:
+  # Patched copy (Linux release build fix) — see third_party/pdfrx_engine/RIEKI_PATCH.md
+  pdfrx_engine:
+    path: ../third_party/pdfrx_engine

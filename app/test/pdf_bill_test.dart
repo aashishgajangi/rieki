@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdfrx/pdfrx.dart';
 import 'package:rieki/import/pdf_words.dart';
 import 'package:rieki_core/rieki_core.dart';
 
@@ -35,6 +36,25 @@ void main() {
     expect(b.lines.length, 42);
     expect(b.total, di(21840)); // (19,200 + 1,600) × 1.05
     expect(b.checks.where((c) => c.state != CheckState.ok), isEmpty, reason: '${b.checks}');
+  });
+
+  // Scanned PDFs are rendered to images for OCR. This uses the patched
+  // progressive renderer (third_party/pdfrx_engine) — it must still draw.
+  test('page rendering works (scanned-PDF path, patched engine)', () async {
+    await pdfInit();
+    final doc = await PdfDocument.openData(await invoicePdf(seller, own), sourceName: 'r.pdf');
+    final p = doc.pages.first;
+    final img = await p.render(width: 400, height: 560, fullWidth: 400, fullHeight: 560, backgroundColor: 0xffffffff);
+    expect(img, isNotNull);
+    expect((img!.width, img.height), (400, 560));
+    final px = img.pixels;
+    var dark = 0;
+    for (var i = 0; i < px.length; i += 4) {
+      if (px[i] < 100 && px[i + 1] < 100 && px[i + 2] < 100) dark++;
+    }
+    expect(dark, greaterThan(500), reason: 'the page text was drawn');
+    img.dispose();
+    await doc.dispose();
   });
 
   test('not a PDF → clear message', () async {

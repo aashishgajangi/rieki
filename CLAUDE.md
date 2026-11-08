@@ -68,6 +68,10 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 Flutter uses the SDK at ~/Android/Sdk (`flutter config --android-sdk`).
 Release APK is signed with the debug key — fine for testing, not for Play Store.
 
+## Linux release
+`third_party/pdfrx_engine` is a patched copy (Linux release compiler crash) —
+see its RIEKI_PATCH.md before upgrading pdfrx or Flutter.
+
 ## On-device tests (owner's phone)
 Use the script — it backs up, tests, and ALWAYS reinstalls the release app:
 `tool/phone_test.sh` (the test build left on the phone hangs on the Flutter logo
