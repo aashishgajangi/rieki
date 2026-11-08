@@ -45,12 +45,13 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
   List<DebitNoteLineRow> debitNoteLines = [];
   List<SupplierPaymentRow> supplierPayments = [];
   List<RevisionRow> revisions = [];
+  List<ItemAliasRow> itemAliases = [];
 
   final _loaded = <String>{};
   List<RevisionRow> revisionsOf(String kind, int docId) =>
       revisions.where((r) => r.kind == kind && r.docId == docId).toList();
 
-  bool get ready => _loaded.length == 25;
+  bool get ready => _loaded.length == 26;
 
   late final stock = StockService(db, this);
   late final production = ProductionService(db, this);
@@ -132,6 +133,7 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
       )..orderBy([(p) => OrderingTerm.asc(p.date), (p) => OrderingTerm.asc(p.id)])).watch(),
       (v) => supplierPayments = v,
     );
+    on('alias', db.select(db.itemAliases).watch(), (v) => itemAliases = v);
     on(
       'rev',
       (db.select(db.revisions)..orderBy([(r) => OrderingTerm.asc(r.at), (r) => OrderingTerm.asc(r.id)])).watch(),

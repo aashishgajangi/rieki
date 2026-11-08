@@ -1,0 +1,151 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rieki/data/db.dart';
+import 'package:rieki/data/store.dart';
+import 'package:rieki/import/bill_source.dart';
+import 'package:rieki/import/bill_to_draft.dart';
+import 'package:rieki_core/rieki_core.dart';
+
+import 'support/invoice_pdf.dart';
+
+Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 40));
+
+/// R21 in the app: PDF bill → draft → posted bill, with item-name memory.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  usePdfiumForTests();
+  final seller = gstin('27AAACS1234A1Z');
+  final own = gstin('27ABCDE1234F1Z');
+  late AppDatabase db;
+  late RiekiStore store;
+  late int maida, sugar, mill;
+
+  setUp(() async {
+    db = AppDatabase(NativeDatabase.memory());
+    await db.saveBusiness(
+      BusinessesCompanion.insert(
+        name: 'Nisarga Foods',
+        type: BusinessType.manufacturer,
+        gstScheme: GstScheme.regular,
+        stateCode: '27',
+        gstin: Value(own),
+        packId: 'food',
+      ),
+    );
+    // "Flour Maida" does not match "Maida 50kg Bag" by name (only half
+    // the words) — the owner picks it once, then it is remembered.
+    maida = await db.saveItem(
+      ItemsCompanion.insert(name: 'Flour Maida', kind: ItemKind.purchased, stockUnit: 'kg', tracking: Tracking.none, gstRate: di(5)),
+      [ItemConversionsCompanion.insert(itemId: 0, fromQty: one, fromUnit: 'bag', toQty: di(50), toUnit: 'kg')],
+    );
+    sugar = await db.saveItem(
+      ItemsCompanion.insert(name: 'Sugar', kind: ItemKind.purchased, stockUnit: 'kg', tracking: Tracking.none, gstRate: di(18)),
+      const [],
+    );
+    mill = await db.saveSupplier(SuppliersCompanion.insert(name: 'Shree Flour Mills', gstin: Value(seller), stateCode: const Value('27')));
+    store = RiekiStore(db);
+    while (!store.ready) {
+      await settle();
+    }
+  });
+
+  tearDown(() async {
+    store.dispose();
+    await db.close();
+  });
+
+  test('read → review → post: totals match the bill; names remembered for next time', () async {
+    final pdf = await invoicePdf(seller, own);
+    final b = await readBillFile(pdf, 'bill.pdf', ownGstin: own);
+    var d = billToDraft(store, b);
+    expect(d.supplierId, mill);
+    expect(d.billNo, 'SFM/1042/26-27');
+    expect(d.date, DateTime(2026, 10, 5));
+    expect(d.lines.length, 2);
+    final m = d.lines[0], s = d.lines[1];
+    expect(m.billText, 'Maida 50kg Bag');
+    expect(m.itemId, isNull); // owner must choose
+    expect((s.billText, s.itemId, s.unit, s.qty, s.rate), ('Sugar M-30', sugar, 'kg', di(100), di(42)));
+    expect(s.gstRate, di(5)); // the bill's 5%, not the item's 18%
+    expect(unitNotes(store, d), isEmpty);
+
+    // Owner picks the item: the bill's "Bag" is a unit the item knows.
+    applyItemToBillLine(store, m, store.item(maida)!, d.date);
+    expect((m.unit, m.qty, m.rate, m.gstRate), ('bag', di(10), di(1500), di(5)));
+
+    final r = store.stock.preview(d)!;
+    expect(r.payable, b.total); // 20,160.00 — the same as the bill
+    await store.stock.postPurchase(d);
+    await learnAliases(store, d);
+    await settle();
+    expect(store.inventory.onHand('$maida'), di(500)); // 10 bags × 50 kg
+    expect(store.itemAliases.map((a) => (a.supplierId, a.billText, a.itemId)), containsAll([
+      (mill, 'maida 50 kg bag', maida),
+      (mill, 'sugar m 30', sugar),
+    ]));
+
+    // Next bill from the same supplier: matched by memory.
+    d = billToDraft(store, b);
+    expect(d.lines.map((l) => (l.itemId, l.unit)), [(maida, 'bag'), (sugar, 'kg')]);
+    // The duplicate guard still sees it as already entered.
+    expect(store.stock.findDuplicate(d), isNotNull);
+  });
+
+  test('unknown unit on the bill is pointed out', () async {
+    final b = readBill([
+      for (final (i, line) in [
+        'Shree Flour Mills',
+        'GSTIN $seller',
+        'Invoice No: 7   Date: 01/10/2026',
+        'Description   Qty   Unit   Rate   Amount',
+        'Sugar         2     Box    500    1000.00',
+        'Total                              1000.00',
+      ].indexed)
+        for (final m in RegExp(r'\S+').allMatches(line))
+          BillWord(m[0]!, left: m.start * 10, right: m.end * 10, top: i * 20, bottom: i * 20 + 14),
+    ], ownGstin: own);
+    final d = billToDraft(store, b);
+    expect((d.lines.single.itemId, d.lines.single.unit), (sugar, 'kg'));
+    expect(unitNotes(store, d).single, contains('the bill says "Box"'));
+  });
+
+  test('scanned PDF on a computer → clear message', () async {
+    ocrPdf = null;
+    final blank = await blankPdf();
+    await expectLater(
+      readBillFile(blank, 'scan.pdf'),
+      throwsA(predicate((e) => e is BillReadError && e.message.contains('scanned picture'))),
+    );
+    ocrImage = null;
+    await expectLater(
+      readBillFile(blank, 'photo.jpg'),
+      throwsA(predicate((e) => e is BillReadError && e.message.contains('on the phone'))),
+    );
+  });
+
+  test('v14 → v15: item-name memory table added', () async {
+    final dir = Directory.systemTemp.createTempSync('rieki_v15');
+    final f = File('${dir.path}/r.sqlite');
+    var d1 = AppDatabase(NativeDatabase(f));
+    await d1.saveBusiness(
+      BusinessesCompanion.insert(name: 'N', type: BusinessType.manufacturer, gstScheme: GstScheme.regular, stateCode: '27', packId: 'food'),
+    );
+    await d1.customStatement('DROP TABLE item_aliases');
+    await d1.customStatement('PRAGMA user_version = 14');
+    await d1.close();
+    d1 = AppDatabase(NativeDatabase(f));
+    final s2 = RiekiStore(d1);
+    while (!s2.ready) {
+      await settle();
+    }
+    expect(s2.itemAliases, isEmpty);
+    expect(s2.business!.name, 'N');
+    s2.dispose();
+    await d1.close();
+    dir.deleteSync(recursive: true);
+  });
+}

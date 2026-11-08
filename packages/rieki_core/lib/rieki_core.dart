@@ -20,3 +20,4 @@ export 'src/reports.dart';
 export 'src/accounts.dart';
 export 'src/price_history.dart';
 export 'src/bill_reader.dart';
+export 'src/item_match.dart';

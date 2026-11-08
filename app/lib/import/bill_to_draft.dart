@@ -1,0 +1,87 @@
+import 'package:rieki_core/rieki_core.dart';
+
+import '../data/db.dart';
+import '../data/stock_service.dart';
+import '../data/store.dart';
+
+/// Turns a bill read from a PDF or photo into a purchase draft for the
+/// owner to review (docs R21). Nothing is posted here.
+PurchaseDraft billToDraft(RiekiStore store, ReadBill b, {PurchaseDraft? into}) {
+  final d = into ?? PurchaseDraft();
+  d.readBill = b;
+  final supplier = b.sellerGstin == null ? null : store.suppliers.where((s) => s.gstin == b.sellerGstin).firstOrNull;
+  if (supplier != null) d.supplierId = supplier.id;
+  if (b.billNo.isNotEmpty) d.billNo = b.billNo;
+  if (b.date != null) d.date = b.date!;
+
+  final buyable = {
+    for (final i in store.activeItems)
+      if (i.kind != ItemKind.manufactured) i.id: i.name,
+  };
+  final remSupplier = {
+    for (final a in store.itemAliases)
+      if (supplier != null && a.supplierId == supplier.id) a.billText: a.itemId,
+  };
+  final remAny = {for (final a in store.itemAliases) a.billText: a.itemId};
+
+  d.lines.clear();
+  for (final r in b.lines) {
+    final l = PurchaseLineDraft()
+      ..billText = r.description
+      ..billUnit = r.unit
+      ..qty = r.qty != null && r.qty! > zero ? r.qty! : one
+      ..rate = r.rate ?? (r.amount != null && r.qty != null && r.qty! > zero ? r.amount! / r.qty! : null)
+      ..discount = r.discount ?? zero
+      ..gstFromBill = r.gstRate != null
+      ..gstRate = r.gstRate ?? zero;
+    l.itemId = matchItem(r.description, buyable, rememberedForSupplier: remSupplier, rememberedAny: remAny);
+    if (l.itemId != null) applyItemToBillLine(store, l, store.item(l.itemId!)!, d.date);
+    d.lines.add(l);
+  }
+  if (d.lines.isEmpty) d.lines.add(PurchaseLineDraft());
+  return d;
+}
+
+/// Sets [item] on a line read from a bill: the bill's unit if the item
+/// knows it (kg, or a packing unit like "Bag" set up as a conversion),
+/// else the stock unit; the bill's GST rate if printed, else the item's.
+void applyItemToBillLine(RiekiStore store, PurchaseLineDraft l, ItemRow item, DateTime billDate) {
+  l.itemId = item.id;
+  final usable = store.converter(item.id).usableUnits().map((u) => u.code).toList();
+  final printed = l.billUnit.trim();
+  final std = Units.fromText(printed)?.code;
+  l.unit = usable.firstWhere(
+    (u) => u == std || u.toLowerCase() == printed.toLowerCase().replaceAll('.', ''),
+    orElse: () => item.stockUnit,
+  );
+  if (!l.gstFromBill) l.gstRate = item.gstRate;
+  if (item.expiryTracked && item.shelfLifeDays != null && l.expiry == null) {
+    l.expiry = billDate.add(Duration(days: item.shelfLifeDays!));
+  }
+}
+
+/// Lines whose printed unit is not one the chosen item knows — the
+/// quantity may then be in the wrong unit.
+List<String> unitNotes(RiekiStore store, PurchaseDraft d) => [
+  for (final l in d.lines)
+    if (l.itemId != null && l.billUnit.isNotEmpty && !_unitKnown(store, l))
+      '${store.item(l.itemId!)?.name}: the bill says "${l.billUnit}" but the item has no such unit — '
+          'check the quantity (now in ${l.unit}), or add "1 ${l.billUnit} = … ${store.item(l.itemId!)?.stockUnit}" to the item.',
+];
+
+bool _unitKnown(RiekiStore store, PurchaseLineDraft l) {
+  final usable = store.converter(l.itemId!).usableUnits().map((u) => u.code);
+  final printed = l.billUnit.trim();
+  final std = Units.fromText(printed)?.code;
+  return usable.any((u) => u == std || u.toLowerCase() == printed.toLowerCase().replaceAll('.', ''));
+}
+
+/// After posting: remember how this supplier writes each item.
+Future<void> learnAliases(RiekiStore store, PurchaseDraft d) async {
+  if (d.readBill == null) return;
+  final map = <String, int>{
+    for (final l in d.lines)
+      if (l.billText.trim().isNotEmpty && l.itemId != null) l.billText: l.itemId!,
+  };
+  if (map.isNotEmpty) await store.db.rememberAliases(d.supplierId, map);
+}

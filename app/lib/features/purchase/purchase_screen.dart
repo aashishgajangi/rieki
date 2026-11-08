@@ -1,10 +1,13 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:rieki_core/rieki_core.dart';
 
 import '../../data/db.dart';
 import '../../data/stock_service.dart';
 import '../../data/store.dart';
+import '../../import/bill_source.dart';
+import '../../import/bill_to_draft.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/edit_history.dart';
@@ -140,6 +143,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
 
   String? error;
   bool posting = false;
+  bool reading = false;
   int _keySeed = 0;
   final _lineKeys = <PurchaseLineDraft, int>{};
 
@@ -192,6 +196,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
     setState(() => posting = true);
     try {
       await store.stock.postPurchase(draft);
+      await learnAliases(store, draft);
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       setState(() {
@@ -339,8 +344,69 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
     });
   }
 
-  Future<String?> _askSupplierName(String gstin) {
-    final c = TextEditingController();
+  /// Read a PDF or photo of the bill and fill the form (docs R21).
+  Future<void> _readFile(RiekiStore store) async {
+    final f = await openFile(
+      acceptedTypeGroups: const [
+        XTypeGroup(
+          label: 'Bill (PDF or photo)',
+          extensions: ['pdf', 'jpg', 'jpeg', 'png', 'webp'],
+          mimeTypes: ['application/pdf', 'image/*'],
+          uniformTypeIdentifiers: ['com.adobe.pdf', 'public.image'],
+        ),
+      ],
+    );
+    if (f == null || !mounted) return;
+    setState(() => reading = true);
+    ReadBill b;
+    try {
+      b = await readBillFile(await f.readAsBytes(), f.name, ownGstin: store.business?.gstin);
+    } on BillReadError catch (e) {
+      if (mounted) {
+        setState(() {
+          reading = false;
+          error = e.message;
+        });
+      }
+      return;
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          reading = false;
+          error = 'Could not read this file: $e';
+        });
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() => reading = false);
+    await _applyRead(store, b);
+  }
+
+  Future<void> _applyRead(RiekiStore store, ReadBill b) async {
+    final g = b.sellerGstin;
+    if (g != null && !store.suppliers.any((s) => s.gstin == g)) {
+      final name = await _askSupplierName(g, suggested: b.sellerName, fromQr: false);
+      if (name != null) {
+        await store.db.saveSupplier(
+          SuppliersCompanion.insert(name: name, gstin: Value(g), stateCode: Value(g.substring(0, 2))),
+        );
+        // Wait for the store to see the new supplier.
+        for (var i = 0; i < 50 && !store.suppliers.any((s) => s.gstin == g); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      billToDraft(store, b, into: draft);
+      billNo.text = draft.billNo;
+      error = null;
+    });
+  }
+
+  Future<String?> _askSupplierName(String gstin, {String? suggested, bool fromQr = true}) {
+    final c = TextEditingController(text: suggested ?? '');
     final state = gstStateByCode(gstin.substring(0, 2));
     return showDialog<String>(
       context: context,
@@ -352,7 +418,11 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
           children: [
             Text('GSTIN $gstin${state == null ? '' : ' · ${state.name}'}'),
             const SizedBox(height: 4),
-            const Text('The QR does not contain the supplier name — type it once, Rieki remembers it.'),
+            Text(
+              fromQr
+                  ? 'The QR does not contain the supplier name — type it once, Rieki remembers it.'
+                  : 'New supplier on this bill. Check the name — Rieki remembers it.',
+            ),
             const SizedBox(height: 12),
             TextField(
               controller: c,
@@ -483,6 +553,11 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
         title: Text(editing ? 'Edit purchase bill' : 'New purchase'),
         actions: [
           IconButton(
+            tooltip: 'Read bill PDF or photo',
+            onPressed: posting || reading ? null : () => _readFile(store),
+            icon: const Icon(Icons.document_scanner_outlined),
+          ),
+          IconButton(
             tooltip: 'Scan e-invoice QR',
             onPressed: posting ? null : () => _scan(store),
             icon: const Icon(Icons.qr_code_scanner),
@@ -505,13 +580,29 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
             _EInvoiceCard(e: draft.eInvoice!, notes: _qrNotes(store, draft.eInvoice!)),
             const SizedBox(height: 12),
           ],
-          if (draft.eInvoice == null && _linesEmpty)
+          if (reading) const Padding(padding: EdgeInsets.only(bottom: 12), child: LinearProgressIndicator()),
+          if (draft.readBill != null) ...[
+            _ReadBillCard(b: draft.readBill!, notes: unitNotes(store, draft)),
+            const SizedBox(height: 12),
+          ],
+          if (draft.eInvoice == null && draft.readBill == null && _linesEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: OutlinedButton.icon(
-                onPressed: () => _scan(store),
-                icon: const Icon(Icons.qr_code_scanner),
-                label: const Text('Scan e-invoice QR to fill supplier, bill no., date and total'),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: reading ? null : () => _readFile(store),
+                    icon: const Icon(Icons.document_scanner_outlined),
+                    label: const Text('Read the bill from a PDF or photo'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => _scan(store),
+                    icon: const Icon(Icons.qr_code_scanner),
+                    label: const Text('Scan e-invoice QR'),
+                  ),
+                ],
               ),
             ),
           Card(
@@ -658,7 +749,13 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
           ),
           const SizedBox(height: 14),
           if (previewError != null) Banner2(previewError),
-          if (preview != null) _Totals(result: preview, interState: inter, eInvoiceTotal: draft.eInvoice?.totalValue),
+          if (preview != null)
+            _Totals(
+              result: preview,
+              interState: inter,
+              eInvoiceTotal: draft.eInvoice?.totalValue ?? draft.readBill?.total,
+              source: draft.eInvoice?.totalValue != null ? 'e-invoice' : 'bill',
+            ),
           if (preview != null) ...[const SizedBox(height: 12), _paidNow(store, preview)],
         ],
       ),
@@ -729,6 +826,11 @@ class _LineCard extends StatelessWidget {
                     onSelected: (id) {
                       if (id == null) return;
                       final it = store.item(id)!;
+                      if (l.billText.isNotEmpty) {
+                        applyItemToBillLine(store, l, it, billDate);
+                        onChanged();
+                        return;
+                      }
                       l.itemId = id;
                       l.unit = it.stockUnit;
                       l.gstRate = it.gstRate;
@@ -743,6 +845,15 @@ class _LineCard extends StatelessWidget {
                   IconButton(onPressed: onRemove, icon: const Icon(Icons.close), tooltip: 'Remove line'),
               ],
             ),
+            if (l.billText.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'On bill: ${l.billText}${l.billUnit.isEmpty ? '' : ' (${l.billUnit})'}'
+                  '${l.itemId == null ? ' — choose the item' : ''}',
+                  style: t.textTheme.bodySmall?.copyWith(color: l.itemId == null ? RiekiColors.loss : null),
+                ),
+              ),
             if (item != null) ...[
               const SizedBox(height: 12),
               Wrap(
@@ -893,7 +1004,8 @@ class _Totals extends StatelessWidget {
   final LandedCostResult result;
   final bool interState;
   final Rational? eInvoiceTotal;
-  const _Totals({required this.result, required this.interState, this.eInvoiceTotal});
+  final String source; // 'e-invoice' | 'bill'
+  const _Totals({required this.result, required this.interState, this.eInvoiceTotal, this.source = 'e-invoice'});
 
   @override
   Widget build(BuildContext context) {
@@ -929,15 +1041,15 @@ class _Totals extends StatelessWidget {
                   ? Text('Match this with the supplier\'s bill before posting.', style: t.textTheme.bodySmall)
                   : switch (compareTotals(result.payable, eInvoiceTotal!)) {
                       TotalMatch.exact => Pill(
-                        'Matches e-invoice total ${inr(eInvoiceTotal!)}',
+                        'Matches $source total ${inr(eInvoiceTotal!)}',
                         color: RiekiColors.profit,
                       ),
                       TotalMatch.roundOff => Pill(
-                        'Matches e-invoice ${inr(eInvoiceTotal!)} (round-off ${inr((eInvoiceTotal! - result.payable))})',
+                        'Matches $source ${inr(eInvoiceTotal!)} (round-off ${inr((eInvoiceTotal! - result.payable))})',
                         color: RiekiColors.profit,
                       ),
                       TotalMatch.mismatch => Pill(
-                        'e-invoice says ${inr(eInvoiceTotal!)} — differs by ${inr((result.payable - eInvoiceTotal!).abs())}',
+                        '${source == 'bill' ? 'The bill' : 'e-invoice'} says ${inr(eInvoiceTotal!)} — differs by ${inr((result.payable - eInvoiceTotal!).abs())}',
                         color: RiekiColors.loss,
                       ),
                     },
@@ -1125,6 +1237,68 @@ class BillDetail extends StatelessWidget {
 }
 
 /// What the scanned e-invoice QR says.
+class _ReadBillCard extends StatelessWidget {
+  final ReadBill b;
+  final List<String> notes;
+  const _ReadBillCard({required this.b, required this.notes});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.document_scanner_outlined, color: RiekiColors.profit),
+                const SizedBox(width: 8),
+                Expanded(child: Text('Read from the bill — check every line', style: t.textTheme.titleSmall)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final c in b.checks)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      switch (c.state) {
+                        CheckState.ok => Icons.check_circle,
+                        CheckState.warn => Icons.info_outline,
+                        CheckState.fail => Icons.error_outline,
+                      },
+                      size: 18,
+                      color: switch (c.state) {
+                        CheckState.ok => RiekiColors.profit,
+                        CheckState.warn => t.colorScheme.tertiary,
+                        CheckState.fail => RiekiColors.loss,
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(c.label)),
+                  ],
+                ),
+              ),
+            for (final n in notes) Padding(padding: const EdgeInsets.only(top: 8), child: Banner2(n)),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Freight and other charges on the bill are not read yet — add them below. '
+                'Rieki remembers which item each bill name is, for next time.',
+                style: t.textTheme.bodySmall,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _EInvoiceCard extends StatelessWidget {
   final EInvoiceQr e;
   final List<String> notes;

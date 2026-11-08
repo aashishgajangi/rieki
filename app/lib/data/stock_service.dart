@@ -24,6 +24,12 @@ class PurchaseLineDraft {
   String batchNo = '';
   DateTime? expiry;
   DateTime? mfgDate;
+
+  /// Read from a PDF/photo bill (docs R21): the item text and unit as
+  /// printed, and whether the GST rate came from the bill.
+  String billText = '';
+  String billUnit = '';
+  bool gstFromBill = false;
 }
 
 class PurchaseDraft {
@@ -37,6 +43,9 @@ class PurchaseDraft {
 
   /// Set when the bill's e-invoice QR was scanned.
   EInvoiceQr? eInvoice;
+
+  /// The bill this draft was read from (PDF or photo), with its checks.
+  ReadBill? readBill;
 
   /// Paid at purchase time by mode. Null = paid in full by cash (default).
   /// Empty map = everything on credit (needs a supplier).

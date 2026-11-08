@@ -499,6 +499,20 @@ class Revisions extends Table {
   TextColumn get snapshot => text()();
 }
 
+/// How a supplier writes an item on their bills (schema v15), learned when
+/// a bill read from a PDF or photo is posted (docs R21). supplierId null =
+/// learned without a supplier.
+@DataClassName('ItemAliasRow')
+class ItemAliases extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get supplierId => integer().nullable()();
+
+  /// normalizeItemText() of the bill text.
+  TextColumn get billText => text()();
+  IntColumn get itemId => integer().references(Items, #id, onDelete: KeyAction.cascade)();
+  DateTimeColumn get updatedAt => dateTime()();
+}
+
 @DriftDatabase(
   tables: [
     Businesses,
@@ -527,6 +541,7 @@ class Revisions extends Table {
     DebitNoteLines,
     SupplierPayments,
     Revisions,
+    ItemAliases,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -569,7 +584,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 14;
+  int get schemaVersion => 15;
 
   /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
   /// add a column only if it is not there yet.
@@ -595,6 +610,9 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
+      }
+      if (from < 15) {
+        await m.createTable(itemAliases);
       }
       if (from < 14) {
         await m.createTable(revisions);
@@ -732,6 +750,27 @@ class AppDatabase extends _$AppDatabase {
       } else {
         await into(items).insert(r);
       }
+    }
+  });
+
+  /// Remembers that [supplierId] writes [itemId] as [billText] (replacing
+  /// an older answer for the same text).
+  Future<void> rememberAliases(int? supplierId, Map<String, int> textToItem) => transaction(() async {
+    for (final e in textToItem.entries) {
+      final key = normalizeItemText(e.key);
+      if (key.isEmpty) continue;
+      await (delete(itemAliases)..where(
+            (a) => a.billText.equals(key) & (supplierId == null ? a.supplierId.isNull() : a.supplierId.equals(supplierId)),
+          ))
+          .go();
+      await into(itemAliases).insert(
+        ItemAliasesCompanion.insert(
+          supplierId: Value(supplierId),
+          billText: key,
+          itemId: e.value,
+          updatedAt: DateTime.now(),
+        ),
+      );
     }
   });
 
