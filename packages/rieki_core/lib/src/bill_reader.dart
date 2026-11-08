@@ -104,6 +104,26 @@ class ReadBill {
   });
   /// True when the bill charges GST (some CGST/SGST/IGST amount).
   bool get chargesGst => [cgst, sgst, igst].any((v) => v != null && v != zero);
+  /// Fully checked: item lines found, every line adds up, a total found
+  /// and every cross-check passed.
+  bool get isComplete =>
+      lines.isNotEmpty &&
+      lines.every((l) => l.arithmeticOk) &&
+      total != null &&
+      checks.every((c) => c.state != CheckState.fail);
+
+  /// How much of the bill was read and verified — to pick the best of
+  /// several readings of the same photo (docs R21).
+  int get score =>
+      lines.where((l) => l.arithmeticOk).length * 10 -
+      lines.where((l) => !l.arithmeticOk).length * 4 +
+      checks.where((c) => c.state == CheckState.ok).length * 6 -
+      checks.where((c) => c.state == CheckState.fail).length * 8 +
+      (sellerGstin != null ? 4 : 0) +
+      (billNo.isNotEmpty ? 2 : 0) +
+      (date != null ? 2 : 0) +
+      (total != null ? 3 : 0);
+
   bool get isEmpty => sellerGstin == null && billNo.isEmpty && total == null && lines.isEmpty;
 }
 

@@ -264,6 +264,23 @@ Invoice Amount In Words                  Sub Total      ₹ 21,500.00
     expect(b.checks.where((c) => c.state == CheckState.fail), isEmpty, reason: '${b.checks}');
   });
 
+  test('complete and score: a fully checked reading beats a partial one', () {
+    final good = readBill(page('''
+Description      Qty    Rate     Amount
+Maida            10     1500     15,000.00
+Total                            15,000.00
+'''));
+    final partial = readBill(page('''
+Description      Qty    Rate     Amount
+Maida            10     1500     14,000.00
+Total                            15,000.00
+'''));
+    expect(good.isComplete, isTrue);
+    expect(partial.isComplete, isFalse);
+    expect(good.score, greaterThan(partial.score));
+    expect(readBill(const []).isComplete, isFalse);
+  });
+
   test('blank page', () {
     final b = readBill(const []);
     expect(b.isEmpty, isTrue);

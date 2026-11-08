@@ -87,7 +87,7 @@ void main() {
           img.compositeImage(bg, p, dstX: 50, dstY: 50);
           return img.encodeJpg(bg, quality: 80);
         }))!;
-        final words = (await tester.runAsync(() => kind == 'scan' ? ocrPdf!(bytes) : ocrImage!(bytes)))!;
+        final words = (await tester.runAsync(() => kind == 'scan' ? ocrPdf!(bytes) : ocrImage!(bytes, variant: 0)))!;
         final b = readBill(words, ownGstin: ownGstin);
         final diff = compareBill(sb, b);
         if (diff.isNotEmpty) bad++;
@@ -100,5 +100,42 @@ void main() {
     // ignore: avoid_print
     print('BILL OCR REPORT\n${report.join('\n')}');
     expect(bad, 0, reason: report.join('\n'));
+  });
+
+  testWidgets('low-quality photos: never wrong when "complete"; report how many read', (tester) async {
+    final report = <String>[];
+    var wrong = 0, perfect = 0, total = 0;
+    for (final sb in sampleBills) {
+      final page = await renderPage(await sb.pdf(), dpi: 200);
+      for (final (label, width, blur, quality) in [
+        ('small 900px, blur 1, q40', 900, 1, 40),
+        ('dim + blur 2, q50', 1300, 2, 50),
+        ('tiny 700px, q30', 700, 0, 30),
+      ]) {
+        total++;
+        final bytes = (await tester.runAsync(() async {
+          var p = img.copyRotate(page, angle: 1.5, interpolation: img.Interpolation.linear);
+          p = img.copyResize(p, width: width, interpolation: img.Interpolation.average);
+          if (blur > 0) p = img.gaussianBlur(p, radius: blur);
+          // Dim, washed-out light: low contrast, grey paper.
+          p = img.adjustColor(p, contrast: 0.55, brightness: label.startsWith('dim') ? 0.75 : 0.95);
+          return img.encodeJpg(p, quality: quality);
+        }))!;
+        final ReadBill? b = await tester.runAsync<ReadBill?>(
+          () => readBillFile(bytes, 'photo.jpg', ownGstin: ownGstin).then<ReadBill?>((v) => v, onError: (_) => null),
+        );
+        final diff = b == null ? ['nothing read'] : compareBill(sb, b);
+        final complete = b?.isComplete ?? false;
+        if (diff.isEmpty) perfect++;
+        // Safety: a reading that says it adds up must match the bill.
+        final linesWrong = b != null && complete && diff.any((x) => x.startsWith('line') || x.startsWith('total'));
+        if (linesWrong) wrong++;
+        report.add('${sb.name.padRight(32)} ${label.padRight(26)} '
+            '${diff.isEmpty ? 'PERFECT' : '${complete ? 'COMPLETE BUT WRONG: ' : 'flagged: '}${diff.take(3).join('; ')}'}');
+      }
+    }
+    // ignore: avoid_print
+    print('LOW QUALITY REPORT ($perfect/$total perfect, $wrong wrong)\n${report.join('\n')}');
+    expect(wrong, 0, reason: report.join('\n'));
   });
 }

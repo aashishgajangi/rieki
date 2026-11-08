@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show compute;
+
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
@@ -15,7 +17,11 @@ import 'pdf_words.dart' show pdfInit;
 /// offline, nothing is uploaded). Android/iOS only.
 void setUpOcr() {
   if (!(Platform.isAndroid || Platform.isIOS)) return;
-  ocrImage = (bytes) async => _ocrBytes(bytes, page: 0);
+  ocrImage = (bytes, {int variant = 0}) async {
+    if (variant == 0) return _ocrBytes(bytes, page: 0);
+    final cleaned = await compute(enhanceForOcr, (bytes, variant));
+    return _ocrBytes(cleaned, page: 0, ext: 'png');
+  };
   ocrPdf = _ocrPdf;
 }
 
@@ -31,6 +37,26 @@ Future<List<BillWord>> _ocrBytes(Uint8List bytes, {required int page, String ext
     await r.close();
     if (f.existsSync()) f.deleteSync();
   }
+}
+
+/// A cleaned-up copy of a poor photo for OCR (runs off the UI thread):
+/// turned upright (camera EXIF), greyscale, contrast stretched; variant 2
+/// also enlarges small photos 2× and sharpens. Returns PNG bytes.
+Uint8List enhanceForOcr((Uint8List, int) args) {
+  final (bytes, variant) = args;
+  var im = img.decodeImage(bytes);
+  if (im == null) return bytes;
+  im = img.bakeOrientation(im);
+  im = img.grayscale(im);
+  im = img.normalize(im, min: 0, max: 255);
+  if (variant >= 2) {
+    final long = im.width > im.height ? im.width : im.height;
+    if (long < 2400) {
+      im = img.copyResize(im, width: im.width * 2, height: im.height * 2, interpolation: img.Interpolation.cubic);
+    }
+    im = img.convolution(im, filter: [0, -1, 0, -1, 5, -1, 0, -1, 0]);
+  }
+  return img.encodePng(im, level: 1);
 }
 
 /// Scanned PDF: render each page (≈200 dpi) and read it.
