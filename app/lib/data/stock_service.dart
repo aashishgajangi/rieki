@@ -36,6 +36,10 @@ class PurchaseDraft {
 
   /// Set when the bill's e-invoice QR was scanned.
   EInvoiceQr? eInvoice;
+
+  /// Paid at purchase time by mode. Null = paid in full by cash (default).
+  /// Empty map = everything on credit (needs a supplier).
+  Map<PayMode, Rational>? paid;
 }
 
 final _rand = Random();
@@ -171,6 +175,19 @@ class StockService {
       if (l.rate == null) throw ArgumentError('Enter a rate for ${store.item(l.itemId!)?.name}');
     }
     final result = preview(d)!;
+    final paidModes = d.paid == null
+        ? {PayMode.cash: result.payable}
+        : {
+            for (final e in d.paid!.entries)
+              if (e.value > zero) e.key: e.value,
+          };
+    final paidTotal = sumOf(paidModes.values);
+    if (paidTotal > result.payable) {
+      throw ArgumentError('Paid ${inr(paidTotal)} is more than the bill ${inr(result.payable)}');
+    }
+    if (paidTotal < result.payable && d.supplierId == null) {
+      throw ArgumentError('Unpaid ${inr(result.payable - paidTotal)}: choose the supplier to keep it on credit.');
+    }
     final inv = await _loadInventory();
     final billId = await db
         .into(db.purchaseBills)
@@ -241,6 +258,19 @@ class StockService {
           );
       await _writeMovements([inv.movements.last]);
     }
+    for (final e in paidModes.entries) {
+      await db
+          .into(db.supplierPayments)
+          .insert(
+            SupplierPaymentsCompanion.insert(
+              date: d.date,
+              supplierId: Value(d.supplierId),
+              billId: Value(billId),
+              amount: e.value,
+              mode: e.key,
+            ),
+          );
+    }
     return billId;
   });
 
@@ -268,6 +298,10 @@ class StockService {
     await (db.update(
       db.purchaseBills,
     )..where((b) => b.id.equals(billId))).write(const PurchaseBillsCompanion(reversed: Value(true)));
+    // Money paid on a reversed bill no longer counts against it.
+    await (db.update(
+      db.supplierPayments,
+    )..where((p) => p.billId.equals(billId))).write(const SupplierPaymentsCompanion(cancelled: Value(true)));
   });
 
   /// Physical count: records the difference as an adjustment (docs R3).

@@ -146,6 +146,13 @@ class DashboardScreen extends StatelessWidget {
           () => go('Customers'),
         ),
         (
+          'To pay suppliers',
+          inr(store.payables.totalOwed),
+          'you owe',
+          store.payables.totalOwed > zero ? RiekiColors.loss : null,
+          () => go('Suppliers'),
+        ),
+        (
           'Stock alerts',
           '${expiring + low}',
           '$low low · $expiring expiring',

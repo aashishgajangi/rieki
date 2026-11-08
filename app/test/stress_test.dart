@@ -38,6 +38,7 @@ Future<void> runStress(int seed, int ops) async {
       CustomersCompanion.insert(name: 'Goa', type: CustomerType.business, stateCode: const Value('30')),
     ),
   ];
+  final supplierId = await db.saveSupplier(SuppliersCompanion.insert(name: 'Mill', openingDue: Value(di(1000))));
   final store = RiekiStore(db);
   while (!store.ready) {
     await settle();
@@ -113,6 +114,16 @@ Future<void> runStress(int seed, int ops) async {
     for (final r in store.runs) {
       expect(r.totalCost, r.materialCost + r.directCost, reason: 'run ${r.id} $why');
     }
+    // 6b. supplier dues match a direct recount; payments never exceed bills+opening
+    {
+      final bills = sumOf(store.purchaseBills.where((b) => b.supplierId == supplierId && !b.reversed).map((b) => b.payable));
+      final paid = sumOf(store.supplierPayments.where((p) => p.supplierId == supplierId && !p.cancelled).map((p) => p.amount));
+      final adj = sumOf(store.debitNotes.where((n) => n.supplierId == supplierId && n.settlement == 'adjust').map((n) => n.total));
+      expect(store.payables.outstanding(supplierId), di(1000) + bills - paid - adj, reason: 'supplier dues $why');
+      for (final b in store.purchaseBills.where((b) => b.reversed)) {
+        expect(store.payables.paidOnBill(b.id), zero, reason: 'reversed bill still paid $why');
+      }
+    }
     // 6. customer dues match a direct recount
     for (final c in customers) {
       final billed = sumOf(store.sales.where((s) => s.customerId == c && !s.cancelled).map((s) => s.total));
@@ -124,13 +135,13 @@ Future<void> runStress(int seed, int ops) async {
 
   /// Runs [op]; if it throws, nothing may have been written.
   Future<void> attempt(String name, Future<void> Function() op) async {
-    final before = (store.movements.length, store.sales.length, store.creditNotes.length, store.runs.length, store.purchaseBills.length, store.debitNotes.length);
+    final before = (store.movements.length, store.sales.length, store.creditNotes.length, store.runs.length, store.purchaseBills.length, store.debitNotes.length, store.supplierPayments.length);
     try {
       await op();
       count('$name ok');
     } on Object catch (e) {
       await settle();
-      final after = (store.movements.length, store.sales.length, store.creditNotes.length, store.runs.length, store.purchaseBills.length, store.debitNotes.length);
+      final after = (store.movements.length, store.sales.length, store.creditNotes.length, store.runs.length, store.purchaseBills.length, store.debitNotes.length, store.supplierPayments.length);
       expect(after, before, reason: '$name failed ($e) but changed data (seed $seed)');
       count('$name refused');
     }
@@ -161,6 +172,13 @@ Future<void> runStress(int seed, int ops) async {
           );
         }
         if (rnd.nextBool()) p.charges.add(('Freight', di(rnd.nextInt(400))));
+        if (rnd.nextBool()) {
+          p.supplierId = supplierId;
+          final payable = store.stock.preview(p)!.payable;
+          p.paid = rnd.nextBool() ? {} : {PayMode.upi: roundTo(payable * d('0.3'), 0)};
+        } else if (rnd.nextInt(6) == 0) {
+          p.paid = {}; // no supplier + credit → must be refused
+        }
         await store.stock.postPurchase(p);
       });
     } else if (roll < 32) {
@@ -267,6 +285,15 @@ Future<void> runStress(int seed, int ops) async {
         ], date: day);
       });
     } else {
+      if (rnd.nextBool()) {
+        await attempt('supplier payment', () async {
+          final owe = store.payables.outstanding(supplierId);
+          if (owe <= zero) throw ArgumentError('nothing owed');
+          final id = await store.payables.pay(supplierId, minR(owe, di(1 + rnd.nextInt(2000))), PayMode.bank);
+          if (rnd.nextInt(4) == 0) await store.payables.cancelPayment(id);
+        });
+        continue;
+      }
       await attempt('payment', () async {
         final c = customers[rnd.nextInt(2)];
         final due = store.salesSvc.outstanding(c);

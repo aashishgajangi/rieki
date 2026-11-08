@@ -121,8 +121,12 @@ orders → one bill screen with a **channel** field; tracks credit (udhaar).
   adjust; freight share not recovered shown as loss; input GST net
 - ✅ Opening stock screen (Stock → Opening stock; Home checklist step)
 - ✅ Customer opening dues (customer form; first ledger line)
-- ⏳ Supplier payables: what you owe suppliers, payments to suppliers, supplier
-  ledger (gap found while designing opening position)
+- ✅ Supplier payables (schema v12): pay in full / part / on credit when
+  saving a purchase; supplier ledger with running balance; pay supplier;
+  cancel payment (never deleted); opening dues; Home "To pay suppliers";
+  bills from before v12 marked "assumed paid" so old data owes nothing
+- ⏳ Export for the accountant (sales, purchases, GST summary, P&L — Excel/PDF)
+- ⏳ Tally export (XML)
 - ✅ Stress test extended (supplier returns, opening stock); device E2E covers
   both through the screens
 

@@ -217,6 +217,37 @@ void main() {
     await t.binding.handlePopRoute(); // close bill detail
     await settle(t);
 
+    // 7d. Supplier credit: a bill on credit, then pay part through the screens
+    final mill = store.suppliers.first;
+    final credit = PurchaseDraft()
+      ..supplierId = mill.id
+      ..date = DateTime.now()
+      ..paid = {};
+    credit.lines
+      ..clear()
+      ..add(
+        PurchaseLineDraft()
+          ..itemId = ids['Sugar']
+          ..qty = di(10)
+          ..unit = 'kg'
+          ..rate = di(40)
+          ..gstRate = di(5)
+          ..expiry = DateTime.now().add(const Duration(days: 90)),
+      );
+    await store.stock.postPurchase(credit); // ₹420 owed
+    await settle(t, 800);
+    expect(store.payables.outstanding(mill.id), di(420));
+    await goTo(t, 'Suppliers');
+    await tapFinder(t, find.text(mill.name).first);
+    await tapText(t, 'Pay supplier');
+    await t.enterText(find.byType(TextField).first, '120');
+    await settle(t);
+    await tapText(t, 'Save payment');
+    await settle(t, 800);
+    expect(store.payables.outstanding(mill.id), di(300));
+    await t.binding.handlePopRoute(); // close ledger
+    await settle(t);
+
     // 8. Invoice PDF builds on the device (₹ font, amount in words)
     final pdf = await buildInvoicePdf(store, store.sales.single.id);
     expect(pdf.length, greaterThan(1000));

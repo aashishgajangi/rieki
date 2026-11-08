@@ -89,6 +89,9 @@ class Suppliers extends Table {
   IntColumn get leadDays => integer().withDefault(const Constant(2))();
   TextColumn get notes => text().withDefault(const Constant(''))();
   BoolColumn get archived => boolean().withDefault(const Constant(false))();
+
+  /// What the business owed this supplier before using Rieki (schema v12).
+  TextColumn get openingDue => text().map(_r).withDefault(const Constant('0'))();
 }
 
 @DataClassName('FormulaRow')
@@ -462,6 +465,21 @@ class DebitNoteLines extends Table {
   TextColumn get stockValue => text().map(_r)();
 }
 
+// ---------------- Supplier payables (schema v12) ----------------
+
+/// Money paid to suppliers: at purchase time (billId set) or later.
+@DataClassName('SupplierPaymentRow')
+class SupplierPayments extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  DateTimeColumn get date => dateTime()();
+  IntColumn get supplierId => integer().nullable().references(Suppliers, #id)();
+  IntColumn get billId => integer().nullable().references(PurchaseBills, #id)();
+  TextColumn get amount => text().map(_r)();
+  TextColumn get mode => textEnum<PayMode>()();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  BoolColumn get cancelled => boolean().withDefault(const Constant(false))();
+}
+
 @DriftDatabase(
   tables: [
     Businesses,
@@ -488,6 +506,7 @@ class DebitNoteLines extends Table {
     CreditNoteLines,
     DebitNotes,
     DebitNoteLines,
+    SupplierPayments,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -530,7 +549,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
   /// add a column only if it is not there yet.
@@ -556,6 +575,20 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
+      }
+      if (from < 12) {
+        await m.createTable(supplierPayments);
+        await _addColumnIfMissing(m, suppliers, suppliers.openingDue);
+        if (from >= 3) {
+          // Bills from before payments were tracked: assume paid in full, with a
+          // clear note so the owner can cancel it if a bill is actually unpaid.
+          await customStatement(
+            "INSERT INTO supplier_payments (date, supplier_id, bill_id, amount, mode, note, cancelled) "
+            "SELECT bill_date, supplier_id, id, payable, 'cash', 'Assumed paid (before payments were tracked)', 0 "
+            "FROM purchase_bills WHERE reversed = 0 "
+            "AND id NOT IN (SELECT bill_id FROM supplier_payments WHERE bill_id IS NOT NULL)",
+          );
+        }
       }
       if (from < 11) {
         await m.createTable(debitNotes);

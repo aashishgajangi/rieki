@@ -259,3 +259,17 @@ batches after restart).
 
 Golden R15: P1 bill, return 1 bag maida → refund ₹1,575.00 (1,500 + 75);
 stock out ₹1,523.4375 (50 kg × 30.46875); loss ₹23.4375 (freight share).
+
+## R16. Supplier payables
+- Owed to a supplier = opening due + Σ payable of non-reversed bills
+  − Σ non-cancelled payments − Σ debit notes settled as "adjust".
+  (Debit notes settled as "refund" don't change the balance: the supplier
+  paid back cash.)
+- When saving a bill: nothing chosen = paid in full in cash; part payment
+  allowed; paid > payable is refused; anything unpaid needs a supplier.
+- Payments are never deleted, only cancelled. Reversing a bill cancels its
+  payments.
+- Upgrade to v12: every existing bill gets a payment equal to its payable,
+  noted "Assumed paid (before payments were tracked)".
+
+Golden R16: bill ₹420 on credit → owe ₹420; pay ₹120 → owe ₹300.

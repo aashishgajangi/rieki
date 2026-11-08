@@ -235,6 +235,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
           leadDays: 2,
           notes: '',
           archived: false,
+          openingDue: zero,
         );
       }
     }
@@ -279,6 +280,80 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
       ),
     );
   }
+
+  /// How much of this bill is paid now; the rest stays owed to the supplier.
+  Widget _paidNow(RiekiStore store, LandedCostResult r) {
+    final t = Theme.of(context);
+    final paid = draft.paid == null ? r.payable : sumOf(draft.paid!.values);
+    final credit = r.payable - paid;
+    void setFull(PayMode m) => setState(() {
+      draft.paid = {m: r.payable};
+      _payGen++;
+    });
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Paid now', style: t.textTheme.titleSmall),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final m in [PayMode.cash, PayMode.upi, PayMode.bank])
+                  ChoiceChip(
+                    label: Text('${_payName(m)} — full'),
+                    selected:
+                        (draft.paid == null && m == PayMode.cash) ||
+                        (draft.paid != null && draft.paid!.length == 1 && draft.paid![m] == r.payable),
+                    onSelected: (_) => setFull(m),
+                  ),
+                ChoiceChip(
+                  label: const Text('Pay later (credit)'),
+                  selected: draft.paid != null && paid == zero,
+                  onSelected: (_) => setState(() {
+                    draft.paid = {};
+                    _payGen++;
+                  }),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Expanded(child: Text('Or part payment')),
+                DecimalField(
+                  key: ValueKey('part$_payGen'),
+                  value: paid,
+                  prefix: '₹',
+                  width: 150,
+                  onChanged: (v) => setState(() => draft.paid = {PayMode.cash: v > r.payable ? r.payable : v}),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (credit > zero)
+              Pill(
+                draft.supplierId == null
+                    ? 'Unpaid ${inr(credit)} — choose the supplier to keep it on credit'
+                    : 'You will owe the supplier ${inr(credit)}',
+                color: RiekiColors.loss,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  int _payGen = 0;
+  static String _payName(PayMode m) => switch (m) {
+    PayMode.cash => 'Cash',
+    PayMode.upi => 'UPI',
+    PayMode.card => 'Card',
+    PayMode.bank => 'Bank',
+  };
 
   bool get _linesEmpty => draft.lines.every((l) => l.itemId == null);
 
@@ -487,6 +562,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
           const SizedBox(height: 14),
           if (previewError != null) Banner2(previewError),
           if (preview != null) _Totals(result: preview, interState: inter, eInvoiceTotal: draft.eInvoice?.totalValue),
+          if (preview != null) ...[const SizedBox(height: 12), _paidNow(store, preview)],
         ],
       ),
     );
@@ -889,6 +965,17 @@ class BillDetail extends StatelessWidget {
           ],
           if (b.charges > zero) _kv(context, 'Charges', inr(b.charges)),
           _kv(context, 'Bill total', inr(b.payable), bold: true),
+          const Divider(height: 24),
+          Text('Paid', style: t.textTheme.titleSmall),
+          for (final p in store.supplierPayments.where((p) => p.billId == billId))
+            _kv(
+              context,
+              '${fmtDate(p.date)} · ${_PurchaseEditorState._payName(p.mode)}'
+              '${p.note.isNotEmpty ? ' · ${p.note}' : ''}${p.cancelled ? ' (cancelled)' : ''}',
+              inr(p.amount),
+            ),
+          if (b.supplierId != null && !b.reversed && store.payables.paidOnBill(billId) < b.payable)
+            _kv(context, 'Not yet paid on this bill', inr(b.payable - store.payables.paidOnBill(billId))),
           if (store.purchaseReturns.hasReturns(billId)) ...[
             const Divider(height: 24),
             Text('Returned to supplier (debit notes)', style: t.textTheme.titleSmall),

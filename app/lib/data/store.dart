@@ -7,6 +7,7 @@ import 'package:rieki_core/rieki_core.dart';
 import 'db.dart';
 import 'production_service.dart';
 import 'reports_service.dart';
+import 'payables_service.dart';
 import 'purchase_returns_service.dart';
 import 'returns_service.dart';
 import 'sales_service.dart';
@@ -42,9 +43,10 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
   List<CreditNoteLineRow> creditNoteLines = [];
   List<DebitNoteRow> debitNotes = [];
   List<DebitNoteLineRow> debitNoteLines = [];
+  List<SupplierPaymentRow> supplierPayments = [];
 
   final _loaded = <String>{};
-  bool get ready => _loaded.length == 23;
+  bool get ready => _loaded.length == 24;
 
   late final stock = StockService(db, this);
   late final production = ProductionService(db, this);
@@ -52,6 +54,7 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
   late final reports = ReportsService(this);
   late final returns = ReturnsService(db, this);
   late final purchaseReturns = PurchaseReturnsService(db, this);
+  late final payables = PayablesService(db, this);
 
   Inventory? _inventory;
 
@@ -118,6 +121,13 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
       (v) => debitNotes = v,
     );
     on('dnl', db.select(db.debitNoteLines).watch(), (v) => debitNoteLines = v);
+    on(
+      'spay',
+      (db.select(
+        db.supplierPayments,
+      )..orderBy([(p) => OrderingTerm.asc(p.date), (p) => OrderingTerm.asc(p.id)])).watch(),
+      (v) => supplierPayments = v,
+    );
     on(
       'ch',
       (db.select(
