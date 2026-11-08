@@ -5,6 +5,7 @@ import '../../data/db.dart';
 import '../../data/store.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/price_history.dart';
 import '../../widgets/help_texts.dart';
 import 'opening_stock_screen.dart';
 import '../../widgets/decimal_field.dart';
@@ -296,6 +297,10 @@ class StockDetail extends StatelessWidget {
               ),
             ],
           ),
+          if (item.kind != ItemKind.manufactured) ...[
+            const SizedBox(height: 20),
+            PriceHistorySection(item: item),
+          ],
           const SizedBox(height: 20),
           Text('Batches in stock (used first at top)', style: t.textTheme.titleSmall),
           const SizedBox(height: 6),

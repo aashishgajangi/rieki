@@ -6,6 +6,8 @@ import '../../data/db.dart';
 import '../../data/store.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/price_history.dart';
+import '../stock/stock_screen.dart' show StockDetail;
 import '../../widgets/decimal_field.dart';
 import '../../widgets/help_texts.dart';
 import '../billing/billing_screen.dart' show payLabel;
@@ -359,6 +361,10 @@ class SupplierLedger extends StatelessWidget {
             label: const Text('Pay supplier'),
           ),
           const SizedBox(height: 18),
+          SupplierItemsSection(
+            supplierId: supplierId,
+            onOpen: (item) => showEditor(context, StockDetail(itemId: item.id)),
+          ),
           Text('Ledger', style: t.textTheme.titleSmall),
           if (tiles.isEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: Text('No bills yet')),
           ...tiles.reversed,

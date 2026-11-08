@@ -14,6 +14,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:rieki/features/items/import_items_screen.dart';
+import 'package:rieki/features/stock/stock_screen.dart' show StockDetail;
+import 'package:rieki/features/suppliers/suppliers_screen.dart' show SupplierLedger;
 import 'package:rieki/features/reports/export_screen.dart';
 import 'package:rieki/data/db.dart';
 import 'package:rieki/data/sample_data.dart';
@@ -296,6 +298,56 @@ void main() {
     }
     await goTo(tester, 'Settings');
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/13_settings.png'));
+    await teardown(tester, store);
+  });
+
+  testWidgets('price history', (tester) async {
+    final store = await pumpApp(tester, size: const Size(400, 860));
+    final mill = store.suppliers.first.id;
+    final maida = store.items.firstWhere((i) => i.name == 'Maida').id;
+    final now = DateTime.now();
+    Future<void> buy(int sup, int daysAgo, String no, String rate) {
+      final p = PurchaseDraft()
+        ..supplierId = sup
+        ..billNo = no
+        ..date = now.subtract(Duration(days: daysAgo));
+      p.lines
+        ..clear()
+        ..add(
+          PurchaseLineDraft()
+            ..itemId = maida
+            ..qty = di(2)
+            ..unit = 'bag'
+            ..rate = d(rate)
+            ..gstRate = di(5),
+        );
+      return store.stock.postPurchase(p);
+    }
+
+    late int kumar;
+    store.db.saveSupplier(SuppliersCompanion.insert(name: 'Kumar Traders')).then((k) {
+      kumar = k;
+      return buy(mill, 60, 'SFM-0990', '1480')
+          .then((_) => buy(k, 30, 'KT-221', '1620'))
+          .then((_) => buy(mill, 12, 'SFM-1018', '1525'))
+          .then((_) => buy(k, 2, 'KT-240', '1590'));
+    });
+    for (var i = 0; i < 16; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(MaterialPageRoute<void>(builder: (_) => StockDetail(itemId: maida)));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.scrollUntilVisible(find.text('Purchase prices'), 200, scrollable: find.byType(Scrollable).last);
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -60));
+    await tester.pump(const Duration(milliseconds: 300));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/11b_price_history.png'));
+    nav.push(MaterialPageRoute<void>(builder: (_) => SupplierLedger(supplierId: kumar)));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/06b_supplier_items.png'));
     await teardown(tester, store);
   });
 

@@ -309,6 +309,51 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
     return best;
   }
 
+  /// Price points for one item from all current purchase bills (docs R20).
+  /// Supplier key is the supplier id as text; [supplierLabel] names it.
+  List<PricePoint> pricePoints(int itemId, {int? supplierId}) {
+    final bills = {for (final b in purchaseBills) b.id: b};
+    return [
+      for (final l in purchaseLines)
+        if (l.itemId == itemId)
+          if (bills[l.billId] case final b? when !b.reversed && (supplierId == null || b.supplierId == supplierId))
+            PricePoint(
+              date: b.billDate,
+              supplier: b.supplierId?.toString(),
+              billRef: b.billNo.isEmpty ? '#${b.id}' : b.billNo,
+              stockQty: l.stockQty,
+              landedValue: l.landedValue,
+              seq: l.id,
+            ),
+    ];
+  }
+
+  PriceHistory priceHistory(int itemId) => PriceHistory.of(pricePoints(itemId));
+
+  /// Supplier name for a [PricePoint.supplier] key.
+  String supplierLabel(String? key) {
+    if (key == null) return 'No supplier';
+    final id = int.tryParse(key);
+    return suppliers.where((s) => s.id == id).firstOrNull?.name ?? 'Supplier #$key';
+  }
+
+  /// Items bought from a supplier, most recently bought first.
+  List<(ItemRow, PriceHistory)> itemsBoughtFrom(int supplierId) {
+    final ids = <int>{
+      for (final b in purchaseBills.where((b) => b.supplierId == supplierId && !b.reversed))
+        for (final l in purchaseLines.where((l) => l.billId == b.id)) l.itemId,
+    };
+    final out = [
+      for (final id in ids)
+        if (item(id) case final it?) (it, PriceHistory.of(pricePoints(id, supplierId: supplierId))),
+    ]..removeWhere((x) => x.$2.isEmpty);
+    out.sort((a, b) {
+      final c = b.$2.latest!.date.compareTo(a.$2.latest!.date);
+      return c != 0 ? c : a.$1.name.compareTo(b.$1.name);
+    });
+    return out;
+  }
+
   /// Earliest expiry among lots that still have stock.
   DateTime? nearestExpiry(int itemId) {
     DateTime? e;

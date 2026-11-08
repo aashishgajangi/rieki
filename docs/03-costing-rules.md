@@ -348,3 +348,35 @@ the Excel GST summary.
   (credit or debit notes); a sale moved to another financial year (its number
   belongs to that year); not enough stock; paid more than the bill; unpaid
   part without a customer / supplier; a purchase whose stock is already used.
+
+## R20. Supplier price history
+
+Every purchase bill line (bills that are not reversed; an edited bill counts
+only in its current form) is one price point. Prices are compared as
+**landed cost per stock unit** = line landed value ÷ stock quantity, the same
+cost the price alert on the purchase screen uses (R2): after discounts, with
+its share of freight/charges, plus GST that cannot be claimed. Lines with
+zero stock quantity are ignored. All values stay exact; only the display
+rounds (₹ to 2 decimals, or 4 for small per-g/ml costs; % to 1 decimal).
+
+- **Change** on each purchase = (this − previous) ÷ previous × 100, where
+  previous is the purchase just before it from *any* supplier (by bill date,
+  then entry order).
+- **Per supplier**: last cost and date, lowest, highest, times bought, total
+  quantity, and the **average = total landed value ÷ total quantity**
+  (weighted by quantity, not a plain average of prices).
+- **Cheaper elsewhere**: if another supplier's *last* cost is below the
+  latest purchase, show saving % = (latest − theirs) ÷ latest × 100.
+
+Worked example (maida, per kg):
+
+| Date | Supplier | Qty | Landed ₹ | ₹/kg | Change |
+|---|---|---|---|---|---|
+| 1 Oct | Mill A | 500 | 16,000 | 32.00 | — |
+| 10 Oct | Trader B | 100 | 3,450 | 34.50 | +7.8% |
+| 20 Oct | Mill A | 250 | 8,250 | 33.00 | −4.3% |
+| 20 Oct (later) | (none) | 10 | 300 | 30.00 | −9.1% |
+
+Mill A average = 24,250 ÷ 750 = ₹32.33/kg (not (32+33)/2). Overall 32 → 30
+= −6.25%. If Trader B is then bought at ₹35/kg, Mill A's last ₹33 is
+cheaper by (35 − 33) ÷ 35 = 5.7%.

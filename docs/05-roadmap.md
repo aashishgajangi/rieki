@@ -30,7 +30,9 @@ Status legend: ✅ done · 🔨 in progress · ⏳ next · ○ later
   history, physical count (shortage/excess), write-off with reason
 - ✅ Recipes cost from stock average → last purchase → typed cost (R4)
 - ✅ Purchase returns; edit = reverse + re-enter (v0.15)
-- ⏳ Supplier price history screen
+- ✅ Supplier price history (R20): landed ₹/unit per purchase with change,
+  per-supplier last/low/high/weighted average, "cheaper elsewhere" hint;
+  on the item stock page and "Items bought" on the supplier page
 - ✅ **Phase A (M2.5)** — offline e-invoice QR scan (camera on phone, image
   file or paste on desktop): fills supplier (by GSTIN, creates if new), bill
   no., date; checks total vs QR (round-off < ₹1 ok), item count, buyer GSTIN,

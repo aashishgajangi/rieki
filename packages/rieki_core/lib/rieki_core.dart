@@ -18,3 +18,4 @@ export 'src/einvoice.dart';
 export 'src/sales.dart';
 export 'src/reports.dart';
 export 'src/accounts.dart';
+export 'src/price_history.dart';
