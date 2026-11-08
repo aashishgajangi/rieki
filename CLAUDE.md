@@ -79,7 +79,8 @@ see its RIEKI_PATCH.md before upgrading pdfrx or Flutter.
 
 ## On-device tests (owner's phone)
 Use the script — it backs up, tests, and ALWAYS reinstalls the release app:
-`tool/phone_test.sh` (the test build left on the phone hangs on the Flutter logo
+`tool/phone_test.sh [serial]` (owner's Pixel 10 Pro 59211FDCH000FS is the default;
+a spare Pixel 6a test phone, Android 17, is 36171JEGR12110). (The test build left on the phone hangs on the Flutter logo
 if the owner opens it). Manual equivalent:
 ```bash
 cd app && GRADLE_OPTS="-Dorg.gradle.configuration-cache=false" \

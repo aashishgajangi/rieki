@@ -20,16 +20,22 @@ restore_release() {
 trap restore_release EXIT
 
 echo "== backup of real data"
+if [ "$($D get-state 2>/dev/null)" != "device" ]; then echo "phone $DEVICE not connected — stopping"; trap - EXIT; exit 1; fi
+HAD_APP=$($D shell pm list packages "$APP" | grep -c "package:$APP\$")
 flutter build apk --debug >/dev/null 2>&1 && $D install -r build/app/outputs/flutter-apk/app-debug.apk | tail -1
-B=~/Documents/rieki-phone-backup-$(date +%F_%H%M).sqlite
 $D shell am force-stop $APP
-$D exec-out run-as $APP cat files/rieki.sqlite > "$B" && echo "saved $B ($(stat -c %s "$B") bytes)"
-# Recent changes may still be in the write-ahead log: keep it next to the
-# backup (SQLite reads "<name>-wal" automatically when the file is opened).
-if $D shell run-as $APP ls files/rieki.sqlite-wal >/dev/null 2>&1; then
-  $D exec-out run-as $APP cat files/rieki.sqlite-wal > "$B-wal" && echo "saved $B-wal ($(stat -c %s "$B-wal") bytes)"
+if [ "$HAD_APP" = "0" ] || ! $D shell run-as $APP ls files/rieki.sqlite >/dev/null 2>&1; then
+  echo "no Rieki data on this phone — nothing to back up"
+else
+  B=~/Documents/rieki-phone-backup-$(date +%F_%H%M).sqlite
+  $D exec-out run-as $APP cat files/rieki.sqlite > "$B" && echo "saved $B ($(stat -c %s "$B") bytes)"
+  # Recent changes may still be in the write-ahead log: keep it next to the
+  # backup (SQLite reads "<name>-wal" automatically when the file is opened).
+  if $D shell run-as $APP ls files/rieki.sqlite-wal >/dev/null 2>&1; then
+    $D exec-out run-as $APP cat files/rieki.sqlite-wal > "$B-wal" && echo "saved $B-wal ($(stat -c %s "$B-wal") bytes)"
+  fi
+  if [ "$(stat -c %s "$B")" -lt 4096 ]; then echo "backup failed — stopping before the test"; rm -f "$B"; exit 1; fi
 fi
-if [ "$(stat -c %s "$B")" -lt 4096 ]; then echo "backup failed — stopping before the test"; exit 1; fi
 
 # Optional: DIAG_FILES="a.jpg b.pdf" copies files into the TEST app's own
 # storage (files/diag) for local diagnostic tests — never the owner's data.

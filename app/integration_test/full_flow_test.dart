@@ -53,13 +53,26 @@ void main() {
     await settle(t);
   }
 
+  /// The page's main vertical list (not a text box's own scroll area, which
+  /// can scroll out of view on smaller phones).
+  Finder pageList() => find.byElementPredicate((e) {
+    final w = e.widget;
+    if (w is! Scrollable || w.axisDirection != AxisDirection.down) return false;
+    var inTextField = false;
+    e.visitAncestorElements((a) {
+      if (a.widget is EditableText) inTextField = true;
+      return !inTextField;
+    });
+    return !inTextField;
+  }).last;
+
   Future<void> tapText(WidgetTester t, String text, {bool last = false}) async {
     final f = find.text(text);
     if (f.evaluate().isEmpty && find.byType(Scrollable).evaluate().isNotEmpty) {
       // Off-screen in a lazy list: scroll down like a person until it appears.
       FocusManager.instance.primaryFocus?.unfocus();
       await settle(t, 300);
-      await t.scrollUntilVisible(f, 250, scrollable: find.byType(Scrollable).last, maxScrolls: 30);
+      await t.scrollUntilVisible(f, 250, scrollable: pageList(), maxScrolls: 30);
       await settle(t, 300);
     }
     expect(f, findsWidgets, reason: 'looking for "$text"');
@@ -231,7 +244,7 @@ void main() {
     await goTo(t, 'Purchase');
     await tapFinder(t, find.textContaining('Cash purchase').first);
     await tapFinder(t, find.byTooltip('Return to supplier'));
-    await t.scrollUntilVisible(find.text('Bread pouch'), 200, scrollable: find.byType(Scrollable).last);
+    await t.scrollUntilVisible(find.text('Bread pouch'), 200, scrollable: pageList());
     await settle(t);
     final pouchCard = find.ancestor(of: find.text('Bread pouch'), matching: find.byType(Card)).first;
     await t.enterText(find.descendant(of: pouchCard, matching: find.byType(TextField)).first, '10');
