@@ -1,3 +1,6 @@
+import 'package:rieki/features/purchase/purchase_screen.dart' show PurchaseEditor;
+import 'package:drift/drift.dart' show Value;
+import 'dart:async';
 // End-to-end test on a real device. Uses its OWN temporary database — the
 // owner's real data is never touched.
 //
@@ -372,6 +375,42 @@ void main() {
     await settle(t, 1500);
     expect(store.inventory.onHand('${sugarItem.id}'), sugarBook - one);
     expect(store.movements.last.note, startsWith('Stock count'));
+
+    // 12b. A bill for an item that tracks expiry but has no date (most bills
+    // don't print one): a reminder before posting, not a stop.
+    final cocoaId = await t.runAsync(() => store.db.saveItem(
+          ItemsCompanion.insert(
+            name: 'Cocoa test',
+            kind: ItemKind.purchased,
+            stockUnit: 'kg',
+            tracking: Tracking.batch,
+            gstRate: di(5),
+            expiryTracked: const Value(true),
+          ),
+          const [],
+        ));
+    await settle(t, 800);
+    final billsBefore = store.purchaseBills.length;
+    final expDraft = PurchaseDraft()..billNo = 'EXP-0';
+    expDraft.lines
+      ..clear()
+      ..add(PurchaseLineDraft()
+        ..itemId = cocoaId
+        ..qty = di(2)
+        ..unit = 'kg'
+        ..rate = di(400)
+        ..gstRate = di(5));
+    unawaited(Navigator.of(t.element(find.byType(Scaffold).first)).push(
+      MaterialPageRoute<void>(builder: (_) => PurchaseEditor(initial: expDraft)),
+    ));
+    await settle(t, 800);
+    await tapFinder(t, find.descendant(of: find.byType(PurchaseEditor), matching: find.text('Post bill')).first);
+    await settle(t);
+    expect(find.textContaining('No expiry date for Cocoa test'), findsOneWidget);
+    await tapText(t, 'Post bill', last: true);
+    await settle(t, 1500);
+    expect(store.purchaseBills.length, billsBefore + 1);
+    expect(store.inventory.onHand('$cocoaId'), di(2));
     await t.binding.handlePopRoute(); // Back from any section → Home
     await settle(t);
     expect(find.textContaining('Namaste'), findsOneWidget);

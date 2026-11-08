@@ -75,6 +75,23 @@ Future<List<NewItemChoice>?> showNewItemsDialog(BuildContext context, RiekiStore
                                       ch.stockUnit = u;
                                     }),
                                   ),
+                                  SizedBox(
+                                    width: 150,
+                                    child: TextFormField(
+                                      initialValue: ch.shelfLifeDays?.toString() ?? '',
+                                      enabled: picked[ch],
+                                      keyboardType: TextInputType.number,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Shelf life (days)',
+                                        hintText: 'optional',
+                                        isDense: true,
+                                      ),
+                                      onChanged: (v) => setState(() {
+                                        final n = int.tryParse(v.trim());
+                                        ch.shelfLifeDays = n != null && n > 0 ? n : null;
+                                      }),
+                                    ),
+                                  ),
                                   Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [

@@ -106,6 +106,9 @@ class NewItemChoice {
   (String, Rational)? pack;
   Rational gstRate;
   final String hsn;
+
+  /// Days until expiry (optional): fills the expiry on every purchase.
+  int? shelfLifeDays;
   NewItemChoice(this.line, NewItemSuggestion s, {Rational? defaultGst})
     : name = s.name,
       stockUnit = s.stockUnit,
@@ -136,7 +139,8 @@ Future<void> createItemsFromBill(RiekiStore store, PurchaseDraft d, List<NewItem
           kind: ItemKind.purchased,
           stockUnit: c.stockUnit,
           tracking: store.pack.defaultTracking,
-          expiryTracked: Value(store.pack.expiry),
+          expiryTracked: Value(store.pack.expiry || c.shelfLifeDays != null),
+          shelfLifeDays: Value(c.shelfLifeDays),
           gstRate: c.gstRate,
           hsn: Value(c.hsn),
         ),

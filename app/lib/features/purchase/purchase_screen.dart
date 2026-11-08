@@ -167,12 +167,10 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
     for (final l in lines) {
       final name = store.item(l.itemId!)!.name;
       if (l.rate == null) return setState(() => error = 'Enter the rate for $name');
-      if (store.item(l.itemId!)!.expiryTracked && l.expiry == null) {
-        return setState(() => error = 'Enter the expiry date for $name (or turn off expiry for this item)');
-      }
     }
-    draft.lines.removeWhere((l) => l.itemId == null);
+    // Before blank lines are dropped: bill lines with no item are named.
     final warnings = _warnings(store);
+    draft.lines.removeWhere((l) => l.itemId == null);
     if (editing) return _saveEdit(store, warnings);
     final ok = await showDialog<bool>(
       context: context,
@@ -266,6 +264,26 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
   List<String> _warnings(RiekiStore store) {
     draft.billNo = billNo.text;
     final out = <String>[];
+    // Bill lines without an item are left out of the posted bill.
+    final skipped = [for (final l in draft.lines) if (l.itemId == null && l.billText.isNotEmpty) l.billText];
+    if (skipped.isNotEmpty) {
+      out.add(
+        '${skipped.length} line${skipped.length == 1 ? '' : 's'} from the bill ha${skipped.length == 1 ? 's' : 've'} '
+        'no item and will be left out: ${skipped.join(', ')}. Choose an item or "Add as new item" to include '
+        '${skipped.length == 1 ? 'it' : 'them'}.',
+      );
+    }
+    // Expiry is a reminder, not a stop: many bills don't print it.
+    final noExpiry = [
+      for (final l in draft.lines)
+        if (l.itemId != null && l.expiry == null && (store.item(l.itemId!)?.expiryTracked ?? false)) store.item(l.itemId!)!.name,
+    ];
+    if (noExpiry.isNotEmpty) {
+      out.add(
+        'No expiry date for ${noExpiry.join(', ')} — no expiry alerts for this stock. '
+        'Add it on the line if the pack shows one, or set a shelf life on the item so it fills in by itself.',
+      );
+    }
     final dup = store.stock.findDuplicate(draft);
     if (dup != null && dup.id != widget.editBillId) {
       out.add('This looks already entered: bill ${dup.billNo} on ${fmtDate(dup.billDate)} (${inr(dup.payable)}).');
