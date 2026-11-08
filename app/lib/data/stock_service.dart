@@ -509,6 +509,16 @@ class StockService {
     return diff;
   });
 
+  /// A stock audit: many counts saved together — all or none (docs R22).
+  /// Returns the difference per item (counted − book).
+  Future<Map<int, Rational>> recordCounts(Map<int, Rational> counted, {String note = ''}) => db.transaction(() async {
+    final out = <int, Rational>{};
+    for (final e in counted.entries) {
+      out[e.key] = await recordCount(e.key, e.value, note: note);
+    }
+    return out;
+  });
+
   /// Write off wastage / expired stock, optionally from a specific lot.
   Future<Rational> writeOff(int itemId, Rational qty, {String? lotId, String note = ''}) => db.transaction(() async {
     final inv = await _loadInventory();

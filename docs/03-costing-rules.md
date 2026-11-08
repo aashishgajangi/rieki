@@ -407,3 +407,25 @@ Nothing is posted without the owner reviewing every field.
   (±₹1, or ±5 paise when a round-off is printed); CGST = SGST.
 - Amounts: Indian (1,23,456.50) or Western grouping; "(-)0.40" is negative;
   ₹, Rs., /- ignored. "12,34" is rejected as malformed.
+
+## R22. Stock classes and stock audit
+
+Inventory is reported and counted in classes (AS-2 / Schedule III):
+**Raw materials, Packing materials, Semi-finished (WIP), Finished goods,
+Traded goods.** The owner can set the class per item; otherwise:
+
+- made here (or made & bought): used in another recipe → semi-finished,
+  else finished goods;
+- bought: category containing "pack" → packing materials; used in a recipe →
+  raw materials; sold as it is (has a selling price or sales) → traded goods;
+  otherwise raw materials.
+
+**Stock count (audit)**: count one class at a time (optionally hiding the
+book quantity — blind count). Only items with a typed count are changed;
+the differences are saved together in one transaction (all or none) as
+count adjustments (R3): shortage out at batch cost (FEFO/FIFO), extra in at
+the current planning cost. An item with no known cost stops the whole save.
+
+**Closing stock** in the accountant export is grouped by class with a
+subtotal per class; each item is rounded to paise first, so the subtotals
+add up exactly to the total.

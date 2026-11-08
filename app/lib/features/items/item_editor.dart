@@ -41,6 +41,7 @@ class _ItemEditorState extends State<ItemEditor> {
   late Rational? stdCost = widget.item?.standardCost;
   late Rational? salePrice = widget.item?.salePrice;
   late Rational? minStock = widget.item?.minStock;
+  late StockClass? stockClass = widget.item?.stockClass;
   late final List<_ConvDraft> convs = [
     for (final c in store.conversions.where((c) => c.itemId == widget.item?.id))
       _ConvDraft(c.fromQty, c.fromUnit, c.toQty, c.toUnit),
@@ -102,6 +103,7 @@ class _ItemEditorState extends State<ItemEditor> {
         standardCost: Value(_buys ? stdCost : null),
         salePrice: Value(salePrice),
         minStock: Value(minStock),
+        stockClass: Value(stockClass),
       ),
       [
         for (final c in convs)
@@ -205,6 +207,30 @@ class _ItemEditorState extends State<ItemEditor> {
               onChanged: (v) => category.text = v,
               decoration: const InputDecoration(labelText: 'Category'),
             ),
+          ),
+          const SizedBox(height: 14),
+          Builder(
+            builder: (_) {
+              // What "automatic" gives for this item as it is now (docs R22).
+              final auto = stockClassOf(
+                kind: kind,
+                usedInRecipe: widget.item != null && store.formulaLines.any((l) => l.itemId == widget.item!.id),
+                sold: salePrice != null || (widget.item != null && store.saleLines.any((l) => l.itemId == widget.item!.id)),
+                category: category.text,
+              );
+              return DropdownButtonFormField<StockClass?>(
+                initialValue: stockClass,
+                decoration: const InputDecoration(
+                  labelText: 'Stock class',
+                  helperText: 'How this item is grouped in stock counts and the books',
+                ),
+                items: [
+                  DropdownMenuItem(value: null, child: Text('Automatic — ${stockClassLabel[auto]}')),
+                  for (final c in StockClass.values) DropdownMenuItem(value: c, child: Text(stockClassLabel[c]!)),
+                ],
+                onChanged: (v) => setState(() => stockClass = v),
+              );
+            },
           ),
           section('Unit & price'),
           DropdownButtonFormField<String>(

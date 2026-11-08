@@ -69,6 +69,10 @@ class Items extends Table {
   /// Alert when stock falls to this level (stock unit). Null = automatic
   /// suggestion from usage once there is enough history (schema v9).
   TextColumn get minStock => text().map(_r).nullable()();
+
+  /// Owner's stock class for audits and the books (schema v16); null =
+  /// automatic (docs R22).
+  TextColumn get stockClass => textEnum<StockClass>().nullable()();
 }
 
 @DataClassName('ConversionRow')
@@ -584,7 +588,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 15;
+  int get schemaVersion => 16;
 
   /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
   /// add a column only if it is not there yet.
@@ -610,6 +614,9 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
+      }
+      if (from < 16) {
+        await _addColumnIfMissing(m, items, items.stockClass);
       }
       if (from < 15) {
         await m.createTable(itemAliases);

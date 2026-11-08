@@ -983,6 +983,15 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
         requiredDuringInsert: false,
       ).withConverter<Rational?>($ItemsTable.$converterminStockn);
   @override
+  late final GeneratedColumnWithTypeConverter<StockClass?, String> stockClass =
+      GeneratedColumn<String>(
+        'stock_class',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<StockClass?>($ItemsTable.$converterstockClassn);
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     name,
@@ -1000,6 +1009,7 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
     salePrice,
     archived,
     minStock,
+    stockClass,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1171,6 +1181,12 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
           data['${effectivePrefix}min_stock'],
         ),
       ),
+      stockClass: $ItemsTable.$converterstockClassn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}stock_class'],
+        ),
+      ),
     );
   }
 
@@ -1193,6 +1209,10 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
   static TypeConverter<Rational, String> $converterminStock = _r;
   static TypeConverter<Rational?, String?> $converterminStockn =
       NullAwareTypeConverter.wrap($converterminStock);
+  static JsonTypeConverter2<StockClass, String, String> $converterstockClass =
+      const EnumNameConverter<StockClass>(StockClass.values);
+  static JsonTypeConverter2<StockClass?, String?, String?>
+  $converterstockClassn = JsonTypeConverter2.asNullable($converterstockClass);
 }
 
 class ItemRow extends DataClass implements Insertable<ItemRow> {
@@ -1217,6 +1237,10 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
   /// Alert when stock falls to this level (stock unit). Null = automatic
   /// suggestion from usage once there is enough history (schema v9).
   final Rational? minStock;
+
+  /// Owner's stock class for audits and the books (schema v16); null =
+  /// automatic (docs R22).
+  final StockClass? stockClass;
   const ItemRow({
     required this.id,
     required this.name,
@@ -1234,6 +1258,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     this.salePrice,
     required this.archived,
     this.minStock,
+    this.stockClass,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1280,6 +1305,11 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
         $ItemsTable.$converterminStockn.toSql(minStock),
       );
     }
+    if (!nullToAbsent || stockClass != null) {
+      map['stock_class'] = Variable<String>(
+        $ItemsTable.$converterstockClassn.toSql(stockClass),
+      );
+    }
     return map;
   }
 
@@ -1311,6 +1341,9 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       minStock: minStock == null && nullToAbsent
           ? const Value.absent()
           : Value(minStock),
+      stockClass: stockClass == null && nullToAbsent
+          ? const Value.absent()
+          : Value(stockClass),
     );
   }
 
@@ -1340,6 +1373,9 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       salePrice: serializer.fromJson<Rational?>(json['salePrice']),
       archived: serializer.fromJson<bool>(json['archived']),
       minStock: serializer.fromJson<Rational?>(json['minStock']),
+      stockClass: $ItemsTable.$converterstockClassn.fromJson(
+        serializer.fromJson<String?>(json['stockClass']),
+      ),
     );
   }
   @override
@@ -1366,6 +1402,9 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       'salePrice': serializer.toJson<Rational?>(salePrice),
       'archived': serializer.toJson<bool>(archived),
       'minStock': serializer.toJson<Rational?>(minStock),
+      'stockClass': serializer.toJson<String?>(
+        $ItemsTable.$converterstockClassn.toJson(stockClass),
+      ),
     };
   }
 
@@ -1386,6 +1425,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     Value<Rational?> salePrice = const Value.absent(),
     bool? archived,
     Value<Rational?> minStock = const Value.absent(),
+    Value<StockClass?> stockClass = const Value.absent(),
   }) => ItemRow(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -1407,6 +1447,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     salePrice: salePrice.present ? salePrice.value : this.salePrice,
     archived: archived ?? this.archived,
     minStock: minStock.present ? minStock.value : this.minStock,
+    stockClass: stockClass.present ? stockClass.value : this.stockClass,
   );
   ItemRow copyWithCompanion(ItemsCompanion data) {
     return ItemRow(
@@ -1436,6 +1477,9 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       salePrice: data.salePrice.present ? data.salePrice.value : this.salePrice,
       archived: data.archived.present ? data.archived.value : this.archived,
       minStock: data.minStock.present ? data.minStock.value : this.minStock,
+      stockClass: data.stockClass.present
+          ? data.stockClass.value
+          : this.stockClass,
     );
   }
 
@@ -1457,7 +1501,8 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
           ..write('standardCost: $standardCost, ')
           ..write('salePrice: $salePrice, ')
           ..write('archived: $archived, ')
-          ..write('minStock: $minStock')
+          ..write('minStock: $minStock, ')
+          ..write('stockClass: $stockClass')
           ..write(')'))
         .toString();
   }
@@ -1480,6 +1525,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     salePrice,
     archived,
     minStock,
+    stockClass,
   );
   @override
   bool operator ==(Object other) =>
@@ -1500,7 +1546,8 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
           other.standardCost == this.standardCost &&
           other.salePrice == this.salePrice &&
           other.archived == this.archived &&
-          other.minStock == this.minStock);
+          other.minStock == this.minStock &&
+          other.stockClass == this.stockClass);
 }
 
 class ItemsCompanion extends UpdateCompanion<ItemRow> {
@@ -1520,6 +1567,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
   final Value<Rational?> salePrice;
   final Value<bool> archived;
   final Value<Rational?> minStock;
+  final Value<StockClass?> stockClass;
   const ItemsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -1537,6 +1585,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     this.salePrice = const Value.absent(),
     this.archived = const Value.absent(),
     this.minStock = const Value.absent(),
+    this.stockClass = const Value.absent(),
   });
   ItemsCompanion.insert({
     this.id = const Value.absent(),
@@ -1555,6 +1604,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     this.salePrice = const Value.absent(),
     this.archived = const Value.absent(),
     this.minStock = const Value.absent(),
+    this.stockClass = const Value.absent(),
   }) : name = Value(name),
        kind = Value(kind),
        stockUnit = Value(stockUnit),
@@ -1577,6 +1627,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     Expression<String>? salePrice,
     Expression<bool>? archived,
     Expression<String>? minStock,
+    Expression<String>? stockClass,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1595,6 +1646,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
       if (salePrice != null) 'sale_price': salePrice,
       if (archived != null) 'archived': archived,
       if (minStock != null) 'min_stock': minStock,
+      if (stockClass != null) 'stock_class': stockClass,
     });
   }
 
@@ -1615,6 +1667,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     Value<Rational?>? salePrice,
     Value<bool>? archived,
     Value<Rational?>? minStock,
+    Value<StockClass?>? stockClass,
   }) {
     return ItemsCompanion(
       id: id ?? this.id,
@@ -1633,6 +1686,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
       salePrice: salePrice ?? this.salePrice,
       archived: archived ?? this.archived,
       minStock: minStock ?? this.minStock,
+      stockClass: stockClass ?? this.stockClass,
     );
   }
 
@@ -1699,6 +1753,11 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
         $ItemsTable.$converterminStockn.toSql(minStock.value),
       );
     }
+    if (stockClass.present) {
+      map['stock_class'] = Variable<String>(
+        $ItemsTable.$converterstockClassn.toSql(stockClass.value),
+      );
+    }
     return map;
   }
 
@@ -1720,7 +1779,8 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
           ..write('standardCost: $standardCost, ')
           ..write('salePrice: $salePrice, ')
           ..write('archived: $archived, ')
-          ..write('minStock: $minStock')
+          ..write('minStock: $minStock, ')
+          ..write('stockClass: $stockClass')
           ..write(')'))
         .toString();
   }
@@ -17382,6 +17442,7 @@ typedef $$ItemsTableCreateCompanionBuilder = ItemsCompanion Function({
   Value<Rational?> salePrice,
   Value<bool> archived,
   Value<Rational?> minStock,
+  Value<StockClass?> stockClass,
 });
 typedef $$ItemsTableUpdateCompanionBuilder = ItemsCompanion Function({
   Value<int> id,
@@ -17400,6 +17461,7 @@ typedef $$ItemsTableUpdateCompanionBuilder = ItemsCompanion Function({
   Value<Rational?> salePrice,
   Value<bool> archived,
   Value<Rational?> minStock,
+  Value<StockClass?> stockClass,
 });
 
 final class $$ItemsTableReferences
@@ -17727,6 +17789,12 @@ class $$ItemsTableFilterComposer extends Composer<_$AppDatabase, $ItemsTable> {
         column: $table.minStock,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnWithTypeConverterFilters<StockClass?, StockClass, String>
+  get stockClass => $composableBuilder(
+    column: $table.stockClass,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
 
   Expression<bool> itemConversionsRefs(
     Expression<bool> Function($$ItemConversionsTableFilterComposer f) f,
@@ -18117,6 +18185,11 @@ class $$ItemsTableOrderingComposer
     column: $table.minStock,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get stockClass => $composableBuilder(
+    column: $table.stockClass,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ItemsTableAnnotationComposer
@@ -18186,6 +18259,12 @@ class $$ItemsTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<Rational?, String> get minStock =>
       $composableBuilder(column: $table.minStock, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<StockClass?, String> get stockClass =>
+      $composableBuilder(
+        column: $table.stockClass,
+        builder: (column) => column,
+      );
 
   Expression<T> itemConversionsRefs<T extends Object>(
     Expression<T> Function($$ItemConversionsTableAnnotationComposer a) f,
@@ -18547,6 +18626,7 @@ class $$ItemsTableTableManager
                 Value<Rational?> salePrice = const Value.absent(),
                 Value<bool> archived = const Value.absent(),
                 Value<Rational?> minStock = const Value.absent(),
+                Value<StockClass?> stockClass = const Value.absent(),
               }) => ItemsCompanion(
                 id: id,
                 name: name,
@@ -18564,6 +18644,7 @@ class $$ItemsTableTableManager
                 salePrice: salePrice,
                 archived: archived,
                 minStock: minStock,
+                stockClass: stockClass,
               ),
           createCompanionCallback:
               ({
@@ -18583,6 +18664,7 @@ class $$ItemsTableTableManager
                 Value<Rational?> salePrice = const Value.absent(),
                 Value<bool> archived = const Value.absent(),
                 Value<Rational?> minStock = const Value.absent(),
+                Value<StockClass?> stockClass = const Value.absent(),
               }) => ItemsCompanion.insert(
                 id: id,
                 name: name,
@@ -18600,6 +18682,7 @@ class $$ItemsTableTableManager
                 salePrice: salePrice,
                 archived: archived,
                 minStock: minStock,
+                stockClass: stockClass,
               ),
           withReferenceMapper: (p0) => p0
               .map(

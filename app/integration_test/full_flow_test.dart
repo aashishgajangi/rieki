@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:rieki/features/stock/stock_count_screen.dart';
 import 'package:rieki/data/backup_service.dart';
 import 'package:rieki/data/db.dart';
 import 'package:rieki/data/production_service.dart';
@@ -351,6 +352,26 @@ void main() {
     // 12. Stock screen and Back to Home
     await goTo(t, 'Stock');
     expect(find.text('Stock'), findsWidgets);
+
+    // 12a. Stock count (audit) by class through the screens (R22): Sugar is
+    // counted 1 kg short; the stock follows.
+    final sugarItem = store.items.firstWhere((i) => i.name == 'Sugar');
+    final sugarClass = stockClassLabel[store.stockClassOfItem(sugarItem)]!;
+    final sugarBook = store.inventory.onHand('${sugarItem.id}');
+    expect(find.textContaining('$sugarClass · '), findsOneWidget); // class chip with its value
+    await tapText(t, 'Stock count');
+    await tapText(t, sugarClass);
+    final countRow = find.ancestor(of: find.text('Sugar'), matching: find.byType(Card)).first;
+    await t.enterText(find.descendant(of: countRow, matching: find.byType(TextField)).first, qtyText(sugarBook - one, maxScale: 6));
+    await settle(t);
+    expect(find.textContaining('Short 1 kg'), findsOneWidget);
+    // The count screen's own Save (other kept-alive screens have one too).
+    await tapFinder(t, find.descendant(of: find.byType(StockCountScreen), matching: find.text('Save')));
+    await settle(t);
+    await tapText(t, 'Save count');
+    await settle(t, 1500);
+    expect(store.inventory.onHand('${sugarItem.id}'), sugarBook - one);
+    expect(store.movements.last.note, startsWith('Stock count'));
     await t.binding.handlePopRoute(); // Back from any section → Home
     await settle(t);
     expect(find.textContaining('Namaste'), findsOneWidget);

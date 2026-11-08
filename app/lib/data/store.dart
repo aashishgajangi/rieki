@@ -311,6 +311,16 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
     return best;
   }
 
+  /// Stock class of an item (docs R22): the owner's choice, else from how
+  /// the item is used.
+  StockClass stockClassOfItem(ItemRow i) => stockClassOf(
+    kind: i.kind,
+    usedInRecipe: formulaLines.any((l) => l.itemId == i.id),
+    sold: i.salePrice != null || saleLines.any((l) => l.itemId == i.id),
+    category: i.category,
+    override: i.stockClass,
+  );
+
   /// Price points for one item from all current purchase bills (docs R20).
   /// Supplier key is the supplier id as text; [supplierLabel] names it.
   List<PricePoint> pricePoints(int itemId, {int? supplierId}) {

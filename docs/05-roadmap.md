@@ -64,6 +64,11 @@ Status legend: ✅ done · 🔨 in progress · ⏳ next · ○ later
   expiry from shelf life, per-line quantity/price variance, output %
 - ✅ Missing sub-recipes (dough) made in the same step; reversal of unused
   batches (and their sub-batches)
+- ✅ Stock classes (R22): raw / packing / semi-finished / finished / traded
+  (automatic, owner override); value per class on Stock; stock count
+  (audit) per class with blind count, saved all-or-none; closing stock
+  grouped by class in the accountant export
+- ✅ New items created from bill lines (name, unit, pack size, GST, HSN)
 - ⏳ Production planning (how many batches can I make with current stock?)
 
 ## M4 — Billing / POS

@@ -16,7 +16,8 @@ import 'package:drift/drift.dart' show Value;
 import 'package:rieki/features/items/import_items_screen.dart';
 import 'package:rieki/features/purchase/purchase_screen.dart' show PurchaseEditor;
 import 'package:rieki/import/bill_to_draft.dart';
-import 'package:rieki/features/stock/stock_screen.dart' show StockDetail;
+import 'package:rieki/features/stock/stock_count_screen.dart';
+import 'package:rieki/features/stock/stock_screen.dart' show StockDetail, StockScreen;
 import 'package:rieki/features/suppliers/suppliers_screen.dart' show SupplierLedger;
 import 'package:rieki/features/reports/export_screen.dart';
 import 'package:rieki/data/db.dart';
@@ -381,6 +382,33 @@ void main() {
       await tester.pump(const Duration(milliseconds: 150));
     }
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/09c_new_items.png'));
+    await teardown(tester, store);
+  });
+
+  testWidgets('stock classes and count', (tester) async {
+    final store = await pumpApp(tester, size: const Size(400, 860));
+    final byName = {for (final i in store.items) i.name: i.id};
+    store.stock.recordCounts({
+      for (final (n, q) in [('Maida', '48'), ('Sugar', '20'), ('Bread pouch', '300'), ('Salt', '4')])
+        if (byName[n] != null) byName[n]!: d(q),
+    });
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: SafeArea(child: StockScreen()))));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/10b_stock_classes.png'));
+    nav.push(MaterialPageRoute<void>(builder: (_) => const StockCountScreen(initial: StockClass.rawMaterial)));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    await tester.enterText(find.byType(TextField).first, '47.5');
+    await tester.pump(const Duration(milliseconds: 200));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/10c_stock_count.png'));
     await teardown(tester, store);
   });
 

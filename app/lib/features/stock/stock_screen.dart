@@ -8,6 +8,7 @@ import '../../widgets/common.dart';
 import '../../widgets/price_history.dart';
 import '../../widgets/help_texts.dart';
 import 'opening_stock_screen.dart';
+import 'stock_count_screen.dart';
 import '../../widgets/decimal_field.dart';
 
 /// Expiry warning window (days).
@@ -38,6 +39,7 @@ class StockScreen extends StatefulWidget {
 class _StockScreenState extends State<StockScreen> {
   String query = '';
   bool alertsOnly = false;
+  StockClass? cls;
 
   @override
   Widget build(BuildContext context) {
@@ -59,7 +61,15 @@ class _StockScreenState extends State<StockScreen> {
         }
       }
     }
+    // Value per stock class (docs R22).
+    final classOf = {for (final i in items) i.id: store.stockClassOfItem(i)};
+    final classValue = <StockClass, Rational>{};
+    for (final i in items) {
+      final c = classOf[i.id]!;
+      classValue[c] = (classValue[c] ?? zero) + inv.onHandValue('${i.id}');
+    }
     final shown = items.where((i) {
+      if (cls != null && classOf[i.id] != cls) return false;
       if (query.isNotEmpty && !i.name.toLowerCase().contains(query.toLowerCase())) return false;
       if (alertsOnly) {
         final e = store.nearestExpiry(i.id);
@@ -100,12 +110,25 @@ class _StockScreenState extends State<StockScreen> {
           help: Help.stock,
           title: 'Stock',
           subtitle: 'Live quantity, value and expiry — from every purchase and use',
-          action: OutlinedButton.icon(
-            onPressed: () =>
-                Navigator.of(context)
-                    .push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => const OpeningStockScreen())),
-            icon: const Icon(Icons.playlist_add),
-            label: const Text('Opening stock'),
+          action: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () =>
+                    Navigator.of(context)
+                        .push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => const OpeningStockScreen())),
+                icon: const Icon(Icons.playlist_add),
+                label: const Text('Opening stock'),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(fullscreenDialog: true, builder: (_) => StockCountScreen(initial: cls)),
+                ),
+                icon: const Icon(Icons.fact_check_outlined),
+                label: const Text('Stock count'),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 16),
@@ -130,6 +153,21 @@ class _StockScreenState extends State<StockScreen> {
           ],
         ),
         const SizedBox(height: 16),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ChoiceChip(label: const Text('All'), selected: cls == null, onSelected: (_) => setState(() => cls = null)),
+            for (final c in StockClass.values)
+              if (classValue.containsKey(c))
+                ChoiceChip(
+                  label: Text('${stockClassLabel[c]} · ${inr(classValue[c]!)}'),
+                  selected: cls == c,
+                  onSelected: (_) => setState(() => cls = cls == c ? null : c),
+                ),
+          ],
+        ),
+        const SizedBox(height: 12),
         Row(
           children: [
             Expanded(

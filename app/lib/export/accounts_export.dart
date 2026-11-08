@@ -224,6 +224,13 @@ class AccountsExport {
     return out;
   }
 
+  /// Closing stock value per stock class (each item rounded, as in the sheet).
+  List<(StockClass, Rational)> get closingByClass => [
+    for (final c in StockClass.values)
+      if (closingStock.where((e) => store.stockClassOfItem(e.$1) == c).toList() case final rows when rows.isNotEmpty)
+        (c, sumOf(rows.map((e) => roundMoney(e.$3)))),
+  ];
+
   List<ExpenseRow> get expenses =>
       store.expenses.where((e) => !e.removed && period.contains(e.date)).toList()
         ..sort((a, b) => _byDateThen(a.date, b.date, a.id, b.id));
@@ -300,6 +307,9 @@ class AccountsExport {
     s.row([t('Expenses'), money(p.totalExpenses)]);
     s.row([b('Net profit'), money(p.netProfit, bold: true)]);
     s.row([t('Closing stock at cost'), money(sumOf(closingStock.map((e) => roundMoney(e.$3))))]);
+    for (final (c, v) in closingByClass) {
+      s.row([t('   ${stockClassLabel[c]}'), money(v)]);
+    }
     s.gap();
     s.row([t('Sales invoices'), Cell(salesAll.length)]);
     s.row([t('Cancelled invoices'), Cell(salesAll.length - sales.length)]);
@@ -819,11 +829,20 @@ class AccountsExport {
     _head(s, 'Closing stock at cost');
     s.header(['Item', 'Quantity', 'Unit', 'Value at cost']);
     var total = zero;
-    for (final (it, q, v) in closingStock) {
-      total += roundMoney(v);
-      s.row([t(it.name), qtyCell(q), t(it.stockUnit), money(v)]);
+    // Grouped by stock class, as in the balance sheet (docs R22).
+    for (final c in StockClass.values) {
+      final rows = closingStock.where((e) => store.stockClassOfItem(e.$1) == c).toList();
+      if (rows.isEmpty) continue;
+      s.row([b(stockClassLabel[c]!)]);
+      var sub = zero;
+      for (final (it, q, v) in rows) {
+        sub += roundMoney(v);
+        s.row([t('   ${it.name}'), qtyCell(q), t(it.stockUnit), money(v)]);
+      }
+      s.row([t('   Total ${stockClassLabel[c]!.toLowerCase()}'), blank, blank, money(sub, bold: true)]);
+      total += sub;
     }
-    s.row([b('Total'), blank, blank, money(total, bold: true)]);
+    s.row([b('Total closing stock'), blank, blank, money(total, bold: true)]);
     s.note('As at the end of ${_d(period.end.subtract(const Duration(days: 1)))}, valued at actual batch cost.');
     return s;
   }
