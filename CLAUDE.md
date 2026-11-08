@@ -81,6 +81,15 @@ Only that script signs with the upload key (`RIEKI_PLAY=1`); every other
 build, including APKs for the phones, stays debug-signed, so the installed
 app keeps updating without data loss. Never commit the key or its password.
 
+## Website (rieki.app)
+`website/` is a static Astro site (like gajangi.com). Publish with
+`tool/deploy_website.sh` (uploads to the VPS, builds in /var/www/rieki, nginx
+check + reload, checks every page). The VPS (root@147.93.154.254) runs the
+owner's other sites, apps and databases: touch ONLY /var/www/rieki,
+/etc/nginx/sites-available/rieki.app and /etc/ssl/rieki. TLS: Cloudflare in
+front, self-signed origin cert (Cloudflare mode "Full"). No JS on the site
+(CSP blocks scripts) — keep it that way (privacy promise).
+
 ## Linux release
 `third_party/pdfrx_engine` is a patched copy (Linux release compiler crash) —
 see its RIEKI_PATCH.md before upgrading pdfrx or Flutter.

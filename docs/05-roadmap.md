@@ -163,7 +163,7 @@ orders → one bill screen with a **channel** field; tracks credit (udhaar).
 - [x] App icon (branding/, tool/make_icons.sh); Linux release build fixed
 - [x] Target Android 16 (API 36)
 - [ ] Play signing key + App Bundle
-- [ ] rieki.app site: privacy policy, terms, downloads
+- [x] rieki.app site live (2026-11-09): home, pricing, download, privacy, terms, support — static Astro on the VPS, tool/deploy_website.sh
 - [ ] Play listing → closed beta (10–20 businesses)
 - [ ] Same Wi-Fi sync (per-device invoice series first)
 - [ ] Pro ₹1,999/yr: offline licence + Play Billing
