@@ -380,3 +380,30 @@ Worked example (maida, per kg):
 Mill A average = 24,250 ÷ 750 = ₹32.33/kg (not (32+33)/2). Overall 32 → 30
 = −6.25%. If Trader B is then bought at ₹35/kg, Mill A's last ₹33 is
 cheaper by (35 − 33) ÷ 35 = 5.7%.
+
+## R21. Reading a bill (PDF or photo)
+
+Offline only. A PDF's text layer (or on-device OCR of a photo) gives words
+with positions; `readBill` turns them into a *suggested* purchase entry.
+Nothing is posted without the owner reviewing every field.
+
+- **Supplier GSTIN**: the first valid GSTIN that is not the business's own.
+  OCR mix-ups (O/0, I/1, S/5, B/8, Z/2) are fixed only at positions where the
+  GSTIN layout demands a digit or a letter, and only if the check character
+  then matches. No match → "not found", never a guess.
+- **Bill no. / date**: value after the label on the same line, or just
+  below it (boxed layouts). Dates are read day-first (05/10/2026 = 5 Oct).
+- **Item rows**: columns from the table heading (Description, HSN, Qty,
+  Unit/per, Rate, Disc, GST %, Amount); a row is checked with
+  **qty × rate − discount = amount (within ₹1)**. If the columns don't add
+  up but another combination of the row's numbers does, that one is used
+  and the line is still marked as checked; otherwise the line is flagged.
+  Without a recognisable heading, any line whose numbers multiply out is an
+  item ("Besan 5 kg x 90 = 450"). Wrapped descriptions join the line above.
+- **GST rate per line**: from the line's GST % if printed, else from the
+  bill (total tax ÷ taxable value, snapped to the nearest slab within 0.3).
+- **Cross-checks shown to the owner**: every line's arithmetic; lines add up
+  to the taxable value (±₹1); taxable + GST (+ round-off) = bill total
+  (±₹1, or ±5 paise when a round-off is printed); CGST = SGST.
+- Amounts: Indian (1,23,456.50) or Western grouping; "(-)0.40" is negative;
+  ₹, Rs., /- ignored. "12,34" is rejected as malformed.

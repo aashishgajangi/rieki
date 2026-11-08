@@ -62,6 +62,13 @@ class Units {
     return null;
   }
 
+  /// A standard unit from the way people write it on bills and sheets
+  /// ("Kgs", "Ltr.", "Nos", "dz"); null if it is not a standard unit.
+  static Unit? fromText(String text) {
+    final k = text.trim().toLowerCase().replaceAll('.', '');
+    return byCode(_unitAliases[k] ?? k);
+  }
+
   /// Standard unit for [code], or a packaging unit (bag, box…) otherwise.
   static Unit parse(String code) => byCode(code) ?? Unit.pack(code);
 }
@@ -153,3 +160,15 @@ class UnitConverter {
   Rational fromStock(Rational stockQty, Unit unit) =>
       stockQty * factor(stockUnit, unit);
 }
+
+/// Common ways people write units → unit codes.
+const _unitAliases = {
+  'kgs': 'kg', 'kilo': 'kg', 'kilogram': 'kg', 'kilograms': 'kg', 'kilos': 'kg',
+  'gm': 'g', 'gms': 'g', 'gram': 'g', 'grams': 'g', 'grm': 'g', 'gr': 'g',
+  'ltr': 'l', 'ltrs': 'l', 'lt': 'l', 'litre': 'l', 'litres': 'l', 'liter': 'l', 'liters': 'l',
+  'mls': 'ml', 'millilitre': 'ml', 'milliliter': 'ml',
+  'pc': 'pcs', 'piece': 'pcs', 'pieces': 'pcs', 'nos': 'pcs', 'no': 'pcs', 'unit': 'pcs', 'units': 'pcs',
+  'dz': 'dozen', 'doz': 'dozen', 'dzn': 'dozen',
+  'qtl': 'quintal', 'ton': 'tonne', 'tons': 'tonne', 'mt': 'tonne',
+  'mtr': 'm', 'meter': 'm', 'metre': 'm', 'feet': 'ft', 'foot': 'ft',
+};

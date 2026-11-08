@@ -39,24 +39,8 @@ const _aliases = {
 
 String _key(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
 
-/// Common ways people write units → the app's unit codes.
-const _unitAliases = {
-  'kgs': 'kg', 'kilo': 'kg', 'kilogram': 'kg', 'kilograms': 'kg', 'kilos': 'kg',
-  'gm': 'g', 'gms': 'g', 'gram': 'g', 'grams': 'g', 'grm': 'g', 'gr': 'g',
-  'ltr': 'l', 'ltrs': 'l', 'lt': 'l', 'litre': 'l', 'litres': 'l', 'liter': 'l', 'liters': 'l',
-  'mls': 'ml', 'millilitre': 'ml', 'milliliter': 'ml',
-  'pc': 'pcs', 'piece': 'pcs', 'pieces': 'pcs', 'nos': 'pcs', 'no': 'pcs', 'unit': 'pcs', 'units': 'pcs',
-  'dz': 'dozen', 'doz': 'dozen', 'dzn': 'dozen',
-  'qtl': 'quintal', 'ton': 'tonne', 'tons': 'tonne', 'mt': 'tonne',
-  'mtr': 'm', 'meter': 'm', 'metre': 'm', 'feet': 'ft', 'foot': 'ft',
-};
-
 /// Unit code for [text], or null if it is not a unit the app knows.
-String? parseUnit(String text) {
-  final k = text.trim().toLowerCase().replaceAll('.', '');
-  final code = _unitAliases[k] ?? k;
-  return Units.byCode(code)?.code;
-}
+String? parseUnit(String text) => Units.fromText(text)?.code;
 
 ItemKind? parseKind(String text) {
   final k = _key(text);

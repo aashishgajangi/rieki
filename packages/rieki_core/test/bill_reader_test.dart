@@ -1,0 +1,188 @@
+import 'package:rieki_core/rieki_core.dart';
+import 'package:test/test.dart';
+
+/// Turns a text picture of a page into positioned words, like a PDF text
+/// layer or OCR gives: each run of non-spaces is a word; a character is
+/// 10 units wide and a row 20 units high.
+List<BillWord> page(String text, {int pageNo = 0}) {
+  final out = <BillWord>[];
+  final rows = text.split('\n');
+  for (var r = 0; r < rows.length; r++) {
+    for (final m in RegExp(r'\S+').allMatches(rows[r])) {
+      out.add(BillWord(m.group(0)!, page: pageNo, left: m.start * 10, right: m.end * 10, top: r * 20, bottom: r * 20 + 14));
+    }
+  }
+  return out;
+}
+
+String gstin(String first14) => first14 + gstinCheckChar(first14);
+
+void main() {
+  final mill = gstin('27AAACS1234A1Z');
+  final own = gstin('27ABCDE1234F1Z');
+  final kumar = gstin('24AAAPK5678B1Z');
+
+  group('pieces', () {
+    test('amounts as printed on Indian bills', () {
+      expect(parseAmount('1,23,456.50'), d('123456.5'));
+      expect(parseAmount('15,000.00'), di(15000));
+      expect(parseAmount('₹40'), di(40));
+      expect(parseAmount('Rs.40/-'), di(40));
+      expect(parseAmount('(-)0.40'), d('-0.4'));
+      expect(parseAmount('-0.40'), d('-0.4'));
+      expect(parseAmount('.5'), d('0.5'));
+      expect(parseAmount('12,34'), isNull);
+      expect(parseAmount('SFM/1042'), isNull);
+      expect(parseAmount('18%'), isNull);
+      expect(parsePercent('18%'), di(18));
+      expect(parsePercent('@2.5 %'), d('2.5'));
+    });
+
+    test('dates are day first; month names; bad dates rejected', () {
+      expect(parseBillDate('05-Oct-2026'), DateTime(2026, 10, 5));
+      expect(parseBillDate('Dated: 5 October 26'), DateTime(2026, 10, 5));
+      expect(parseBillDate('06/11/2026'), DateTime(2026, 11, 6));
+      expect(parseBillDate('12.10.26'), DateTime(2026, 10, 12));
+      expect(parseBillDate('2026-10-05'), DateTime(2026, 10, 5));
+      expect(parseBillDate('31/02/2026'), isNull);
+      expect(parseBillDate('SFM/1042/26-27'), isNull);
+      expect(parseBillDate('$mill 05-Oct-2026'), DateTime(2026, 10, 5)); // GSTIN letters don't hide it
+    });
+
+    test('GSTIN: check digit, and OCR mix-ups fixed only where the layout allows', () {
+      expect(findGstins('GSTIN/UIN: $mill'), [mill]);
+      final noisy = mill.replaceRange(0, 1, 'Z').replaceRange(7, 8, 'I'); // "2"→Z, "1"→I
+      expect(findGstins('GSTIN $noisy'), [mill]);
+      final spaced = '${mill.substring(0, 5)} ${mill.substring(5)}';
+      expect(findGstins(spaced), [mill]);
+      final wrongCheck = mill.substring(0, 14) + (mill[14] == 'A' ? 'B' : 'A');
+      expect(findGstins(wrongCheck), isEmpty);
+    });
+
+    test('units as printed', () {
+      expect(Units.fromText('Kgs')?.code, 'kg');
+      expect(Units.fromText('Nos.')?.code, 'pcs');
+      expect(Units.fromText('Bag'), isNull); // packing unit: matched via item conversions
+    });
+  });
+
+  test('Tally-style tax invoice: boxed bill no/date, wrapped description, totals', () {
+    final words = page('''
+                         TAX INVOICE
+Shree Flour Mills                         Invoice No.      Dated
+GSTIN/UIN: $mill                SFM/1042/26-27   05-Oct-2026
+Buyer: Nisarga Foods
+GSTIN/UIN: $own
+Sl  Description of Goods   HSN/SAC    Quantity   Rate      per   Amount
+1   Maida 50kg Bag         11010000   10 Bag     1,500.00  Bag   15,000.00
+2   Sugar M-30             17019910   100 Kgs    42.00     Kgs    4,200.00
+    (fine grain)
+                                                 CGST @ 2.5%        480.00
+                                                 SGST @ 2.5%        480.00
+                                      Total      110               20,160.00
+''');
+    final b = readBill(words, ownGstin: own);
+    expect(b.sellerGstin, mill);
+    expect(b.buyerGstin, own);
+    expect(b.sellerName, 'Shree Flour Mills');
+    expect(b.billNo, 'SFM/1042/26-27');
+    expect(b.date, DateTime(2026, 10, 5));
+    expect(b.lines.length, 2);
+    final maida = b.lines[0];
+    expect(maida.description, 'Maida 50kg Bag');
+    expect(maida.hsn, '11010000');
+    expect((maida.qty, maida.unit, maida.rate, maida.amount), (di(10), 'Bag', di(1500), di(15000)));
+    expect(maida.gstRate, di(5)); // from the tax totals: 960 / 19,200
+    expect(maida.arithmeticOk, isTrue);
+    final sugar = b.lines[1];
+    expect(sugar.description, 'Sugar M-30 (fine grain)');
+    expect((sugar.qty, sugar.unit, sugar.rate, sugar.amount), (di(100), 'kg', di(42), di(4200)));
+    expect((b.cgst, b.sgst, b.total), (di(480), di(480), di(20160)));
+    expect(b.checks.where((c) => c.state != CheckState.ok), isEmpty, reason: '${b.checks}');
+  });
+
+  test('discount %, GST % column, IGST, round-off after the total', () {
+    final words = page('''
+KUMAR TRADERS
+GSTIN : $kumar
+Invoice No : KT-240              Date : 06/11/2026
+Item Name          HSN     Qty   Unit  Rate      Disc%  GST%   Amount
+Refined Oil 15L    1512    4     Nos   2100.00   2%     5%     8,232.00
+Salt 1kg           2501    50    Pkt   20.00            5%     1,000.00
+Taxable Value                                                  9,232.00
+IGST                                                             461.60
+Round Off                                                          0.40
+Grand Total                                                    9,694.00
+''');
+    final b = readBill(words, ownGstin: own);
+    expect(b.sellerGstin, kumar);
+    expect(b.buyerGstin, isNull);
+    expect(b.billNo, 'KT-240');
+    expect(b.date, DateTime(2026, 11, 6));
+    final oil = b.lines[0];
+    expect((oil.qty, oil.unit, oil.rate, oil.discount, oil.amount, oil.gstRate), (di(4), 'pcs', di(2100), di(168), di(8232), di(5)));
+    expect(oil.arithmeticOk, isTrue);
+    expect((b.lines[1].unit, b.lines[1].amount), ('Pkt', di(1000)));
+    expect((b.taxable, b.igst, b.roundOff, b.total), (di(9232), d('461.6'), d('0.4'), di(9694)));
+    expect(b.checks.where((c) => c.state != CheckState.ok), isEmpty, reason: '${b.checks}');
+  });
+
+  test('kirana-style bill with no table header: rows found by arithmetic', () {
+    final b = readBill(page('''
+Ganesh Kirana
+Bill No 77      12.10.2026
+Besan    5 kg   x 90   = 450
+Ghee     2 kg   x 600  = 1200
+Total                    1650
+'''));
+    expect(b.billNo, '77');
+    expect(b.date, DateTime(2026, 10, 12));
+    expect([for (final l in b.lines) (l.description, l.qty, l.unit, l.rate, l.amount)], [
+      ('Besan', di(5), 'kg', di(90), di(450)),
+      ('Ghee', di(2), 'kg', di(600), di(1200)),
+    ]);
+    expect(b.total, di(1650));
+    final states = {for (final c in b.checks) c.label: c.state};
+    expect(states.entries.where((e) => e.value == CheckState.fail), isEmpty);
+    expect(states['Supplier GSTIN not found'], CheckState.warn);
+  });
+
+  test('wrong numbers are flagged, never silently fixed', () {
+    final b = readBill(page('''
+Shree Flour Mills
+GSTIN: $mill
+Invoice No: 9      Date: 01/10/2026
+Description      Qty    Rate     Amount
+Maida            10     1500     14,000.00
+Total                            14,700.00
+CGST 2.5%                           350.00
+'''));
+    expect(b.lines.single.arithmeticOk, isFalse);
+    expect(b.checks.map((c) => c.label), contains('1 of 1 lines: qty × rate does not match the amount — check them'));
+  });
+
+  test('table continues on page 2 under a repeated header', () {
+    final words = [
+      ...page('''
+Shree Flour Mills   GSTIN $mill
+Invoice No: A-1   Date: 01/10/2026
+Description      Qty    Rate     Amount
+Maida            10     1500     15,000.00
+''', pageNo: 0),
+      ...page('''
+Description      Qty    Rate     Amount
+Rava             20     40       800.00
+Total                            15,800.00
+''', pageNo: 1),
+    ];
+    final b = readBill(words);
+    expect(b.lines.map((l) => l.description), ['Maida', 'Rava']);
+    expect(b.total, di(15800));
+  });
+
+  test('blank page', () {
+    final b = readBill(const []);
+    expect(b.isEmpty, isTrue);
+    expect(b.checks.single.state, CheckState.fail);
+  });
+}
