@@ -435,27 +435,78 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/07c_phone_import.png'));
     await teardown(tester, store);
   });
-  // Google Play phone screenshots: 1080 × 1920 (432 × 768 at 2.5×), demo data.
-  // flutter test --tags screenshots --run-skipped --update-goldens test/screenshots_test.dart
+  // Google Play phone screenshots: 1080 × 1920 (432 × 768 at 2.5×). The demo
+  // bakery after a normal day: opening stock, a bread batch, a sale, expenses.
+  // flutter test --tags screenshots --run-skipped --update-goldens test/screenshots_test.dart --plain-name 'play store'
   testWidgets('play store phone screenshots', (tester) async {
     const play = Size(1080, 1920);
-    Future<void> settleUi() async {
-      for (var i = 0; i < 6; i++) {
+    Future<void> settleUi([int n = 6]) async {
+      for (var i = 0; i < n; i++) {
         await tester.pump(const Duration(milliseconds: 150));
       }
     }
 
-    var store = await pumpApp(tester, size: play, dpr: 2.5);
+    Future<void> flush([int n = 10]) async {
+      for (var i = 0; i < n; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    Future<RiekiStore> demoDay() async {
+      final store = await pumpApp(tester, size: play, dpr: 2.5);
+      // Opening stock of every bought item that has a cost.
+      store.stock.recordCounts({
+        for (final i in store.activeItems)
+          if (i.kind == ItemKind.purchased && i.standardCost != null)
+            i.id: i.name == 'Bread pouch' ? di(500) : (i.stockUnit == 'pcs' ? di(200) : di(60)),
+      });
+      await flush();
+      final bread = store.items.firstWhere((i) => i.name == 'Bread loaf 400 g');
+      store.production.post(RunDraft(store.formulaForItem(bread.id)!.id)..outputQty = di(38));
+      await flush();
+      (store.db.update(store.db.items)..where((i) => i.id.equals(bread.id))).write(ItemsCompanion(salePrice: Value(di(45))));
+      await flush(4);
+      final sale = SaleDraft()..pricesIncludeTax = false;
+      sale.lines.add(SaleLineDraft()
+        ..itemId = bread.id
+        ..qty = di(24)
+        ..unit = 'pcs'
+        ..price = di(45)
+        ..gstRate = di(5));
+      sale.paid[PayMode.cash] = di(1134);
+      store.salesSvc.post(sale);
+      await flush();
+      return store;
+    }
+
+    Future<void> openMore(String label) async {
+      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.byIcon(Icons.more_horiz)));
+      await settleUi();
+      await tester.tap(find.descendant(of: find.byType(GridView), matching: find.text(label)));
+      await settleUi(12);
+    }
+
+    var store = await demoDay();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('store/1_home.png'));
-    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.byIcon(Icons.more_horiz)));
+    await tester.tap(find.byType(NavigationDestination).at(1));
+    await settleUi(8);
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.widgetWithText(ListTile, 'Bread loaf 400 g').first);
+      await tester.pump(const Duration(milliseconds: 250));
+    }
     await settleUi();
-    await tester.tap(find.descendant(of: find.byType(GridView), matching: find.text('Recipes')));
-    await settleUi();
-    await settleUi();
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('store/2_recipe_costing.png'));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('store/2_billing.png'));
     await teardown(tester, store);
 
-    store = await pumpApp(tester, size: play, dpr: 2.5);
+    store = await demoDay();
+    await openMore('Recipes');
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Bread loaf 400 g'));
+    await settleUi();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('store/3_recipe_costing.png'));
+    await teardown(tester, store);
+
+    store = await demoDay();
     final words = <BillWord>[
       for (final (i, line) in [
         'Delight Distributors',
@@ -473,24 +524,17 @@ void main() {
       MaterialPageRoute<void>(builder: (_) => PurchaseEditor(initial: billToDraft(store, readBill(words)))),
     );
     await settleUi();
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('store/3_bill_read.png'));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('store/4_bill_read.png'));
     await teardown(tester, store);
 
-    store = await pumpApp(tester, size: play, dpr: 2.5);
-    final byName = {for (final i in store.items) i.name: i.id};
-    store.stock.recordCounts({
-      for (final (n, q) in [('Maida', '48'), ('Sugar', '20'), ('Bread pouch', '300'), ('Salt', '4')])
-        if (byName[n] != null) byName[n]!: d(q),
-    });
-    for (var i = 0; i < 10; i++) {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    tester.state<NavigatorState>(find.byType(Navigator).first).push(
-      MaterialPageRoute<void>(builder: (_) => const Scaffold(body: SafeArea(child: StockScreen()))),
-    );
-    await settleUi();
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('store/4_stock.png'));
+    store = await demoDay();
+    await openMore('Stock');
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('store/5_stock.png'));
+    await teardown(tester, store);
+
+    store = await demoDay();
+    await openMore('Reports');
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('store/6_reports.png'));
     await teardown(tester, store);
   });
 }

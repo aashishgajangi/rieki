@@ -1,7 +1,7 @@
 # Google Play — Rieki listing and form answers
 
 Files in this folder: `icon-512.png`, `feature-graphic.png` (1024×500),
-`screenshots/` (4 × 1080×1920, demo data). Upload bundle:
+`screenshots/` (6 framed 1080×1920, demo data; regenerate: `python3 -I branding/play/make_art.py` after the "play store" screenshot test). Upload bundle:
 `app/build/app/outputs/bundle/release/app-release.aab` (build with
 `tool/build_play.sh`).
 
@@ -59,7 +59,7 @@ Files in this folder: `icon-512.png`, `feature-graphic.png` (1024×500),
 > 利益 (rieki) means "profit".
 
 - App icon: `icon-512.png` · Feature graphic: `feature-graphic.png`
-- Phone screenshots: the 4 files in `screenshots/` (in order 1 → 4)
+- Phone screenshots: the 6 files in `screenshots/` (in order 1 → 6)
 - Category: **Business** · Tags: Accounting, Inventory, Invoicing (pick what Play offers)
 - Contact email: **support@rieki.app** (set up Cloudflare Email Routing first)
 - Website: **https://rieki.app**
