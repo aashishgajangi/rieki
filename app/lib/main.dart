@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'import/ocr.dart';
+
 import 'data/backup_service.dart';
 import 'data/db.dart';
 import 'data/store.dart';
@@ -11,6 +13,7 @@ import 'theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  setUpOcr();
   runApp(const AppHost());
 }
 

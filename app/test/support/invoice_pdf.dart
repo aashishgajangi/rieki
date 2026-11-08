@@ -13,7 +13,11 @@ void usePdfiumForTests() {
   final lib = Directory('.dart_tool/hooks_runner')
       .listSync(recursive: true)
       .whereType<File>()
-      .firstWhere((f) => f.path.endsWith('libpdfium.so') || f.path.endsWith('pdfium.dll'));
+      .firstWhere(
+        (f) =>
+            (Platform.isLinux && f.path.contains('linux-x64') && f.path.endsWith('libpdfium.so')) ||
+            (Platform.isWindows && f.path.contains('windows-x64') && f.path.endsWith('pdfium.dll')),
+      );
   Pdfrx.pdfiumModulePath = lib.absolute.path;
   pdfInit = () => pdfrxInitialize(tmpPath: Directory.systemTemp.createTempSync('pdfrx').path);
 }
@@ -142,5 +146,18 @@ Future<Uint8List> invoicePdf(String seller, String buyer, {bool twoPages = false
 Future<Uint8List> blankPdf() {
   final doc = pw.Document();
   doc.addPage(pw.Page(build: (c) => pw.Container(width: 100, height: 100, color: PdfColors.grey)));
+  return doc.save();
+}
+
+/// A picture-only PDF (one page = the image), like a scanner produces.
+Future<Uint8List> imagePdf(Uint8List png, int width, int height) {
+  final doc = pw.Document();
+  doc.addPage(
+    pw.Page(
+      pageFormat: PdfPageFormat(width * 72 / 200, height * 72 / 200),
+      margin: pw.EdgeInsets.zero,
+      build: (c) => pw.Image(pw.MemoryImage(png), fit: pw.BoxFit.fill),
+    ),
+  );
   return doc.save();
 }

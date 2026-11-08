@@ -38,11 +38,20 @@ Status legend: ✅ done · 🔨 in progress · ⏳ next · ○ later
   no., date; checks total vs QR (round-off < ₹1 ok), item count, buyer GSTIN,
   credit notes, GSTIN check digits. Duplicate guard (IRN or supplier + bill
   no.). "Repeat last bill from this supplier". NIC signature not verified yet.
-- ○ Phase B: read digital PDF bills; supplier item-name memory
-- ○ Phase C: photo OCR on device (ML Kit) with arithmetic cross-checks —
-  measured on 15–20 real supplier bills first
+- ✅ Phase B (R21): read digital PDF bills offline (pdfrx text layer, all
+  platforms) → supplier by GSTIN (new supplier named from the bill), bill
+  no., date, item lines, totals; per-line qty × rate − disc = amount and
+  bill cross-checks shown before posting; supplier item-name memory
+  (schema v15); bill total compared with the entered total
+- ✅ Phase C (R21): photo / scanned-PDF OCR on the phone (ML Kit Latin,
+  bundled, offline): camera, gallery or PDF; deskew; fixes for glued OCR
+  cells, O/0 in dates and GSTINs, dots for commas, run-together qty+rate
+  (only when arithmetic gives one answer). Sample bills (5 layouts × scan
+  and photo) read perfectly on the owner's phone; real OCR dumps kept as
+  regression tests. ⏳ Next: measure on 15–20 of the owner's real bills;
+  read freight/charges lines
 - ○ Phase D (optional, online): AI reading for handwritten bills
-- ○ **Invoice photo → purchase entry** (owner request, 2026-11-06): must work
+- 🔨 **Invoice photo → purchase entry** (owner request, 2026-11-06): must work
   offline and be highly accurate. Needs deep research first (on-device OCR,
   table extraction from Indian GST invoices, handwritten bills, matching
   supplier item names to Rieki items, confidence scores, mandatory human

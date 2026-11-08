@@ -72,7 +72,9 @@ List<BillWord> _words(PdfPageText t, int pageNo, double pageHeight) {
       final h = top! - bottom!;
       final gap = rect.left - r!;
       final sameLine = rect.bottom < top! && rect.top > bottom!;
-      if (!sameLine || gap > h * 0.35 || gap < -h) flush();
+      // Real word breaks are space characters; a gap only splits words when
+      // it is wide (narrow glyphs like "1" leave small gaps inside numbers).
+      if (!sameLine || gap > h * 0.6 || gap < -h) flush();
     }
     buf.write(c);
     l = l == null ? rect.left : (rect.left < l! ? rect.left : l);

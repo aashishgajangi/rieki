@@ -34,6 +34,11 @@ void main() {
       expect(parseAmount('12,34'), isNull);
       expect(parseAmount('SFM/1042'), isNull);
       expect(parseAmount('18%'), isNull);
+      expect(parseAmount('19.200.00'), di(19200)); // OCR: commas read as dots
+      expect(parseAmount('1.23.456.50'), d('123456.5'));
+      expect(parseAmount('19.20'), d('19.2'));
+      expect(parseAmount('05.10.26'), isNull); // a date, not 51,026
+      expect(parseAmount('1.2.3'), isNull);
       expect(parsePercent('18%'), di(18));
       expect(parsePercent('@2.5 %'), d('2.5'));
     });
@@ -44,6 +49,8 @@ void main() {
       expect(parseBillDate('06/11/2026'), DateTime(2026, 11, 6));
       expect(parseBillDate('12.10.26'), DateTime(2026, 10, 12));
       expect(parseBillDate('2026-10-05'), DateTime(2026, 10, 5));
+      expect(parseBillDate('5-0ct-2026'), DateTime(2026, 10, 5)); // OCR: O read as zero
+      expect(parseBillDate('3 N0v 2026'), DateTime(2026, 11, 3));
       expect(parseBillDate('31/02/2026'), isNull);
       expect(parseBillDate('SFM/1042/26-27'), isNull);
       expect(parseBillDate('$mill 05-Oct-2026'), DateTime(2026, 10, 5)); // GSTIN letters don't hide it
@@ -55,6 +62,12 @@ void main() {
       expect(findGstins('GSTIN $noisy'), [mill]);
       final spaced = '${mill.substring(0, 5)} ${mill.substring(5)}';
       expect(findGstins(spaced), [mill]);
+      // Check character read as a look-alike (0 ↔ O) is fixed when it then matches.
+      final g0 = gstin('27ABCDE1234F1Z');
+      final looks = {'0': 'O', 'O': '0', '1': 'I', 'I': '1', '5': 'S', 'S': '5', '8': 'B', 'B': '8', '2': 'Z', 'Z': '2'};
+      if (looks.containsKey(g0[14])) {
+        expect(findGstins(g0.replaceRange(14, 15, looks[g0[14]]!)), [g0]);
+      }
       final wrongCheck = mill.substring(0, 14) + (mill[14] == 'A' ? 'B' : 'A');
       expect(findGstins(wrongCheck), isEmpty);
     });
@@ -178,6 +191,35 @@ Total                            15,800.00
     final b = readBill(words);
     expect(b.lines.map((l) => l.description), ['Maida', 'Rava']);
     expect(b.total, di(15800));
+  });
+
+  test('OCR table borders ("|Maida") are not part of the text', () {
+    final b = readBill(page('''
+Description      Qty    Rate     Amount
+|Maida|          10     1500     |15,000.00|
+Total                            15,000.00
+'''));
+    expect(b.lines.single.description, 'Maida');
+    expect(b.lines.single.amount, di(15000));
+  });
+
+  test('receipt: name on one line, "qty x rate  amount" on the next', () {
+    final b = readBill(page('''
+SAI DAIRY
+Bill No: 3021
+Date: 07/11/2026
+Milk 1L
+10 x 54.00          540.00
+Paneer 1kg
+2 x 380.00          760.00
+TOTAL             1,300.00
+'''));
+    expect([for (final l in b.lines) (l.description, l.qty, l.rate, l.amount)], [
+      ('Milk 1L', di(10), di(54), di(540)),
+      ('Paneer 1kg', di(2), di(380), di(760)),
+    ]);
+    expect(b.total, di(1300));
+    expect(b.checks.where((c) => c.state == CheckState.fail), isEmpty, reason: '${b.checks}');
   });
 
   test('blank page', () {

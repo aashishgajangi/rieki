@@ -331,7 +331,7 @@ void main() {
   });
 
   test('v13 → v14 adds the edit history table', () async {
-    expect(db.schemaVersion, 14);
+    expect(db.schemaVersion, greaterThanOrEqualTo(14));
     expect(store.revisions, isEmpty);
   });
 }

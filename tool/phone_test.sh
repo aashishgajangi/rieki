@@ -30,5 +30,12 @@ if $D shell run-as in.rieki.rieki ls files/rieki.sqlite-wal >/dev/null 2>&1; the
 fi
 if [ "$(stat -c %s "$B")" -lt 4096 ]; then echo "backup failed — stopping before the test"; exit 1; fi
 
-echo "== end-to-end test"
-flutter test integration_test/full_flow_test.dart -d "$DEVICE" --no-uninstall 2>&1 | grep -E "All tests|Some tests|Expected|Actual"
+# Which on-device tests: TESTS="integration_test/x_test.dart ..." to pick.
+TESTS=${TESTS:-"integration_test/full_flow_test.dart integration_test/bill_ocr_test.dart"}
+for T in $TESTS; do
+  echo "== $T"
+  LOG=build/phone_$(basename "$T" .dart).log
+  flutter test "$T" -d "$DEVICE" --no-uninstall > "$LOG" 2>&1
+  grep -E "All tests|Some tests|Expected|Actual|\[E\]" "$LOG"
+  echo "   (full output: app/$LOG)"
+done

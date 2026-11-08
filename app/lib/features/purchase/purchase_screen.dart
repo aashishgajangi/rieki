@@ -1,6 +1,10 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:rieki_core/rieki_core.dart';
 
 import '../../data/db.dart';
@@ -346,7 +350,48 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
 
   /// Read a PDF or photo of the bill and fill the form (docs R21).
   Future<void> _readFile(RiekiStore store) async {
-    final f = await openFile(
+    XFile? f;
+    if (Platform.isAndroid || Platform.isIOS) {
+      final choice = await showModalBottomSheet<String>(
+        context: context,
+        showDragHandle: true,
+        builder: (c) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const Text('Take a photo of the bill'),
+                subtitle: const Text('Flat, in good light, the whole bill in the frame'),
+                onTap: () => Navigator.pop(c, 'camera'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_outlined),
+                title: const Text('Choose a photo'),
+                onTap: () => Navigator.pop(c, 'gallery'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.picture_as_pdf_outlined),
+                title: const Text('Choose a PDF'),
+                onTap: () => Navigator.pop(c, 'pdf'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (choice == null || !mounted) return;
+      if (choice != 'pdf') {
+        f = await ImagePicker().pickImage(
+          source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
+          maxWidth: 3200,
+          maxHeight: 3200,
+          imageQuality: 95,
+        );
+        if (f == null || !mounted) return;
+        return _readBytes(store, await f.readAsBytes(), f.name);
+      }
+    }
+    f = await openFile(
       acceptedTypeGroups: const [
         XTypeGroup(
           label: 'Bill (PDF or photo)',
@@ -357,10 +402,14 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
       ],
     );
     if (f == null || !mounted) return;
+    await _readBytes(store, await f.readAsBytes(), f.name);
+  }
+
+  Future<void> _readBytes(RiekiStore store, Uint8List bytes, String name) async {
     setState(() => reading = true);
     ReadBill b;
     try {
-      b = await readBillFile(await f.readAsBytes(), f.name, ownGstin: store.business?.gstin);
+      b = await readBillFile(bytes, name, ownGstin: store.business?.gstin);
     } on BillReadError catch (e) {
       if (mounted) {
         setState(() {

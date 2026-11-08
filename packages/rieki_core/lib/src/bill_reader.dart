@@ -106,7 +106,12 @@ class ReadBill {
 /// Groups words into text lines: same page, vertically overlapping by at
 /// least half the smaller word height. Sorted top → bottom, left → right.
 List<BillLine> groupLines(List<BillWord> words) {
-  final sorted = [...words.where((w) => w.text.trim().isNotEmpty)]
+  final sorted = [
+    for (final w0 in words)
+      for (final w in splitGlued(w0))
+        if (_clean(w.text) case final t when t.isNotEmpty)
+          t == w.text ? w : BillWord(t, page: w.page, left: w.left, top: w.top, right: w.right, bottom: w.bottom),
+  ]
     ..sort((a, b) => a.page != b.page ? a.page.compareTo(b.page) : a.cy.compareTo(b.cy));
   final lines = <BillLine>[];
   for (final w in sorted) {
@@ -151,6 +156,73 @@ List<List<BillWord>> segments(BillLine l) {
   return out;
 }
 
+final _headerWords = [
+  'description', 'particulars', 'item', 'product', 'hsn/sac', 'hsn', 'sac', 'quantity', 'qty', 'unit', 'uom', 'per',
+  'rate', 'price', 'disc%', 'disc', 'gst%', 'gst', 'amount', 'value', 'batch', 'exp', 'mrp', 'name',
+];
+
+/// OCR glues neighbouring table cells into one word when they are close:
+/// "Nos2,100.00", "5%8,232.00", "380.003,800.00", "kg600.00", "5\\520.00",
+/// "2x", "HSNQty". Splits them; each part gets its share of the box.
+List<BillWord> splitGlued(BillWord w) {
+  var t = w.text.replaceAll('.,', ',').replaceAll(',.', ',');
+  final cuts = <int>{};
+  void cutAll(RegExp re, {int offset = 0}) {
+    for (final m in re.allMatches(t)) {
+      final at = m.start + offset;
+      if (at > 0 && at < t.length) cuts.add(at);
+    }
+  }
+
+  cutAll(RegExp(r'[|\\¦]')); // borders inside a word (removed below)
+  cutAll(RegExp(r'%(?=[\d(])'), offset: 1); // "5%8,232.00"
+  // "380.003,800.00": both pieces must look like amounts with paise, so a
+  // date such as "12.10.2026" is never cut.
+  final two = RegExp(r'^([A-Za-z]*)([\d,]*\d\.\d{2})(\d[\d,]*\.\d{2})$').firstMatch(t);
+  // Not when the whole word is already one amount ("19.200.00" = 19,200).
+  if (two != null && parseAmount(t.substring(two.group(1)!.length)) == null) {
+    if (two.group(1)!.isNotEmpty) cuts.add(two.group(1)!.length);
+    cuts.add(two.group(1)!.length + two.group(2)!.length);
+  }
+  cutAll(RegExp(r'(?<=^[A-Za-z]{2,})(?=\d[\d,]*\.\d{2}$)')); // "Nos2,100.00", "kg600.00"
+  cutAll(RegExp(r'(?<=^\d+)(?=[xX×]$)')); // "2x"
+  cutAll(RegExp(r'(?<=^\d+)(?=[xX×]\d)')); // "2x380.00"
+  cutAll(RegExp(r'(?<=^[xX×])(?=\d)')); // "x54.00"
+  // Two heading words run together: "HSNQty".
+  final lower = t.toLowerCase();
+  if (!_headerWords.contains(lower)) {
+    for (final a in _headerWords) {
+      if (lower.startsWith(a) && lower.length > a.length && _headerWords.contains(lower.substring(a.length))) {
+        cuts.add(a.length);
+        break;
+      }
+    }
+  }
+  if (cuts.isEmpty && t == w.text) return [w];
+  final points = [0, ...(cuts.toList()..sort()), t.length];
+  final out = <BillWord>[];
+  final per = t.isEmpty ? 0 : (w.right - w.left) / t.length;
+  for (var i = 0; i + 1 < points.length; i++) {
+    final part = t.substring(points[i], points[i + 1]).replaceAll(RegExp(r'[|\\¦]'), '');
+    if (part.isEmpty) continue;
+    out.add(
+      BillWord(
+        part,
+        page: w.page,
+        left: w.left + (points[i] * per).round(),
+        right: w.left + (points[i + 1] * per).round(),
+        top: w.top,
+        bottom: w.bottom,
+      ),
+    );
+  }
+  // A piece may itself be glued ("kg600.00" from "kg600.001,200.00").
+  return out.length > 1 ? [for (final o in out) ...splitGlued(o)] : out;
+}
+
+/// Table borders read by OCR as "|", "[" or "]" at the ends of words.
+String _clean(String s) => s.trim().replaceAll(RegExp(r'^[|\[\]¦]+|[|\[\]¦]+$'), '');
+
 // -------------------------------------------------------------- numbers
 
 /// An amount as printed on Indian bills: "1,23,456.50", "₹40", "Rs. 40/-",
@@ -167,6 +239,14 @@ Rational? parseAmount(String text) {
     s = s.substring(1, s.length - 1);
   }
   s = s.replaceAll(RegExp(r'^(₹|rs\.?|inr)', caseSensitive: false), '').replaceAll('/-', '').trim();
+  // OCR reads commas as dots: "19.200.00" → 19200.00 (several dots, the
+  // last one followed by exactly two digits).
+  // The group before the decimals must have 3 digits, so dates such as
+  // "05.10.26" are never read as numbers.
+  if (RegExp(r'^\d{1,2}(\.\d{2})*\.\d{3}\.\d{2}$|^\d{1,3}(\.\d{3})+\.\d{2}$').hasMatch(s)) {
+    final last = s.lastIndexOf('.');
+    s = '${s.substring(0, last).replaceAll('.', '')}${s.substring(last)}';
+  }
   if (s.startsWith('-')) {
     neg = !neg;
     s = s.substring(1);
@@ -211,9 +291,10 @@ DateTime? parseBillDate(String text) {
     final r = make(int.parse(m.group(3)!), int.parse(m.group(2)!), int.parse(m.group(1)!));
     if (r != null) return r;
   }
-  for (final m in RegExp(r'(?<![\dA-Za-z])(\d{1,2})(?:st|nd|rd|th)?[\s\-/.,]*([A-Za-z]{3})[A-Za-z]*[\s\-/.,]*(\d{4}|\d{2})(?!\d)')
+  for (final m in RegExp(r'(?<![\dA-Za-z])(\d{1,2})(?:st|nd|rd|th)?[\s\-/.,]*([A-Za-z0][A-Za-z0][A-Za-z])[A-Za-z]*[\s\-/.,]*(\d{4}|\d{2})(?!\d)')
       .allMatches(s)) {
-    final mo = _months[m.group(2)!.toLowerCase()];
+    // OCR reads the O of "Oct"/"Nov" as a zero.
+    final mo = _months[m.group(2)!.toLowerCase().replaceAll('0', 'o')];
     if (mo == null) continue;
     final r = make(int.parse(m.group(3)!), mo, int.parse(m.group(1)!));
     if (r != null) return r;
@@ -269,9 +350,19 @@ String? _fixGstin(String raw) {
   final g = b.toString();
   final state = int.parse(g.substring(0, 2));
   if (state < 1 || state > 38) return null;
-  if (gstinCheckChar(g.substring(0, 14)) != g[14]) return null;
-  return g;
+  if (gstinCheckChar(g.substring(0, 14)) == g[14]) return g;
+  // Positions 13 and 15 may be a letter or a digit: try the one OCR
+  // look-alike swap there, accepted only if the check digit then matches.
+  for (final i in [14, 12]) {
+    final alt = _swap[g[i]];
+    if (alt == null) continue;
+    final t = g.replaceRange(i, i + 1, alt);
+    if (gstinCheckChar(t.substring(0, 14)) == t[14]) return t;
+  }
+  return null;
 }
+
+const _swap = {'O': '0', '0': 'O', 'I': '1', '1': 'I', 'S': '5', '5': 'S', 'B': '8', '8': 'B', 'Z': '2', '2': 'Z'};
 
 bool _isDigit(String c) => c.codeUnitAt(0) >= 48 && c.codeUnitAt(0) <= 57;
 
@@ -407,9 +498,17 @@ ReadBill readBill(List<BillWord> words, {String? ownGstin}) {
   }
   if (items.isEmpty) {
     // No recognisable header: any line whose numbers multiply out.
+    BillLine? textAbove;
     for (final l in lines) {
-      final r = _readRowByArithmetic(l);
-      if (r != null) items.add(r);
+      var r = _readRowByArithmetic(l);
+      // Receipts: the name on one line, "10 x 54.00  540.00" on the next.
+      r ??= textAbove == null ? null : _readRowByArithmetic(l, description: textAbove.text);
+      if (r != null) {
+        items.add(r);
+        textAbove = null;
+      } else {
+        textAbove = _isTextOnly(l) && !_stopRow.hasMatch(l.text.trim()) ? l : null;
+      }
     }
   }
 
@@ -481,7 +580,7 @@ ReadBill readBill(List<BillWord> words, {String? ownGstin}) {
     );
   }
   if (total != null) {
-    final b = taxable ?? sum;
+    final b = taxable ?? (finalLines.isEmpty ? null : sum);
     if (b != null) {
       final expect = b + tax + (roundOff ?? zero);
       final ok = _close(expect, total, roundOff == null ? one : d('0.05'));
@@ -672,11 +771,36 @@ ReadLine? _readRow(BillLine l, Map<_Col, int> cols) {
   var ok = check(qty, rate, amount);
   if (!ok) {
     // Columns may be shifted (merged cells, OCR): try the row's numbers.
-    final alt = _arithmeticTriple(numbers, discount);
+    final alt = _arithmeticTriple(numbers, discPct == null ? discount : null, discPct: discPct);
     if (alt != null) {
       qty = alt.$1;
       rate = alt.$2;
       amount = alt.$3;
+      if (discPct != null) discount = roundTo(qty * rate * discPct / hundred, 2);
+      ok = true;
+    }
+  }
+  if (!ok && numbers.isNotEmpty) {
+    // OCR may run qty and rate together with no gap: "10380.00" next to
+    // 3,800.00. Try every split of the digits; accept only if exactly one
+    // gives qty × rate = amount.
+    final amt = amount ?? numbers.last;
+    final found = <(Rational, Rational)>[];
+    for (final w in l.words) {
+      final m = RegExp(r'^(\d{2,})(\.\d{2})$').firstMatch(w.text);
+      if (m == null) continue;
+      final digits = m.group(1)!;
+      for (var k = 1; k < digits.length; k++) {
+        final rs = digits.substring(k);
+        if (rs.startsWith('0')) continue;
+        final q = d(digits.substring(0, k)), r = d('$rs${m.group(2)}');
+        if (q > zero && _close(q * r - (discount ?? zero), amt, one)) found.add((q, r));
+      }
+    }
+    if (found.length == 1) {
+      qty = found.single.$1;
+      rate = found.single.$2;
+      amount = amt;
       ok = true;
     }
   }
@@ -696,12 +820,14 @@ ReadLine? _readRow(BillLine l, Map<_Col, int> cols) {
 
 /// qty, rate, amount among the numbers with qty × rate − discount ≈ amount.
 /// Prefers the rightmost amount and a qty left of the rate.
-(Rational, Rational, Rational)? _arithmeticTriple(List<Rational> n, Rational? discount) {
+(Rational, Rational, Rational)? _arithmeticTriple(List<Rational> n, Rational? discount, {Rational? discPct}) {
   for (var k = n.length - 1; k >= 0; k--) {
     for (var i = 0; i < k; i++) {
       for (var j = i + 1; j < k; j++) {
         if (n[i] <= zero || n[j] <= zero || n[k] <= zero) continue;
-        if (_close(n[i] * n[j] - (discount ?? zero), n[k], one)) {
+        final gross = n[i] * n[j];
+        final off = discPct != null ? roundTo(gross * discPct / hundred, 2) : (discount ?? zero);
+        if (_close(gross - off, n[k], one)) {
           return (n[i], n[j], n[k]);
         }
       }
@@ -710,7 +836,7 @@ ReadLine? _readRow(BillLine l, Map<_Col, int> cols) {
   return null;
 }
 
-ReadLine? _readRowByArithmetic(BillLine l) {
+ReadLine? _readRowByArithmetic(BillLine l, {String? description}) {
   final texts = <String>[];
   final nums = <Rational>[];
   var unit = '';
@@ -725,6 +851,10 @@ ReadLine? _readRowByArithmetic(BillLine l) {
     } else if (unit.isEmpty && Units.fromText(w.text) != null) {
       unit = w.text;
     }
+  }
+  if (description != null) {
+    if (texts.isNotEmpty) return null; // only a numbers line takes the name above
+    texts.add(description);
   }
   if (texts.isEmpty || nums.length < 3) return null;
   if (_stopRow.hasMatch(texts.join(' '))) return null;
