@@ -139,4 +139,41 @@ Sugar@10 11100.00@300 1,100.00@600
 '''));
     expect(b.lines.single.arithmeticOk, isFalse);
   });
+
+  test('OCR-garbled numbers: candidates, used only when arithmetic confirms', () {
+    expect(numberCandidates('864.0o'), [d('864.00')]);
+    expect(numberCandidates('T79.50'), [d('779.50')]);
+    expect(numberCandidates('2,800,66'), contains(d('2800.66')));
+    expect(numberCandidates('2,70000'), contains(d('2700.00')));
+    expect(numberCandidates('1,500.00'), [di(1500)]);
+    expect(numberCandidates('Maida'), isEmpty);
+    expect(numberCandidates('NOS'), isEmpty);
+  });
+
+  test('small WhatsApp-style photo: rows found by arithmetic with garbled digits; unsure rows flagged', () {
+    // Same shape as a real 900-px photo of a Tally invoice (names made up):
+    // headings unreadable, digits garbled, one rate misread (12.00 for 72.00).
+    final b = readBill(ocr('''
+TAX@395 INVOICE@425
+Sutar@60 Traders@120
+THSNISA@440 TGSTLGdaiiy@520 Riato@626 AmoT@763
+Toned@40 Milk@100 1@150 LTR@165 12@562 PAC@579 12.00@640 PAC@680 864.0o@789
+Fresh@40 Cream@100 12@562 NOS@579 225.00@630 NOS@680 2,70000@780
+Paneer@40 Block@100 1kg@150 16@562 KGS@579 630.00@630 KGS@680 10,080.00@774
+Dark@40 Choc@100 10@562 NOS@579 650@633 00@659 NOS@676 6,500.00@781
+SGST@397 T79.50@795
+CGST@397 779.50@796
+Total@400 36,303.00@774
+'''));
+    final byName = {for (final l in b.lines) l.description.split(' ').first: l};
+    expect((byName['Fresh']!.qty, byName['Fresh']!.rate, byName['Fresh']!.amount, byName['Fresh']!.arithmeticOk), (di(12), di(225), di(2700), true));
+    expect((byName['Paneer']!.qty, byName['Paneer']!.rate, byName['Paneer']!.amount, byName['Paneer']!.arithmeticOk), (di(16), di(630), di(10080), true));
+    expect((byName['Dark']!.qty, byName['Dark']!.rate, byName['Dark']!.amount, byName['Dark']!.arithmeticOk), (di(10), di(650), di(6500), true));
+    // 12 × 12.00 ≠ 864: kept with amount ÷ qty and flagged, never passed as checked.
+    final milk = byName['Toned']!;
+    expect((milk.qty, milk.rate, milk.amount, milk.arithmeticOk), (di(12), di(72), di(864), false));
+    expect((b.sgst, b.cgst, b.total), (d('779.5'), d('779.5'), di(36303)));
+    expect(b.isComplete, isFalse); // a flagged line and lines missing vs the total
+    expect(fails(b), isNotEmpty);
+  });
 }

@@ -131,7 +131,7 @@ void main() {
         final linesWrong = b != null && complete && diff.any((x) => x.startsWith('line') || x.startsWith('total'));
         if (linesWrong) wrong++;
         report.add('${sb.name.padRight(32)} ${label.padRight(26)} '
-            '${diff.isEmpty ? 'PERFECT' : '${complete ? 'COMPLETE BUT WRONG: ' : 'flagged: '}${diff.take(3).join('; ')}'}');
+            '${diff.isEmpty ? 'PERFECT' : '${linesWrong ? 'AMOUNTS WRONG: ' : complete ? 'amounts right, text misread: ' : 'flagged: '}${diff.take(3).join('; ')}'}');
       }
     }
     // ignore: avoid_print

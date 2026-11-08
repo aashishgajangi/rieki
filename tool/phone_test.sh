@@ -30,6 +30,17 @@ if $D shell run-as in.rieki.rieki ls files/rieki.sqlite-wal >/dev/null 2>&1; the
 fi
 if [ "$(stat -c %s "$B")" -lt 4096 ]; then echo "backup failed — stopping before the test"; exit 1; fi
 
+# Optional: DIAG_FILES="a.jpg b.pdf" copies files into the TEST app's own
+# storage (files/diag) for local diagnostic tests — never the owner's data.
+if [ -n "${DIAG_FILES:-}" ]; then
+  $D shell run-as in.rieki.rieki mkdir -p files/diag
+  for F in $DIAG_FILES; do
+    $D push "$F" /data/local/tmp/rieki_diag >/dev/null && \
+      $D shell run-as in.rieki.rieki cp /data/local/tmp/rieki_diag "files/diag/$(basename "$F")" && \
+      $D shell rm /data/local/tmp/rieki_diag && echo "diag file $(basename "$F")"
+  done
+fi
+
 # Which on-device tests: TESTS="integration_test/x_test.dart ..." to pick.
 TESTS=${TESTS:-"integration_test/full_flow_test.dart integration_test/bill_ocr_test.dart"}
 for T in $TESTS; do

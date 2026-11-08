@@ -104,6 +104,24 @@ class ReadBill {
   });
   /// True when the bill charges GST (some CGST/SGST/IGST amount).
   bool get chargesGst => [cgst, sgst, igst].any((v) => v != null && v != zero);
+  /// The same reading with notes added first (e.g. about photo quality).
+  ReadBill withNotes(List<BillCheck> notes) => ReadBill(
+    sellerGstin: sellerGstin,
+    buyerGstin: buyerGstin,
+    sellerName: sellerName,
+    sellerPhone: sellerPhone,
+    billNo: billNo,
+    date: date,
+    taxable: taxable,
+    cgst: cgst,
+    sgst: sgst,
+    igst: igst,
+    roundOff: roundOff,
+    total: total,
+    lines: lines,
+    checks: [...notes, ...checks],
+  );
+
   /// Fully checked: item lines found, every line adds up, a total found
   /// and every cross-check passed.
   bool get isComplete =>
@@ -129,39 +147,53 @@ class ReadBill {
 
 // ---------------------------------------------------------------- lines
 
-/// Groups words into text lines: same page, vertically overlapping by at
-/// least half the smaller word height. Sorted top → bottom, left → right.
+/// Groups words into text lines. Works left to right: a word joins the
+/// line whose last word sits at about the same height (within half the
+/// page's typical text height), so slightly tilted or keystoned photos still
+/// give whole rows; boxes much taller than usual (OCR merging two rows) only
+/// count by their centre. Sorted top → bottom, left → right.
 List<BillLine> groupLines(List<BillWord> words) {
-  final sorted = [
+  final all = [
     for (final w0 in words)
       for (final w in splitGlued(w0))
         if (_clean(w.text) case final t when t.isNotEmpty)
           t == w.text ? w : BillWord(t, page: w.page, left: w.left, top: w.top, right: w.right, bottom: w.bottom),
-  ]
-    ..sort((a, b) => a.page != b.page ? a.page.compareTo(b.page) : a.cy.compareTo(b.cy));
+  ];
   final lines = <BillLine>[];
-  for (final w in sorted) {
-    BillLine? hit;
-    for (var i = lines.length - 1; i >= 0 && i >= lines.length - 3; i--) {
-      final l = lines[i];
-      if (l.page != w.page) break;
-      final overlap = (w.bottom < l.bottom ? w.bottom : l.bottom) - (w.top > l.top ? w.top : l.top);
-      final minH = w.height < (l.bottom - l.top) ? w.height : l.bottom - l.top;
-      if (overlap * 2 >= minH && minH > 0) {
-        hit = l;
-        break;
+  for (final page in {for (final w in all) w.page}.toList()..sort()) {
+    final ws = all.where((w) => w.page == page).toList();
+    final heights = [for (final w in ws) w.height]..sort();
+    final h = heights.isEmpty ? 1 : (heights[heights.length ~/ 2] > 0 ? heights[heights.length ~/ 2] : 1);
+    ws.sort((a, b) => a.left != b.left ? a.left.compareTo(b.left) : a.cy.compareTo(b.cy));
+    final pageLines = <BillLine>[];
+    final lastCy = <BillLine, int>{};
+    for (final w in ws) {
+      BillLine? best;
+      var bestD = 1 << 30;
+      for (final l in pageLines) {
+        final dist = (lastCy[l]! - w.cy).abs();
+        // Within a line each word lies to the right of the one before.
+        if (dist * 2 <= h && dist < bestD && l.words.last.cx < w.cx) {
+          best = l;
+          bestD = dist;
+        }
       }
+      if (best == null) {
+        best = BillLine(page, [w]);
+        pageLines.add(best);
+      } else {
+        best.words.add(w);
+      }
+      lastCy[best] = w.cy;
     }
-    if (hit == null) {
-      lines.add(BillLine(w.page, [w]));
-    } else {
-      hit.words.add(w);
+    int midY(BillLine l) {
+      final ys = [for (final w in l.words) w.cy]..sort();
+      return ys[ys.length ~/ 2];
     }
+
+    pageLines.sort((a, b) => midY(a).compareTo(midY(b)));
+    lines.addAll(pageLines);
   }
-  for (final l in lines) {
-    l.words.sort((a, b) => a.left.compareTo(b.left));
-  }
-  lines.sort((a, b) => a.page != b.page ? a.page.compareTo(b.page) : a.cy.compareTo(b.cy));
   return lines;
 }
 
@@ -285,6 +317,39 @@ Rational? parseAmount(String text) {
   if (s.startsWith('.')) s = '0$s';
   final v = d(s);
   return neg ? -v : v;
+}
+
+const _ocrDigit = {'o': '0', 'O': '0', 'D': '0', 'Q': '0', 'l': '1', 'I': '1', 'i': '1', '|': '1', 'T': '7', 'S': '5', 'B': '8', 'Z': '2'};
+
+/// Readings of a number OCR may have garbled, best first: as printed;
+/// letters that look like digits ("864.0o", "T79.50"); a comma for the
+/// decimal point ("2,800,66"); a lost decimal point ("2,70000" →
+/// 2,700.00). Only for arithmetic checks — a guess is never used unless
+/// qty × rate = amount confirms it (docs R21).
+List<Rational> numberCandidates(String token) {
+  var t = token.trim().replaceAll(RegExp(r'[:;]+$'), '');
+  if (t.endsWith('.')) t = t.substring(0, t.length - 1);
+  final out = <Rational>[];
+  void add(String s) {
+    final v = parseAmount(s);
+    if (v != null && !out.contains(v)) out.add(v);
+  }
+
+  add(t);
+  final digits = t.replaceAll(RegExp(r'[^0-9]'), '').length;
+  final letters = t.replaceAll(RegExp(r'[0-9.,]'), '').length;
+  var fixedT = t;
+  if (digits >= 2 && letters > 0 && letters * 2 <= digits) {
+    fixedT = t.split('').map((c) => _ocrDigit[c] ?? c).join();
+    add(fixedT);
+  }
+  // "2,800,66" → 2,800.66
+  final commaDec = RegExp(r'^(\d{1,3}(?:,\d{2,3})*),(\d{2})$').firstMatch(fixedT);
+  if (commaDec != null) add('${commaDec.group(1)}.${commaDec.group(2)}');
+  // "2,70000" / "270000" with the decimal point lost → 2,700.00
+  final lost = RegExp(r'^(\d{1,3}(?:,\d{2,3})*,\d{3})(\d{2})$|^(\d{1,3},\d{3})(\d{2})$').firstMatch(fixedT);
+  if (lost != null) add('${lost.group(1) ?? lost.group(3)}.${lost.group(2) ?? lost.group(4)}');
+  return out;
 }
 
 /// "18%", "18.00 %", "@18%" → 18.
@@ -721,7 +786,9 @@ bool _isTextOnly(BillLine l) => l.words.every((w) => parseAmount(w.text) == null
 Rational? _rightmostAmount(BillLine l) {
   for (final w in l.words.reversed) {
     if (parsePercent(w.text) != null) continue;
-    final v = parseAmount(w.text);
+    // OCR slips ("T79.50") are corrected here; the bill's cross-checks
+    // then confirm or flag the totals.
+    final v = parseAmount(w.text) ?? numberCandidates(w.text).firstOrNull;
     if (v != null) return v;
   }
   return null;
@@ -895,8 +962,13 @@ ReadLine? _readRow(BillLine l, Map<_Col, int> cols, [int? descLimit]) {
 
 /// qty, rate, amount among the numbers with qty × rate − discount ≈ amount.
 /// Prefers the rightmost amount and a qty left of the rate.
-(Rational, Rational, Rational)? _arithmeticTriple(List<Rational> n, Rational? discount, {Rational? discPct}) {
-  for (var k = n.length - 1; k >= 0; k--) {
+(Rational, Rational, Rational)? _arithmeticTriple(
+  List<Rational> n,
+  Rational? discount, {
+  Rational? discPct,
+  bool lastIsAmount = false,
+}) {
+  for (var k = n.length - 1; k >= (lastIsAmount ? n.length - 1 : 0); k--) {
     for (var i = 0; i < k; i++) {
       for (var j = i + 1; j < k; j++) {
         if (n[i] <= zero || n[j] <= zero || n[k] <= zero) continue;
@@ -913,38 +985,98 @@ ReadLine? _readRow(BillLine l, Map<_Col, int> cols, [int? descLimit]) {
 
 ReadLine? _readRowByArithmetic(BillLine l, {String? description}) {
   final texts = <String>[];
-  final nums = <Rational>[];
+  // Number tokens in order, each with its possible readings.
+  final nums = <List<Rational>>[];
+  final unitAfter = <int, String>{}; // number index → unit word right after it
   var unit = '';
-  for (final w in l.words) {
-    final pct = parsePercent(w.text);
-    if (pct != null) continue;
-    final v = parseAmount(w.text);
-    if (v != null) {
-      nums.add(v);
-    } else if (nums.isEmpty) {
-      texts.add(w.text);
-    } else if (unit.isEmpty && Units.fromText(w.text) != null) {
-      unit = w.text;
+  final ws = l.words;
+  for (var i = 0; i < ws.length; i++) {
+    final w = ws[i].text;
+    if (parsePercent(w) != null) continue;
+    var c = numberCandidates(w);
+    // "650 00": a number followed by exactly two digits → also 650.00.
+    if (c.isNotEmpty && i + 1 < ws.length && RegExp(r'^\d{2}$').hasMatch(ws[i + 1].text) && !w.contains('.')) {
+      final joined = parseAmount('${w.replaceAll(',', '')}.${ws[i + 1].text}');
+      if (joined != null) c = [...c, joined];
+    }
+    final isWordy = RegExp(r'[A-Za-z]{2,}').hasMatch(w) && c.isEmpty;
+    if (c.isNotEmpty && !RegExp(r'^\d{6,}$').hasMatch(w.replaceAll(RegExp(r'[oOlI]'), '0'))) {
+      nums.add(c);
+    } else if (nums.isEmpty && (isWordy || c.isEmpty)) {
+      texts.add(w);
+    } else if (isWordy && nums.isNotEmpty) {
+      unitAfter.putIfAbsent(nums.length - 1, () => w);
+      if (unit.isEmpty && (Units.fromText(w) != null || _packWord(w))) unit = w;
     }
   }
   if (description != null) {
     if (texts.isNotEmpty) return null; // only a numbers line takes the name above
     texts.add(description);
   }
-  if (texts.isEmpty || nums.length < 3) return null;
+  if (texts.isEmpty || nums.length < 2) return null;
   if (_stopRow.hasMatch(texts.join(' '))) return null;
-  final t = _arithmeticTriple(nums, null);
-  if (t == null) return null;
+  // Strict readings first (as printed), then OCR-corrected ones.
+  // The amount is the last number on the row: matching must end there, so
+  // a "1" in "Milk 1 LTR" can't make 1 × 12 = 12 pass by chance.
+  final strict = [for (final c in nums) c.first];
+  var t = nums.length >= 3 ? _arithmeticTriple(strict, null, lastIsAmount: true) : null;
+  t ??= nums.length >= 3 ? _candidateTriple(nums) : null;
   final gst = l.words.map((w) => parsePercent(w.text)).whereType<Rational>().where((p) => _slabs.contains(p)).firstOrNull;
   final hsn = l.words.map((w) => w.text).where((s) => RegExp(r'^\d{4,8}$').hasMatch(s)).firstOrNull ?? '';
+  if (t != null) {
+    return ReadLine(
+      description: texts.join(' '),
+      hsn: hsn,
+      qty: t.$1,
+      unit: Units.fromText(unit)?.code ?? unit,
+      rate: t.$2,
+      gstRate: gst,
+      amount: t.$3,
+      arithmeticOk: true,
+    );
+  }
+  // Not confirmed: keep what is fairly sure — the quantity (a number with a
+  // unit right after it) and the amount (last number) — flagged for review.
+  // Quantity and rate are both followed by a unit ("12 PAC 72.00 PAC"); a
+  // size in the name may be too ("Milk 1 LTR"). With several, the quantity
+  // is the second-to-last; with one, that one.
+  final withUnit = (unitAfter.keys.where((i) => i < nums.length - 1).toList()..sort());
+  final qi = withUnit.isEmpty ? null : (withUnit.length >= 2 ? withUnit[withUnit.length - 2] : withUnit.first);
+  if (qi == null) return null;
+  final qty = nums[qi].first, amount = nums.last.first;
+  unit = unitAfter[qi] ?? unit;
+  if (qty <= zero || amount <= qty) return null;
   return ReadLine(
     description: texts.join(' '),
     hsn: hsn,
-    qty: t.$1,
+    qty: qty,
     unit: Units.fromText(unit)?.code ?? unit,
-    rate: t.$2,
+    rate: amount / qty,
     gstRate: gst,
-    amount: t.$3,
-    arithmeticOk: true,
+    amount: amount,
   );
+}
+
+bool _packWord(String w) => const {'nos', 'no', 'pac', 'pack', 'pkt', 'box', 'bag', 'tin', 'jar', 'btl', 'pcs', 'kgs', 'ctn', 'case'}
+    .contains(w.toLowerCase().replaceAll(RegExp(r'[^a-z]'), ''));
+
+/// qty × rate = amount using OCR-corrected readings; prefers the last number
+/// as the amount. Accepted only if exactly one combination works.
+(Rational, Rational, Rational)? _candidateTriple(List<List<Rational>> n) {
+  final found = <(Rational, Rational, Rational)>{};
+  {
+    final k = n.length - 1; // the amount is the last number
+    for (var i = 0; i < k; i++) {
+      for (var j = i + 1; j < k; j++) {
+        for (final a in n[k]) {
+          for (final q in n[i]) {
+            for (final r in n[j]) {
+              if (q > zero && r > zero && a > zero && _close(q * r, a, one)) found.add((q, r, a));
+            }
+          }
+        }
+      }
+    }
+  }
+  return found.length == 1 ? found.single : null;
 }

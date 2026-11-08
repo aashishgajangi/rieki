@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:image/image.dart' as img;
 import 'package:rieki_core/rieki_core.dart';
 
 import 'pdf_words.dart';
@@ -22,6 +23,17 @@ class BillReadError implements Exception {
   BillReadError(this.message);
   @override
   String toString() => message;
+}
+
+/// Width × height of a JPEG/PNG from its header (no full decode).
+(int, int)? photoSize(Uint8List bytes) {
+  try {
+    final dec = img.findDecoderForData(bytes);
+    final info = dec?.startDecode(bytes);
+    return info == null ? null : (info.width, info.height);
+  } catch (_) {
+    return null;
+  }
 }
 
 bool isPdfName(String name) => name.toLowerCase().endsWith('.pdf');
@@ -57,11 +69,28 @@ Future<ReadBill> readBillFile(Uint8List bytes, String name, {String? ownGstin}) 
       if (best == null || b.score > best.score) best = b;
       if (b.isComplete) break;
     }
+    final size = photoSize(bytes);
+    final small = size != null && (size.$1 > size.$2 ? size.$1 : size.$2) < 2000;
+    final sizeText = size == null ? '' : ' (${size.$1}×${size.$2})';
     if (best!.isEmpty) {
       throw BillReadError(
-        'No bill details could be read from this photo. Take it again: flat, in good light, the whole bill in '
-        'the frame and in focus.',
+        small
+            ? 'This photo is too small to read$sizeText — WhatsApp shrinks photos. Take the photo with Rieki\'s '
+                  'camera, or ask the supplier to send the PDF (or the photo "as document").'
+            : 'No bill details could be read from this photo. Take it again: flat, in good light, the whole bill in '
+                  'the frame and in focus.',
       );
+    }
+    if (!best.isComplete) {
+      return best.withNotes([
+        BillCheck(
+          small
+              ? 'Small photo$sizeText — WhatsApp shrinks photos, so some numbers may be misread. Check every line, '
+                    'or use Rieki\'s camera / the supplier\'s PDF.'
+              : 'The photo was hard to read — check every line, or take it again flat and in good light.',
+          CheckState.warn,
+        ),
+      ]);
     }
     return best;
   }
