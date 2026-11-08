@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://rieki.app/sitemap-index.xml

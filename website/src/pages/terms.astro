@@ -1,0 +1,38 @@
+---
+import Base from '../layouts/Base.astro'
+import { LEGAL, EMAIL, UPDATED, PRO_PRICE } from '../consts'
+---
+<Base title="Terms of use" description="The terms for using the Rieki app and the rieki.app website.">
+  <article class="prose-legal mx-auto max-w-3xl px-4 py-14 sm:px-6">
+    <h1 class="text-4xl font-semibold text-forest-deep sm:text-5xl">Terms of use</h1>
+    <p class="mt-3 text-sm text-muted">Last updated: {UPDATED}</p>
+    <p class="mt-8">These terms apply to the Rieki app and the website rieki.app, published by {LEGAL} (“we”). By installing or using Rieki you agree to them.</p>
+
+    <h2>1. Using Rieki</h2>
+    <p>You may install and use Rieki for your own business. You may not resell it, copy it to distribute it, or try to remove its licence checks.</p>
+
+    <h2>2. Free and Pro</h2>
+    <p>Rieki is free to use on one device. Rieki Pro, when available, is a yearly subscription ({PRO_PRICE} a year unless stated otherwise at purchase) that unlocks extra features and devices. When Pro ends, Rieki goes back to the free version; your data stays readable and exportable. Purchases through Google Play follow Google Play’s refund rules.</p>
+
+    <h2>3. Your data is yours — and so are your backups</h2>
+    <p>Rieki stores your data only on your device. We cannot see it or recover it. You are responsible for making and keeping backups. If a device is lost or reset without a backup, the data on it is lost.</p>
+
+    <h2>4. Figures, GST and your accounts</h2>
+    <p>Rieki calculates costs, prices, stock and GST carefully and checks the bills it reads, but you must review what you enter and save, including anything read from bills or photos. Rieki does not file returns or give tax, legal or accounting advice. You remain responsible for your GST returns, invoices and books; have them checked by your accountant.</p>
+
+    <h2>5. No warranty</h2>
+    <p>Rieki is provided “as is”. We work to keep it accurate and reliable, but we do not promise it will be free of errors or suit every business.</p>
+
+    <h2>6. Limit of liability</h2>
+    <p>To the extent the law allows, we are not liable for indirect or consequential losses, lost profits or lost data. Our total liability for any claim is limited to the amount you paid us for Rieki in the 12 months before the claim.</p>
+
+    <h2>7. Changes</h2>
+    <p>We may update Rieki and these terms. We will post changes on this page with a new date.</p>
+
+    <h2>8. Law</h2>
+    <p>These terms are governed by the laws of India. Courts in Mumbai have jurisdiction.</p>
+
+    <h2>9. Contact</h2>
+    <p><a href={`mailto:${EMAIL}`}>{EMAIL}</a></p>
+  </article>
+</Base>

@@ -1,0 +1,33 @@
+---
+import Base from '../layouts/Base.astro'
+import { EMAIL } from '../consts'
+const platforms = [
+  ['Android', 'Phones and tablets. Coming to Google Play.', 'Join the beta by email and we will add you as a tester.'],
+  ['Windows', 'Windows 10 and 11.', 'Coming soon to the Microsoft Store.'],
+  ['Linux', 'Ubuntu, Debian and similar.', 'Coming soon as a download from this site.'],
+]
+---
+<Base title="Download" description="Get Rieki for Android, Windows and Linux. Free, works offline, no account needed. Join the beta.">
+  <section class="mx-auto max-w-5xl px-4 pb-6 pt-14 sm:px-6">
+    <h1 class="text-4xl font-semibold text-forest-deep sm:text-5xl">Get Rieki</h1>
+    <p class="mt-4 max-w-2xl text-lg text-muted">Rieki is in beta with real food businesses. Email us to join — it is free, and you can keep using it after the beta.</p>
+    <a href={`mailto:${EMAIL}?subject=Rieki%20beta&body=Business%20name%3A%0AWhat%20you%20make%3A%0AGmail%20address%20for%20Google%20Play%3A`} class="mt-7 inline-block rounded-full bg-forest px-6 py-3 font-semibold text-white hover:bg-forest-deep">Join the beta — {EMAIL}</a>
+  </section>
+  <section class="mx-auto grid max-w-5xl gap-6 px-4 py-10 sm:px-6 md:grid-cols-3">
+    {platforms.map(([n, d, s]) => (
+      <div class="rounded-3xl border border-line bg-white p-7">
+        <h2 class="font-sans text-xl font-semibold text-ink">{n}</h2>
+        <p class="mt-2 text-muted">{d}</p>
+        <p class="mt-4 text-sm font-medium text-forest">{s}</p>
+      </div>
+    ))}
+  </section>
+  <section class="mx-auto max-w-3xl px-4 py-6 sm:px-6">
+    <h2 class="text-2xl font-semibold text-forest-deep">What you need</h2>
+    <ul class="mt-4 list-disc space-y-2 pl-5 text-muted">
+      <li>No internet connection and no account — Rieki works fully offline.</li>
+      <li>A camera, only if you want to scan barcodes or read bills from photos.</li>
+      <li>Somewhere to keep your backups: a pen drive, your own cloud folder, or another device.</li>
+    </ul>
+  </section>
+</Base>

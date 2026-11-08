@@ -1,0 +1,21 @@
+---
+import Logo from './Logo.astro'
+const path = Astro.url.pathname
+const links = [
+  ['/#features', 'Features'],
+  ['/pricing', 'Pricing'],
+  ['/privacy', 'Privacy'],
+  ['/support', 'Support'],
+]
+---
+<header class="border-b border-line bg-paper/95">
+  <nav class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-4 sm:px-6" aria-label="Main">
+    <a href="/" aria-label="Rieki home"><Logo /></a>
+    <ul class="flex flex-wrap items-center gap-x-5 gap-y-2 text-[15px] font-medium text-muted">
+      {links.map(([href, text]) => (
+        <li><a href={href} class:list={['hover:text-forest', path === href && 'text-forest']} aria-current={path === href ? 'page' : undefined}>{text}</a></li>
+      ))}
+      <li><a href="/download" class="rounded-full bg-forest px-4 py-2 text-white hover:bg-forest-deep">Get Rieki</a></li>
+    </ul>
+  </nav>
+</header>

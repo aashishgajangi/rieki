@@ -1,0 +1,29 @@
+@import "tailwindcss";
+@import "@fontsource-variable/fraunces";
+@import "@fontsource-variable/figtree";
+
+/* Rieki brand: forest green, turmeric, warm cream — the app's own colours. */
+@theme {
+  --color-forest: #1F5C4A;
+  --color-forest-deep: #143D31;
+  --color-ink: #1B2A24;
+  --color-muted: #55635B;
+  --color-turmeric: #E0A030;
+  --color-turmeric-deep: #9A6512;
+  --color-cream: #F7F1E3;
+  --color-paper: #FBF9F4;
+  --color-line: #E4DED1;
+  --font-display: "Fraunces Variable", Georgia, serif;
+  --font-sans: "Figtree Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; letter-spacing: -0.01em; }
+.prose-legal h2 { font-size: 1.35rem; font-weight: 650; margin-top: 2.25rem; margin-bottom: .6rem; color: var(--color-forest-deep); }
+.prose-legal p, .prose-legal li { line-height: 1.7; color: #2c3a33; }
+.prose-legal ul { list-style: disc; padding-left: 1.25rem; display: grid; gap: .35rem; margin: .5rem 0 1rem; }
+.prose-legal p + p { margin-top: .75rem; }
+.prose-legal a { color: var(--color-forest); text-decoration: underline; text-underline-offset: 3px; }
+a:focus-visible, summary:focus-visible { outline: 3px solid var(--color-turmeric); outline-offset: 3px; border-radius: 6px; }

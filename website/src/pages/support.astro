@@ -1,0 +1,31 @@
+---
+import Base from '../layouts/Base.astro'
+import { EMAIL } from '../consts'
+const faqs = [
+  ['Where is my data stored?', 'Only on the device you use Rieki on. There is no Rieki server that holds your business data.'],
+  ['How do I back up?', 'Open Settings (under More on a phone) and tap Back up now. Save or share the backup file somewhere safe — a pen drive, your own Google Drive, or another device. Rieki also keeps automatic backups on the device itself.'],
+  ['I am changing my phone. How do I move my data?', 'Tap Back up now on the old phone and send the file to the new one. Install Rieki on the new phone, open Settings and tap Restore from file.'],
+  ['Are the GST figures right?', 'Rieki follows Indian GST rules exactly and checks every bill it reads. Still, have your accountant review your returns — you remain responsible for what you file.'],
+  ['A bill photo was read wrongly. What should I do?', 'Correct the line before saving — Rieki shows the figures it read next to each line. Then send us the bill if you can, so we can improve the reader. A clear photo or the supplier’s PDF reads best.'],
+  ['Does Rieki need the internet?', 'No. It works fully offline. On Android it has no permission to use the internet at all.'],
+]
+---
+<Base title="Support" description="Help with Rieki: backups, moving to a new phone, GST, reading bills. Write to support@rieki.app.">
+  <section class="mx-auto max-w-3xl px-4 pb-6 pt-14 sm:px-6">
+    <h1 class="text-4xl font-semibold text-forest-deep sm:text-5xl">Support</h1>
+    <p class="mt-4 text-lg text-muted">Write to <a class="font-semibold text-forest underline underline-offset-4" href={`mailto:${EMAIL}`}>{EMAIL}</a>. A real person reads every message, usually within one working day.</p>
+  </section>
+  <section class="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+    <h2 class="text-2xl font-semibold text-forest-deep">Common questions</h2>
+    <div class="mt-4 divide-y divide-line border-y border-line">
+      {faqs.map(([q, a]) => (
+        <details class="group py-4">
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-semibold text-ink">
+            {q}<span class="text-2xl leading-none text-forest transition group-open:rotate-45" aria-hidden="true">+</span>
+          </summary>
+          <p class="mt-3 leading-relaxed text-muted">{a}</p>
+        </details>
+      ))}
+    </div>
+  </section>
+</Base>

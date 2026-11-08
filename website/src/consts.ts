@@ -1,0 +1,12 @@
+// One place for names and links used across the site.
+export const SITE = 'https://rieki.app'
+export const NAME = 'Rieki'
+export const TAGLINE = 'Costing, purchases and billing for small food businesses — private by design.'
+// Brand shown to customers; LEGAL is the business that publishes Rieki.
+// TODO(owner): confirm the exact legal name as shown on Google Play.
+export const BRAND = 'Gajangi Technologies'
+export const LEGAL = 'Gajangi Technologies'
+export const EMAIL = 'support@rieki.app'
+export const COMPANY_SITE = 'https://www.gajangi.com'
+export const PRO_PRICE = '₹1,999'
+export const UPDATED = '9 November 2026'

@@ -1,0 +1,55 @@
+---
+import Base from '../layouts/Base.astro'
+import { LEGAL, EMAIL, UPDATED } from '../consts'
+---
+<Base title="Privacy policy" description="Rieki collects no personal or business data. Everything stays on your device; the Android app has no internet permission. No ads, no tracking, no cookies.">
+  <article class="prose-legal mx-auto max-w-3xl px-4 py-14 sm:px-6">
+    <h1 class="text-4xl font-semibold text-forest-deep sm:text-5xl">Privacy policy</h1>
+    <p class="mt-3 text-sm text-muted">Last updated: {UPDATED}</p>
+
+    <div class="mt-8 rounded-2xl border border-forest/25 bg-cream p-6">
+      <p class="!mt-0 text-lg font-semibold text-forest-deep">In short: Rieki does not collect your data.</p>
+      <p>Everything you enter — your business details, recipes, costs, suppliers, customers, bills and stock — is stored only on your own device. We have no server that receives it, no account system, no advertising and no analytics. The Android app does not even have permission to use the internet.</p>
+    </div>
+
+    <p class="mt-8">This policy explains how the Rieki app and the website rieki.app handle information. Rieki is published by {LEGAL} (“we”). Contact: <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.</p>
+
+    <h2>1. The Rieki app</h2>
+    <ul>
+      <li><strong>Your data stays on your device.</strong> Rieki saves everything in a database on the phone or computer you use it on. We cannot see, access or recover it.</li>
+      <li><strong>No internet.</strong> The app works fully offline. The Android app is built without internet permission, so it cannot send anything over the internet. You can confirm this in your phone’s app settings.</li>
+      <li><strong>No account, no sign-up, no ads, no tracking, no analytics, no automatic crash reports.</strong></li>
+      <li><strong>Camera</strong> (optional): used only when you choose to scan a barcode or a QR code, or photograph a supplier’s bill. Photos are read on your device by Google ML Kit’s on-device text and barcode recognition, which is built into the app. Its usage-statistics reporting is switched off, and the app has no internet access in any case.</li>
+      <li><strong>Files you open</strong> (bill PDFs, photos, spreadsheets) are read on your device and are not copied anywhere else.</li>
+      <li><strong>Backups and sharing are your choice.</strong> When you back up, share a bill or export reports, Rieki creates a file and hands it to the app or place you choose (for example WhatsApp, email, Google Drive or a pen drive). From then on, that service’s own privacy policy applies.</li>
+      <li><strong>Local network sync</strong> (when available): devices you pair yourself exchange data directly over your own Wi-Fi. Nothing passes through our servers.</li>
+    </ul>
+
+    <h2>2. Paying for Rieki Pro</h2>
+    <p>Rieki Pro is not on sale yet. When it is, payments in the Android app will be handled by Google Play, and payments on rieki.app by a payment provider such as Razorpay. To issue and check your licence we will then keep only what a purchase needs — your name, email address, order number and the licence’s expiry date — never your business data. This policy will be updated before Pro goes on sale.</p>
+
+    <h2>3. The website rieki.app</h2>
+    <ul>
+      <li>No cookies, no analytics scripts, no advertising and no third-party trackers. The pages contain no JavaScript.</li>
+      <li>The site is delivered through Cloudflare, which processes technical data such as your IP address and browser type to deliver pages and protect against attacks. Our web server keeps standard access logs for a short time for security and troubleshooting.</li>
+    </ul>
+
+    <h2>4. When you write to us</h2>
+    <p>If you email us, we use your email address and what you send only to reply and to help you. If you send us a bill to improve Rieki’s bill reading, we use it only for that and delete it when we are done.</p>
+
+    <h2>5. Sharing and selling</h2>
+    <p>We do not sell, rent or share personal data. We do not receive your business data in the first place.</p>
+
+    <h2>6. Children</h2>
+    <p>Rieki is a business tool and is not directed at children.</p>
+
+    <h2>7. Your rights</h2>
+    <p>Under India’s Digital Personal Data Protection Act, 2023, you may ask us about any personal data we hold about you (for example your emails to us), and ask us to correct or delete it. Write to <a href={`mailto:${EMAIL}`}>{EMAIL}</a>. Your business data in the app is under your control alone: you can export it or delete it at any time by removing the app and its data.</p>
+
+    <h2>8. Changes</h2>
+    <p>If this policy changes, we will update this page and the date above. If a change ever affects what data leaves your device, the app will tell you first.</p>
+
+    <h2>9. Contact and grievances</h2>
+    <p>{LEGAL} · <a href={`mailto:${EMAIL}`}>{EMAIL}</a>. We reply to privacy questions and grievances within 30 days.</p>
+  </article>
+</Base>

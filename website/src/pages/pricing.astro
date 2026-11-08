@@ -1,0 +1,59 @@
+---
+import Base from '../layouts/Base.astro'
+import { PRO_PRICE, EMAIL } from '../consts'
+const rows: [string, boolean, boolean][] = [
+  ['Recipe costing, sub-recipes, price suggestions', true, true],
+  ['Purchases, suppliers, freight in the cost', true, true],
+  ['Stock with batches, expiry and stock count', true, true],
+  ['Production batches', true, true],
+  ['GST billing, customers, returns', true, true],
+  ['Profit & loss and reports', true, true],
+  ['Backups you keep', true, true],
+  ['Read supplier bills from photos and PDFs', false, true],
+  ['Accountant exports (Excel, Tally)', false, true],
+  ['Phone ↔ computer sync on your shop Wi-Fi', false, true],
+  ['Up to 3 devices', false, true],
+]
+---
+<Base title="Pricing" description={`Rieki is free for one device. Rieki Pro is ${PRO_PRICE} a year for more devices, sync, bill reading and accountant exports. Free during the beta.`}>
+  <section class="mx-auto max-w-5xl px-4 pb-8 pt-14 sm:px-6">
+    <h1 class="text-4xl font-semibold text-forest-deep sm:text-5xl">Simple pricing</h1>
+    <p class="mt-4 max-w-2xl text-lg text-muted">Start free. Pay only when you want more devices and the time-savers. <strong class="text-forest">During the beta, everything is free.</strong></p>
+  </section>
+  <section class="mx-auto grid max-w-5xl gap-6 px-4 sm:px-6 md:grid-cols-2">
+    <div class="rounded-3xl border border-line bg-white p-8">
+      <h2 class="font-sans text-xl font-semibold text-ink">Free</h2>
+      <p class="mt-2"><span class="font-display text-4xl font-semibold text-forest-deep">₹0</span> <span class="text-muted">for good</span></p>
+      <p class="mt-3 text-muted">Everything a small business needs to know its costs and profit, on one device.</p>
+    </div>
+    <div class="rounded-3xl border-2 border-forest bg-white p-8">
+      <h2 class="font-sans text-xl font-semibold text-ink">Pro</h2>
+      <p class="mt-2"><span class="font-display text-4xl font-semibold text-forest-deep">{PRO_PRICE}</span> <span class="text-muted">a year</span></p>
+      <p class="mt-3 text-muted">For a phone and a computer working together, and less typing. Buy once — it works on all your devices.</p>
+    </div>
+  </section>
+  <section class="mx-auto max-w-5xl px-4 pt-10 sm:px-6">
+    <div class="overflow-x-auto rounded-2xl border border-line bg-white">
+      <table class="w-full min-w-[480px] text-left">
+        <caption class="sr-only">What Free and Pro include</caption>
+        <thead class="border-b border-line bg-cream/60 text-sm uppercase tracking-wider text-forest-deep">
+          <tr><th class="px-5 py-3 font-semibold">Feature</th><th class="px-5 py-3 text-center font-semibold">Free</th><th class="px-5 py-3 text-center font-semibold">Pro</th></tr>
+        </thead>
+        <tbody class="divide-y divide-line">
+          {rows.map(([f, free, pro]) => (
+            <tr>
+              <td class="px-5 py-3 text-ink">{f}</td>
+              <td class="px-5 py-3 text-center">{free ? <span class="text-forest" aria-label="Included">✓</span> : <span class="text-muted" aria-label="Not included">—</span>}</td>
+              <td class="px-5 py-3 text-center"><span class="text-forest" aria-label="Included">✓</span></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="mx-auto max-w-3xl px-4 py-16 sm:px-6">
+    <h2 class="text-2xl font-semibold text-forest-deep">If Pro ends</h2>
+    <p class="mt-3 leading-relaxed text-muted">You get a reminder 30 days before, and a short grace period after. Then Rieki simply goes back to Free. <strong class="text-ink">Your data is never locked</strong> — every bill, recipe, report and backup stays readable and exportable, because you must keep your GST records for years.</p>
+    <p class="mt-6 text-muted">Questions about pricing? Write to <a class="font-semibold text-forest underline underline-offset-4" href={`mailto:${EMAIL}`}>{EMAIL}</a>.</p>
+  </section>
+</Base>
