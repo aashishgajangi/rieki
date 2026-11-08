@@ -21,7 +21,14 @@ trap restore_release EXIT
 echo "== backup of real data"
 flutter build apk --debug >/dev/null 2>&1 && $D install -r build/app/outputs/flutter-apk/app-debug.apk | tail -1
 B=~/Documents/rieki-phone-backup-$(date +%F_%H%M).sqlite
+$D shell am force-stop in.rieki.rieki
 $D exec-out run-as in.rieki.rieki cat files/rieki.sqlite > "$B" && echo "saved $B ($(stat -c %s "$B") bytes)"
+# Recent changes may still be in the write-ahead log: keep it next to the
+# backup (SQLite reads "<name>-wal" automatically when the file is opened).
+if $D shell run-as in.rieki.rieki ls files/rieki.sqlite-wal >/dev/null 2>&1; then
+  $D exec-out run-as in.rieki.rieki cat files/rieki.sqlite-wal > "$B-wal" && echo "saved $B-wal ($(stat -c %s "$B-wal") bytes)"
+fi
+if [ "$(stat -c %s "$B")" -lt 4096 ]; then echo "backup failed — stopping before the test"; exit 1; fi
 
 echo "== end-to-end test"
 flutter test integration_test/full_flow_test.dart -d "$DEVICE" --no-uninstall 2>&1 | grep -E "All tests|Some tests|Expected|Actual"
