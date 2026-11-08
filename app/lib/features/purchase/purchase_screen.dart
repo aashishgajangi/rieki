@@ -453,14 +453,21 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
 
   Future<void> _applyRead(RiekiStore store, ReadBill b) async {
     final g = b.sellerGstin;
-    if (g != null && !store.suppliers.any((s) => s.gstin == g)) {
-      final name = await _askSupplierName(g, suggested: b.sellerName, fromQr: false);
+    // New supplier (not found by GSTIN or name): offer it with the name and
+    // phone printed on the bill.
+    if (supplierForBill(store, b) == null && (g != null || (b.sellerName ?? '').isNotEmpty)) {
+      final name = await _askSupplierName(g, suggested: b.sellerName, fromQr: false, phone: b.sellerPhone);
       if (name != null) {
-        await store.db.saveSupplier(
-          SuppliersCompanion.insert(name: name, gstin: Value(g), stateCode: Value(g.substring(0, 2))),
+        final id = await store.db.saveSupplier(
+          SuppliersCompanion.insert(
+            name: name,
+            gstin: Value(g),
+            stateCode: Value(g?.substring(0, 2) ?? store.business?.stateCode),
+            phone: Value(b.sellerPhone ?? ''),
+          ),
         );
         // Wait for the store to see the new supplier.
-        for (var i = 0; i < 50 && !store.suppliers.any((s) => s.gstin == g); i++) {
+        for (var i = 0; i < 50 && !store.suppliers.any((s) => s.id == id); i++) {
           await Future<void>.delayed(const Duration(milliseconds: 20));
         }
       }
@@ -475,7 +482,12 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
 
   /// Create items for bill lines that have none (docs R21).
   Future<void> _newItems(RiekiStore store, List<PurchaseLineDraft> lines) async {
-    final choices = await showNewItemsDialog(context, store, lines);
+    final choices = await showNewItemsDialog(
+      context,
+      store,
+      lines,
+      billChargesGst: draft.readBill?.chargesGst ?? true,
+    );
     if (choices == null || !mounted) return;
     try {
       await createItemsFromBill(store, draft, choices);
@@ -486,9 +498,9 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
     if (mounted) setState(() => error = null);
   }
 
-  Future<String?> _askSupplierName(String gstin, {String? suggested, bool fromQr = true}) {
+  Future<String?> _askSupplierName(String? gstin, {String? suggested, bool fromQr = true, String? phone}) {
     final c = TextEditingController(text: suggested ?? '');
-    final state = gstStateByCode(gstin.substring(0, 2));
+    final state = gstin == null ? null : gstStateByCode(gstin.substring(0, 2));
     return showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -497,7 +509,12 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('GSTIN $gstin${state == null ? '' : ' · ${state.name}'}'),
+            Text(
+              [
+                gstin == null ? 'No GSTIN on the bill' : 'GSTIN $gstin${state == null ? '' : ' · ${state.name}'}',
+                if (phone != null) 'Phone $phone',
+              ].join(' · '),
+            ),
             const SizedBox(height: 4),
             Text(
               fromQr

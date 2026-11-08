@@ -11,7 +11,7 @@ import '../data/store.dart';
 PurchaseDraft billToDraft(RiekiStore store, ReadBill b, {PurchaseDraft? into}) {
   final d = into ?? PurchaseDraft();
   d.readBill = b;
-  final supplier = b.sellerGstin == null ? null : store.suppliers.where((s) => s.gstin == b.sellerGstin).firstOrNull;
+  final supplier = supplierForBill(store, b);
   if (supplier != null) d.supplierId = supplier.id;
   if (b.billNo.isNotEmpty) d.billNo = b.billNo;
   if (b.date != null) d.date = b.date!;
@@ -43,6 +43,28 @@ PurchaseDraft billToDraft(RiekiStore store, ReadBill b, {PurchaseDraft? into}) {
   }
   if (d.lines.isEmpty) d.lines.add(PurchaseLineDraft());
   return d;
+}
+
+/// The supplier of a read bill: by GSTIN; without one, by name (same name
+/// ignoring case and punctuation, or a clear name match).
+SupplierRow? supplierForBill(RiekiStore store, ReadBill b) {
+  final active = store.suppliers.where((s) => !s.archived).toList();
+  if (b.sellerGstin != null) {
+    final byGstin = active.where((s) => s.gstin == b.sellerGstin).firstOrNull;
+    if (byGstin != null) return byGstin;
+  }
+  final name = b.sellerName;
+  if (name == null || name.trim().isEmpty) return null;
+  final key = normalizeItemText(name);
+  final exact = active.where((s) => normalizeItemText(s.name) == key).firstOrNull;
+  if (exact != null) return exact;
+  // A supplier with a different GSTIN is never matched by name.
+  final candidates = {
+    for (final s in active)
+      if (b.sellerGstin == null || s.gstin == null || s.gstin!.isEmpty) s.id: s.name,
+  };
+  final id = matchItem(name, candidates);
+  return id == null ? null : active.firstWhere((s) => s.id == id);
 }
 
 /// Sets [item] on a line read from a bill: the bill's unit if the item
@@ -94,8 +116,15 @@ List<PurchaseLineDraft> unmatchedLines(PurchaseDraft d) =>
     [for (final l in d.lines) if (l.itemId == null && l.billText.trim().isNotEmpty) l];
 
 /// What the bill suggests for a new item from [l].
-NewItemSuggestion suggestionFor(PurchaseLineDraft l) => suggestNewItem(
-  ReadLine(description: l.billText, unit: l.billUnit, hsn: l.billHsn, gstRate: l.gstFromBill ? l.gstRate : null),
+/// The bill's GST is only used for the new item when the bill charges GST
+/// (a cash memo's 0% says nothing about the item's own rate).
+NewItemSuggestion suggestionFor(PurchaseLineDraft l, {bool billChargesGst = true}) => suggestNewItem(
+  ReadLine(
+    description: l.billText,
+    unit: l.billUnit,
+    hsn: l.billHsn,
+    gstRate: l.gstFromBill && billChargesGst ? l.gstRate : null,
+  ),
 );
 
 /// The owner's reviewed choice for one new item.

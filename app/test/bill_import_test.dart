@@ -135,6 +135,50 @@ void main() {
     expect((d.lines.first.itemId, d.lines.first.unit), (maida, 'bag'));
   });
 
+  List<BillWord> words(List<String> lines) => [
+    for (final (i, line) in lines.indexed)
+      for (final m in RegExp(r'\S+').allMatches(line))
+        BillWord(m[0]!, left: m.start * 10, right: m.end * 10, top: i * 20, bottom: i * 20 + 14),
+  ];
+  final memo = [
+    'SHARDA DRY FRUITS CO.',
+    'Mumbai, Ph. no.: 9800012345',
+    'Cash Memo',
+    'Bill To                     Invoice No.: 5521',
+    'Nisarga Foods               Date: 01-11-2026',
+    'Contact No.: 9123400000',
+    'Product          Quantity  Unit  Price/ unit   Amount',
+    'Almond ND        10        KGS   1,100.00      11,000.00',
+    'Total                                          11,000.00',
+  ];
+
+  test('cash memo without GSTIN: supplier found by name; lines at 0% GST; total matches', () async {
+    final sharda = await db.saveSupplier(SuppliersCompanion.insert(name: 'Sharda Dry Fruits Co', phone: const Value('9800012345')));
+    await settle();
+    final b = readBill(words(memo), ownGstin: own);
+    final d = billToDraft(store, b);
+    expect(d.supplierId, sharda);
+    expect(d.lines.single.gstRate, zero);
+    expect(d.lines.single.gstFromBill, isTrue);
+    // New item from a cash memo: the item gets the usual GST, not the memo's 0%.
+    final c = NewItemChoice(d.lines.single, suggestionFor(d.lines.single, billChargesGst: b.chargesGst));
+    expect(c.gstRate, di(5));
+    await createItemsFromBill(store, d, [c]);
+    expect(d.lines.single.gstRate, zero); // the bill line stays at the bill's 0%
+    expect(store.stock.preview(d)!.payable, di(11000));
+  });
+
+  test('new supplier from a cash memo: name and phone offered; other GSTIN never matched by name', () async {
+    final b = readBill(words(memo), ownGstin: own);
+    expect(supplierForBill(store, b), isNull);
+    expect((b.sellerName, b.sellerPhone), ('SHARDA DRY FRUITS CO.', '9800012345'));
+    // A supplier with this name but a different GSTIN on the bill is not used.
+    await db.saveSupplier(SuppliersCompanion.insert(name: 'Shree Flour Mills Pune', gstin: Value(gstin('27AAACX9999A1Z'))));
+    await settle();
+    final other = readBill(words(['Shree Flour Mills Pune', 'GSTIN $seller', ...memo.skip(2)]), ownGstin: own);
+    expect(supplierForBill(store, other)?.id, mill); // by GSTIN, not by the similar name
+  });
+
   test('unknown unit on the bill is pointed out', () async {
     final b = readBill([
       for (final (i, line) in [

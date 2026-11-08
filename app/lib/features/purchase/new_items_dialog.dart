@@ -9,8 +9,13 @@ import '../../widgets/decimal_field.dart';
 /// Review new items before they are created from bill lines (docs R21):
 /// name, stock unit, pack size ("1 Bag = 50 kg") and GST, prefilled from
 /// the bill. Returns the ticked choices, or null if cancelled.
-Future<List<NewItemChoice>?> showNewItemsDialog(BuildContext context, RiekiStore store, List<PurchaseLineDraft> lines) {
-  final choices = [for (final l in lines) NewItemChoice(l, suggestionFor(l))];
+Future<List<NewItemChoice>?> showNewItemsDialog(
+  BuildContext context,
+  RiekiStore store,
+  List<PurchaseLineDraft> lines, {
+  bool billChargesGst = true,
+}) {
+  final choices = [for (final l in lines) NewItemChoice(l, suggestionFor(l, billChargesGst: billChargesGst))];
   final picked = {for (final c in choices) c: true};
   final units = <String>{...store.pack.preferredUnits, ...Units.all.map((u) => u.code)}.toList();
   return showDialog<List<NewItemChoice>>(

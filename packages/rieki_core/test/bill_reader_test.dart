@@ -233,6 +233,37 @@ Total                                        2,660.00
     expect(b.lines.map((l) => l.description), ['Butter 500 g', 'Cashew W240 1kg', 'Butter 100 g']);
   });
 
+  test('cash memo without GSTIN: seller name and phone; no GST → lines at 0%', () {
+    // Layout of a real cash memo (names and numbers made up).
+    final b = readBill(page('''
+Sharda Dry Fruits Co
+Address: Shop No.4, Ganga Complex
+Malad West
+Mumbai, Ph. no.: 9800012345
+Cash Memo
+Bill To                                Invoice Details
+Nisarga Foods                          Invoice No.: 5521
+Room no.2, Ram Nagar                   Date: 01-11-2026
+Contact No.: 9123400000
+1  Product               Quantity  Unit  Price/ unit    Amount
+1  Almond ND             10        KGS   ₹ 1,100.00     ₹ 11,000.00
+2  Cashew Premium (W240) 10        KGS   ₹ 1,050.00     ₹ 10,500.00
+Total                    20                             ₹ 21,500.00
+Invoice Amount In Words                  Sub Total      ₹ 21,500.00
+                                         Total          ₹ 21,500.00
+'''));
+    expect(b.sellerGstin, isNull);
+    expect(b.sellerName, 'Sharda Dry Fruits Co');
+    expect(b.sellerPhone, '9800012345'); // not the buyer's contact number
+    expect((b.billNo, b.date, b.total), ('5521', DateTime(2026, 11, 1), di(21500)));
+    expect(b.chargesGst, isFalse);
+    expect([for (final l in b.lines) (l.description, l.qty, l.unit, l.rate, l.amount, l.gstRate)], [
+      ('Almond ND', di(10), 'kg', di(1100), di(11000), zero),
+      ('Cashew Premium (W240)', di(10), 'kg', di(1050), di(10500), zero),
+    ]);
+    expect(b.checks.where((c) => c.state == CheckState.fail), isEmpty, reason: '${b.checks}');
+  });
+
   test('blank page', () {
     final b = readBill(const []);
     expect(b.isEmpty, isTrue);

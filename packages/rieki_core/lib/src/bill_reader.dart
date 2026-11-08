@@ -75,6 +75,9 @@ class ReadBill {
   final String? sellerGstin;
   final String? buyerGstin;
   final String? sellerName;
+
+  /// Seller's phone (from the seller's block, above "Bill to"/buyer).
+  final String? sellerPhone;
   final String billNo;
   final DateTime? date;
   final Rational? taxable;
@@ -87,6 +90,7 @@ class ReadBill {
     this.sellerGstin,
     this.buyerGstin,
     this.sellerName,
+    this.sellerPhone,
     this.billNo = '',
     this.date,
     this.taxable,
@@ -98,6 +102,8 @@ class ReadBill {
     this.lines = const [],
     this.checks = const [],
   });
+  /// True when the bill charges GST (some CGST/SGST/IGST amount).
+  bool get chargesGst => [cgst, sgst, igst].any((v) => v != null && v != zero);
   bool get isEmpty => sellerGstin == null && billNo.isEmpty && total == null && lines.isEmpty;
 }
 
@@ -470,6 +476,17 @@ ReadBill readBill(List<BillWord> words, {String? ownGstin}) {
     break;
   }
 
+  // Seller's phone: in the seller block (before "Bill to"/buyer lines).
+  String? sellerPhone;
+  for (final l in firstPage) {
+    if (RegExp(r'bill\s*to|buyer|consignee|customer|ship\s*to|recipient', caseSensitive: false).hasMatch(l.text)) break;
+    final m = RegExp(r'(?<!\d)(?:\+?91[\s-]?)?([6-9]\d{4}[\s-]?\d{5})(?!\d)').firstMatch(l.text);
+    if (m != null) {
+      sellerPhone = m.group(1)!.replaceAll(RegExp(r'[\s-]'), '');
+      break;
+    }
+  }
+
   // Bill number and date: value after the label on the same line, or the
   // first suitable word below the label.
   final billNo = _labelled(
@@ -569,6 +586,10 @@ ReadBill readBill(List<BillWord> words, {String? ownGstin}) {
     final r = tax / base * hundred;
     billRate = _nearestSlab(r);
   }
+  // A bill that adds up with no GST at all (cash memo, unregistered
+  // seller): every line is 0% — the bill decides, not the item.
+  final noGst = tax == zero && total != null && base != null && _close(base + (roundOff ?? zero), total, one);
+  if (noGst) billRate = zero;
   final finalLines = [
     for (final l in items)
       l.gstRate != null || billRate == null || !_allSameRateLikely(items) ? l : _withGst(l, billRate),
@@ -623,6 +644,7 @@ ReadBill readBill(List<BillWord> words, {String? ownGstin}) {
     sellerGstin: seller,
     buyerGstin: buyer,
     sellerName: sellerName,
+    sellerPhone: sellerPhone,
     billNo: billNo,
     date: date,
     taxable: taxable,
