@@ -7,6 +7,7 @@ soil, and a plant grows from it: profit grows from good accounts.
 |---|---|
 | Forest green | `#1F5C4A` (lines, stem, right leaf) |
 | Turmeric | `#E0A030` (left leaf) |
+| Leaf veins | `#B87D17` (turmeric leaf), `#3E8A6E` (green leaf) |
 | Cream | `#F7F1E3` (background) |
 
 Sources (edit these, then run `tool/make_icons.sh`):
