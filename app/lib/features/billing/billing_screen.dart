@@ -261,7 +261,12 @@ class _BillingScreenState extends State<BillingScreen> {
 
   Widget _itemsPanel(RiekiStore store, bool wide) {
     final t = Theme.of(context);
-    final sellable = store.activeItems.where((i) => i.kind != ItemKind.purchased || i.salePrice != null).toList()
+    // Bought items only once they have a price; semi-finished goods (dough,
+    // batter — used inside other recipes) only with a price or when searched.
+    final sellable = store.activeItems
+        .where((i) => i.kind != ItemKind.purchased || i.salePrice != null)
+        .where((i) => i.salePrice != null || query.isNotEmpty || store.stockClassOfItem(i) != StockClass.semiFinished)
+        .toList()
       ..sort((a, b) => a.name.compareTo(b.name));
     final shown = sellable.where((i) => query.isEmpty || i.name.toLowerCase().contains(query.toLowerCase())).toList();
     final list = [

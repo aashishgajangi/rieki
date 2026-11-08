@@ -47,26 +47,35 @@ def slide(name, title, sub, dark):
     <div class="pill">{LOCK}No internet · No account · No tracking</div></div>
     <div class="phone"><img src="file://{SHOTS}/{name}.png"></div></body></html>'''
 
+def crop(img, iw, ih, x, y, w, h, scale, style=''):
+    """A piece of a real app screen, as a floating card."""
+    return (f'<div class="card" style="width:{w*scale:.0f}px;height:{h*scale:.0f}px;'
+            f'background-image:url(file://{img});background-size:{iw*scale:.0f}px {ih*scale:.0f}px;'
+            f'background-position:-{x*scale:.0f}px -{y*scale:.0f}px;{style}"></div>')
+
 def feature():
-    chips = ''.join(f'<span>{c}</span>' for c in ['GST billing', 'Recipe costing', 'Purchases', 'Stock', 'Production', 'Profit'])
+    chips = ''.join(f'<span>{c}</span>' for c in ['GST billing', 'Recipe costing', 'Purchases', 'Stock', 'Profit'])
+    desk = os.path.join(ROOT, 'app', 'test', 'screens', '05b_recipe_bread.png')
+    cost = crop(desk, 1440, 960, 900, 233, 512, 298, 0.56, 'left:578px;top:34px;transform:rotate(-3deg)')
+    pnl = crop(f'{SHOTS}/6_reports.png', 1080, 1920, 42, 842, 996, 666, 0.36, 'left:640px;top:170px;transform:rotate(2deg)')
+    bill = crop(f'{SHOTS}/2_billing.png', 1080, 1920, 42, 1232, 996, 296, 0.36, 'left:520px;top:398px;transform:rotate(-1.5deg)')
     return f'''<html><head><style>{FONTS}
-    html,body{{margin:0;width:1024px;height:500px;overflow:hidden;background:#143D31}}
-    .l{{position:absolute;left:60px;top:58px;width:600px}}
-    .brand{{display:flex;align-items:center;gap:18px}}
-    .brand b{{font:650 46px Fraunces,serif;color:#fff}}
-    h1{{font:600 44px/1.08 Fraunces,serif;color:#fff;margin:26px 0 0;letter-spacing:-.5px}}
-    .chips{{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}}
-    .chips span{{font:600 19px Figtree,sans-serif;color:#143D31;background:#F7F1E3;border-radius:999px;padding:7px 15px}}
-    .priv{{display:flex;align-items:center;gap:10px;margin-top:24px;font:700 21px Figtree,sans-serif;color:#F2C46B}}
-    .priv svg{{width:24px;height:24px}}
-    .ph{{position:absolute;right:58px;top:46px;width:270px;border-radius:36px;border:9px solid #0E1714;background:#0E1714;box-shadow:0 24px 50px rgba(0,0,0,.45);overflow:hidden;transform:rotate(-4deg)}}
-    .ph img{{display:block;width:100%;border-radius:27px}}
+    html,body{{margin:0;width:1024px;height:500px;overflow:hidden;background:radial-gradient(120% 140% at 85% 30%,#22614d 0%,#143D31 55%,#0f2f26 100%)}}
+    .l{{position:absolute;left:56px;top:54px;width:480px}}
+    .brand{{display:flex;align-items:center;gap:16px}}
+    .brand b{{font:650 44px Fraunces,serif;color:#fff;letter-spacing:-.5px}}
+    h1{{font:600 40px/1.1 Fraunces,serif;color:#fff;margin:24px 0 0;letter-spacing:-.5px}}
+    .chips{{display:flex;flex-wrap:wrap;gap:9px;margin-top:22px}}
+    .chips span{{font:600 18px Figtree,sans-serif;color:#143D31;background:#F7F1E3;border-radius:999px;padding:7px 14px}}
+    .priv{{display:flex;align-items:center;gap:10px;margin-top:24px;font:700 20px Figtree,sans-serif;color:#F2C46B}}
+    .priv svg{{width:22px;height:22px}}
+    .card{{position:absolute;border-radius:18px;box-shadow:0 18px 40px rgba(0,0,0,.45);background-repeat:no-repeat}}
     </style></head><body>
-    <div class="l"><div class="brand"><img src="file://{ROOT}/branding/icon-rounded.svg" width="64" height="64"><b>Rieki</b></div>
+    <div class="l"><div class="brand"><img src="file://{ROOT}/branding/icon-rounded.svg" width="60" height="60"><b>Rieki</b></div>
     <h1>Costing, billing &amp; stock for food businesses</h1>
     <div class="chips">{chips}</div>
-    <div class="priv">{LOCK}Works offline · No internet · No ads · No tracking</div></div>
-    <div class="ph"><img src="file://{SHOTS}/2_billing.png"></div></body></html>'''
+    <div class="priv">{LOCK}Works offline · No ads · No tracking</div></div>
+    {cost}{pnl}{bill}</body></html>'''
 
 os.makedirs(OUT, exist_ok=True)
 for f in os.listdir(OUT):
