@@ -158,7 +158,18 @@ orders → one bill screen with a **channel** field; tracks credit (udhaar).
 - `integration_test/full_flow_test.dart` — full journey on a real phone with a
   temporary DB. ALWAYS run with `--no-uninstall` (default uninstall = data loss).
 
+## Release track (decided 2026-11-08, see 06-strategy.md)
+- [x] App ID `com.gajangi.rieki`, publisher Gajangi Technologies
+- [x] App icon (branding/, tool/make_icons.sh); Linux release build fixed
+- [x] Target Android 16 (API 36)
+- [ ] Play signing key + App Bundle
+- [ ] rieki.app site: privacy policy, terms, downloads
+- [ ] Play listing → closed beta (10–20 businesses)
+- [ ] Same Wi-Fi sync (per-device invoice series first)
+- [ ] Pro ₹1,999/yr: offline licence + Play Billing
+- [ ] Microsoft Store (MSIX), Linux .deb
+
 ## M6 — Growth
-- Reorder guidance, Excel import, Tally XML sync, AI invoice capture,
-  cloud sync (PowerSync + Postgres), owner dashboard (web), Android release
-- Next industry packs (see 04)
+- Reorder guidance, Tally XML sync, Google Drive sync, own cloud only if
+  asked for, owner dashboard (web)
+- Next industry packs (see 04); Hindi/Marathi; Apple
