@@ -39,9 +39,11 @@ void main() {
       ),
       const [],
     );
-    dealer = await db.into(db.customers).insert(
-      CustomersCompanion.insert(name: 'Shree Sweets', type: CustomerType.business, stateCode: const Value('27')),
-    );
+    dealer = await db
+        .into(db.customers)
+        .insert(
+          CustomersCompanion.insert(name: 'Shree Sweets', type: CustomerType.business, stateCode: const Value('27')),
+        );
     store = RiekiStore(db);
     while (!store.ready) {
       await settle();

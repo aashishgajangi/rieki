@@ -8,6 +8,7 @@ import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/help_texts.dart';
 import 'expenses_screen.dart';
+import 'export_screen.dart';
 
 Color _pl(Rational v) => v >= zero ? RiekiColors.profit : RiekiColors.loss;
 
@@ -66,14 +67,25 @@ class _ReportsScreenState extends State<ReportsScreen> {
           help: Help.reports,
           title: 'Reports',
           subtitle: 'Real profit, break-even and return on investment',
-          action: OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => Scaffold(appBar: AppBar(), body: const ExpensesScreen()),
+          action: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => Scaffold(appBar: AppBar(), body: const ExpensesScreen()),
+                  ),
+                ),
+                icon: const Icon(Icons.account_balance_wallet_outlined),
+                label: const Text('Expenses & investment'),
               ),
-            ),
-            icon: const Icon(Icons.account_balance_wallet_outlined),
-            label: const Text('Expenses & investment'),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ExportScreen())),
+                icon: const Icon(Icons.ios_share),
+                label: const Text('Export for accountant'),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 14),

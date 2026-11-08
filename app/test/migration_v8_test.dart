@@ -25,23 +25,25 @@ void main() {
       ),
     );
     for (final (no, ch) in [('INV/26-27/0001', SaleChannel.swiggy), ('INV/26-27/0002', SaleChannel.dealer)]) {
-      await db.into(db.sales).insert(
-        SalesCompanion.insert(
-          invoiceNo: no,
-          date: DateTime(2026, 11, 5),
-          placeOfSupply: '27',
-          interState: false,
-          channel: ch,
-          taxable: di(100),
-          cgst: zero,
-          sgst: zero,
-          igst: zero,
-          roundOff: zero,
-          total: di(100),
-          costOfGoods: di(60),
-          customerName: const Value('Walk-in customer'),
-        ),
-      );
+      await db
+          .into(db.sales)
+          .insert(
+            SalesCompanion.insert(
+              invoiceNo: no,
+              date: DateTime(2026, 11, 5),
+              placeOfSupply: '27',
+              interState: false,
+              channel: ch,
+              taxable: di(100),
+              cgst: zero,
+              sgst: zero,
+              igst: zero,
+              roundOff: zero,
+              total: di(100),
+              costOfGoods: di(60),
+              customerName: const Value('Walk-in customer'),
+            ),
+          );
     }
     await db.customStatement('ALTER TABLE sales DROP COLUMN channel_name');
     await db.customStatement('ALTER TABLE sales DROP COLUMN commission');

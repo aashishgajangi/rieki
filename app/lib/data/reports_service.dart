@@ -26,6 +26,34 @@ class Period {
       Period('This year (FY ${financialYear(now)})', DateTime(fyStartYear, 4), today.add(const Duration(days: 1))),
     ];
   }
+
+  /// Whole filing periods for the accountant: months, GST quarters
+  /// (Apr–Jun, Jul–Sep, Oct–Dec, Jan–Mar) and financial years.
+  static List<Period> exportPresets(DateTime now) {
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    Period month(int y, int mo) {
+      final s = DateTime(y, mo);
+      return Period('${m[s.month - 1]} ${s.year}', s, DateTime(s.year, s.month + 1));
+    }
+
+    Period quarter(DateTime start) {
+      final e = DateTime(start.year, start.month + 3);
+      final last = DateTime(e.year, e.month - 1);
+      return Period('${m[start.month - 1]}–${m[last.month - 1]} ${last.year}', start, e);
+    }
+
+    final qStartMonth = ((now.month - 4) % 12) ~/ 3 * 3 + 4; // 4, 7, 10 or 13 (= Jan)
+    final thisQ = DateTime(now.month >= 4 ? now.year : now.year - 1, qStartMonth);
+    final fy = now.month >= 4 ? now.year : now.year - 1;
+    return [
+      month(now.year, now.month),
+      month(now.year, now.month - 1),
+      quarter(thisQ),
+      quarter(DateTime(thisQ.year, thisQ.month - 3)),
+      Period('FY ${financialYear(DateTime(fy, 4))}', DateTime(fy, 4), DateTime(fy + 1, 4)),
+      Period('FY ${financialYear(DateTime(fy - 1, 4))}', DateTime(fy - 1, 4), DateTime(fy, 4)),
+    ];
+  }
 }
 
 const expenseCategories = [

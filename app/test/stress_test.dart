@@ -31,21 +31,21 @@ Future<void> runStress(int seed, int ops) async {
     ),
   );
   final customers = [
-    await db.into(db.customers).insert(
-      CustomersCompanion.insert(name: 'Local', type: CustomerType.business, stateCode: const Value('27')),
-    ),
-    await db.into(db.customers).insert(
-      CustomersCompanion.insert(name: 'Goa', type: CustomerType.business, stateCode: const Value('30')),
-    ),
+    await db
+        .into(db.customers)
+        .insert(CustomersCompanion.insert(name: 'Local', type: CustomerType.business, stateCode: const Value('27'))),
+    await db
+        .into(db.customers)
+        .insert(CustomersCompanion.insert(name: 'Goa', type: CustomerType.business, stateCode: const Value('30'))),
   ];
   final supplierId = await db.saveSupplier(SuppliersCompanion.insert(name: 'Mill', openingDue: Value(di(1000))));
   final store = RiekiStore(db);
   while (!store.ready) {
     await settle();
   }
-  await db.into(db.salesChannels).insert(
-    SalesChannelsCompanion.insert(name: 'Web', commissionPct: Value(d('12.5')), feePerBill: Value(di(3))),
-  );
+  await db
+      .into(db.salesChannels)
+      .insert(SalesChannelsCompanion.insert(name: 'Web', commissionPct: Value(d('12.5')), feePerBill: Value(di(3))));
   int id(String n) => store.items.firstWhere((i) => i.name == n).id;
   final bread = id('Bread loaf 400 g');
   await (db.update(db.items)..where((i) => i.id.equals(bread))).write(ItemsCompanion(salePrice: Value(di(30))));
@@ -65,8 +65,16 @@ Future<void> runStress(int seed, int ops) async {
       expect(inv.onHand(k) >= zero, isTrue, reason: 'negative stock ${it.name} $why');
       // 2. value & qty conservation: lots == sum of movements
       final mv = store.movements.where((m) => m.itemId == it.id);
-      expect(sumOf(inv.lotsOf(k).map((l) => l.remainingQty)), sumOf(mv.map((m) => m.qty)), reason: 'qty ${it.name} $why');
-      expect(sumOf(inv.lotsOf(k).map((l) => l.remainingValue)), sumOf(mv.map((m) => m.value)), reason: 'value ${it.name} $why');
+      expect(
+        sumOf(inv.lotsOf(k).map((l) => l.remainingQty)),
+        sumOf(mv.map((m) => m.qty)),
+        reason: 'qty ${it.name} $why',
+      );
+      expect(
+        sumOf(inv.lotsOf(k).map((l) => l.remainingValue)),
+        sumOf(mv.map((m) => m.value)),
+        reason: 'value ${it.name} $why',
+      );
       for (final l in inv.lotsOf(k)) {
         expect(l.remainingQty >= zero && l.remainingValue >= zero, isTrue, reason: 'lot ${l.id} $why');
         if (l.remainingQty == zero) expect(l.remainingValue, zero, reason: 'empty lot keeps value $why');
@@ -116,9 +124,15 @@ Future<void> runStress(int seed, int ops) async {
     }
     // 6b. supplier dues match a direct recount; payments never exceed bills+opening
     {
-      final bills = sumOf(store.purchaseBills.where((b) => b.supplierId == supplierId && !b.reversed).map((b) => b.payable));
-      final paid = sumOf(store.supplierPayments.where((p) => p.supplierId == supplierId && !p.cancelled).map((p) => p.amount));
-      final adj = sumOf(store.debitNotes.where((n) => n.supplierId == supplierId && n.settlement == 'adjust').map((n) => n.total));
+      final bills = sumOf(
+        store.purchaseBills.where((b) => b.supplierId == supplierId && !b.reversed).map((b) => b.payable),
+      );
+      final paid = sumOf(
+        store.supplierPayments.where((p) => p.supplierId == supplierId && !p.cancelled).map((p) => p.amount),
+      );
+      final adj = sumOf(
+        store.debitNotes.where((n) => n.supplierId == supplierId && n.settlement == 'adjust').map((n) => n.total),
+      );
       expect(store.payables.outstanding(supplierId), di(1000) + bills - paid - adj, reason: 'supplier dues $why');
       for (final b in store.purchaseBills.where((b) => b.reversed)) {
         expect(store.payables.paidOnBill(b.id), zero, reason: 'reversed bill still paid $why');
@@ -128,20 +142,38 @@ Future<void> runStress(int seed, int ops) async {
     for (final c in customers) {
       final billed = sumOf(store.sales.where((s) => s.customerId == c && !s.cancelled).map((s) => s.total));
       final paid = sumOf(store.payments.where((p) => p.customerId == c && !p.cancelled).map((p) => p.amount));
-      final credited = sumOf(store.creditNotes.where((n) => n.customerId == c && n.refundMode == null).map((n) => n.total));
+      final credited = sumOf(
+        store.creditNotes.where((n) => n.customerId == c && n.refundMode == null).map((n) => n.total),
+      );
       expect(store.salesSvc.outstanding(c), billed - paid - credited, reason: 'dues $why');
     }
   }
 
   /// Runs [op]; if it throws, nothing may have been written.
   Future<void> attempt(String name, Future<void> Function() op) async {
-    final before = (store.movements.length, store.sales.length, store.creditNotes.length, store.runs.length, store.purchaseBills.length, store.debitNotes.length, store.supplierPayments.length);
+    final before = (
+      store.movements.length,
+      store.sales.length,
+      store.creditNotes.length,
+      store.runs.length,
+      store.purchaseBills.length,
+      store.debitNotes.length,
+      store.supplierPayments.length,
+    );
     try {
       await op();
       count('$name ok');
     } on Object catch (e) {
       await settle();
-      final after = (store.movements.length, store.sales.length, store.creditNotes.length, store.runs.length, store.purchaseBills.length, store.debitNotes.length, store.supplierPayments.length);
+      final after = (
+        store.movements.length,
+        store.sales.length,
+        store.creditNotes.length,
+        store.runs.length,
+        store.purchaseBills.length,
+        store.debitNotes.length,
+        store.supplierPayments.length,
+      );
       expect(after, before, reason: '$name failed ($e) but changed data (seed $seed)');
       count('$name refused');
     }
@@ -266,7 +298,8 @@ Future<void> runStress(int seed, int ops) async {
         final l = ls[rnd.nextInt(ls.length)];
         final left = store.purchaseReturns.returnableQty(l);
         final q = rnd.nextInt(5) == 0
-            ? left + one // must be refused
+            ? left +
+                  one // must be refused
             : (left <= zero ? one : roundTo(left * d('0.${1 + rnd.nextInt(9)}'), 3));
         await store.purchaseReturns.post(
           PurchaseReturnDraft(b.id)
@@ -310,7 +343,11 @@ Future<void> runStress(int seed, int ops) async {
       }
       for (final it in store.items) {
         expect(fresh.inventory.onHand('${it.id}'), store.inventory.onHand('${it.id}'), reason: 'replay qty seed $seed');
-        expect(fresh.inventory.onHandValue('${it.id}'), store.inventory.onHandValue('${it.id}'), reason: 'replay value seed $seed');
+        expect(
+          fresh.inventory.onHandValue('${it.id}'),
+          store.inventory.onHandValue('${it.id}'),
+          reason: 'replay value seed $seed',
+        );
       }
       fresh.dispose();
     }
@@ -328,7 +365,10 @@ Future<void> runStress(int seed, int ops) async {
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   for (final seed in [1, 7, 42, 2026, 99991, 3, 11, 123, 777, 31415]) {
-    test('stress: 300 random operations, invariants after each (seed $seed)', () => runStress(seed, 300),
-        timeout: const Timeout(Duration(minutes: 5)));
+    test(
+      'stress: 300 random operations, invariants after each (seed $seed)',
+      () => runStress(seed, 300),
+      timeout: const Timeout(Duration(minutes: 5)),
+    );
   }
 }

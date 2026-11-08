@@ -61,7 +61,15 @@ void main() {
 
   test('batches possible counts dough that can be made from its recipe', () async {
     // Dough needs maida 10/0.98 kg, sugar .8, yeast .2, salt .15, oil .5 l, water 4.39 l per batch.
-    await buy({'Maida': '35', 'Sugar': '10', 'Yeast': '1', 'Salt': '5', 'Refined oil': '5', 'Water': '50', 'Bread pouch': '200'});
+    await buy({
+      'Maida': '35',
+      'Sugar': '10',
+      'Yeast': '1',
+      'Salt': '5',
+      'Refined oil': '5',
+      'Water': '50',
+      'Bread pouch': '200',
+    });
     final dough = store.formulaForItem(id('Bread dough'))!;
     final dc = store.capacity(dough)!;
     expect(dc.batches, BigInt.from(3)); // maida 35 / 10.204 = 3.43
@@ -95,17 +103,19 @@ void main() {
         type: MovementType.consumption,
       );
       for (final m in r2.movements) {
-        await db.into(db.stockMovements).insert(
-          StockMovementsCompanion.insert(
-            id: Value(m.seq),
-            itemId: sugar,
-            lotId: Value(m.lotId),
-            type: m.type,
-            qty: m.qty,
-            value: m.value,
-            at: m.at,
-          ),
-        );
+        await db
+            .into(db.stockMovements)
+            .insert(
+              StockMovementsCompanion.insert(
+                id: Value(m.seq),
+                itemId: sugar,
+                lotId: Value(m.lotId),
+                type: m.type,
+                qty: m.qty,
+                value: m.value,
+                at: m.at,
+              ),
+            );
       }
     }
     await settle();

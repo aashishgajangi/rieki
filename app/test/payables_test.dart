@@ -20,10 +20,22 @@ void main() {
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
     await db.saveBusiness(
-      BusinessesCompanion.insert(name: 'N', type: BusinessType.manufacturer, gstScheme: GstScheme.regular, stateCode: '27', packId: 'food'),
+      BusinessesCompanion.insert(
+        name: 'N',
+        type: BusinessType.manufacturer,
+        gstScheme: GstScheme.regular,
+        stateCode: '27',
+        packId: 'food',
+      ),
     );
     maida = await db.saveItem(
-      ItemsCompanion.insert(name: 'Maida', kind: ItemKind.purchased, stockUnit: 'kg', tracking: Tracking.none, gstRate: di(5)),
+      ItemsCompanion.insert(
+        name: 'Maida',
+        kind: ItemKind.purchased,
+        stockUnit: 'kg',
+        tracking: Tracking.none,
+        gstRate: di(5),
+      ),
       const [],
     );
     mill = await db.saveSupplier(SuppliersCompanion.insert(name: 'Mill', openingDue: Value(di(2000))));
@@ -88,7 +100,10 @@ void main() {
     await settle();
     expect(store.payables.outstanding(mill), di(2000));
     await expectLater(store.stock.postPurchase(bill(paid: {})), throwsArgumentError);
-    await expectLater(store.stock.postPurchase(bill(supplier: mill, paid: {PayMode.cash: di(5000)})), throwsArgumentError);
+    await expectLater(
+      store.stock.postPurchase(bill(supplier: mill, paid: {PayMode.cash: di(5000)})),
+      throwsArgumentError,
+    );
     await settle();
     expect(store.purchaseBills.length, 1);
   });
@@ -112,20 +127,28 @@ void main() {
     final f = File('${dir.path}/r.sqlite');
     var d1 = AppDatabase(NativeDatabase(f));
     await d1.saveBusiness(
-      BusinessesCompanion.insert(name: 'N', type: BusinessType.manufacturer, gstScheme: GstScheme.regular, stateCode: '27', packId: 'food'),
-    );
-    final sup = await d1.saveSupplier(SuppliersCompanion.insert(name: 'Old Mill'));
-    await d1.into(d1.purchaseBills).insert(
-      PurchaseBillsCompanion.insert(
-        supplierId: Value(sup),
-        billDate: DateTime(2026, 11, 1),
+      BusinessesCompanion.insert(
+        name: 'N',
+        type: BusinessType.manufacturer,
         gstScheme: GstScheme.regular,
-        taxable: di(1000),
-        gst: di(50),
-        charges: zero,
-        payable: di(1050),
+        stateCode: '27',
+        packId: 'food',
       ),
     );
+    final sup = await d1.saveSupplier(SuppliersCompanion.insert(name: 'Old Mill'));
+    await d1
+        .into(d1.purchaseBills)
+        .insert(
+          PurchaseBillsCompanion.insert(
+            supplierId: Value(sup),
+            billDate: DateTime(2026, 11, 1),
+            gstScheme: GstScheme.regular,
+            taxable: di(1000),
+            gst: di(50),
+            charges: zero,
+            payable: di(1050),
+          ),
+        );
     await d1.customStatement('DROP TABLE supplier_payments');
     await d1.customStatement('ALTER TABLE suppliers DROP COLUMN opening_due');
     await d1.customStatement('PRAGMA user_version = 11');

@@ -19,15 +19,35 @@ void main() {
   Future<void> setUpWith(GstScheme scheme) async {
     db = AppDatabase(NativeDatabase.memory());
     await db.saveBusiness(
-      BusinessesCompanion.insert(name: 'N', type: BusinessType.manufacturer, gstScheme: scheme, stateCode: '27', packId: 'food'),
+      BusinessesCompanion.insert(
+        name: 'N',
+        type: BusinessType.manufacturer,
+        gstScheme: scheme,
+        stateCode: '27',
+        packId: 'food',
+      ),
     );
-    final bag = [ItemConversionsCompanion.insert(itemId: 0, fromQty: one, fromUnit: 'bag', toQty: di(50), toUnit: 'kg')];
+    final bag = [
+      ItemConversionsCompanion.insert(itemId: 0, fromQty: one, fromUnit: 'bag', toQty: di(50), toUnit: 'kg'),
+    ];
     maida = await db.saveItem(
-      ItemsCompanion.insert(name: 'Maida', kind: ItemKind.purchased, stockUnit: 'kg', tracking: Tracking.batch, gstRate: di(5)),
+      ItemsCompanion.insert(
+        name: 'Maida',
+        kind: ItemKind.purchased,
+        stockUnit: 'kg',
+        tracking: Tracking.batch,
+        gstRate: di(5),
+      ),
       bag,
     );
     sugar = await db.saveItem(
-      ItemsCompanion.insert(name: 'Sugar', kind: ItemKind.purchased, stockUnit: 'kg', tracking: Tracking.batch, gstRate: di(5)),
+      ItemsCompanion.insert(
+        name: 'Sugar',
+        kind: ItemKind.purchased,
+        stockUnit: 'kg',
+        tracking: Tracking.batch,
+        gstRate: di(5),
+      ),
       bag,
     );
     supplier = await db.saveSupplier(SuppliersCompanion.insert(name: 'Mill'));
@@ -130,7 +150,13 @@ void main() {
   test('R14 opening stock: known cost, not profit; customer opening dues', () async {
     await setUpWith(GstScheme.regular);
     final ghee = await db.saveItem(
-      ItemsCompanion.insert(name: 'Ghee', kind: ItemKind.purchased, stockUnit: 'kg', tracking: Tracking.batch, gstRate: di(12)),
+      ItemsCompanion.insert(
+        name: 'Ghee',
+        kind: ItemKind.purchased,
+        stockUnit: 'kg',
+        tracking: Tracking.batch,
+        gstRate: di(12),
+      ),
       const [],
     );
     await settle();
@@ -149,9 +175,11 @@ void main() {
     expect(pnl.sales, zero);
     expect(store.nearestExpiry(ghee), DateTime(2027, 3, 1));
 
-    final c = await db.into(db.customers).insert(
-      CustomersCompanion.insert(name: 'Old Dealer', type: CustomerType.business, openingDue: Value(di(4500))),
-    );
+    final c = await db
+        .into(db.customers)
+        .insert(
+          CustomersCompanion.insert(name: 'Old Dealer', type: CustomerType.business, openingDue: Value(di(4500))),
+        );
     await settle();
     expect(store.salesSvc.outstanding(c), di(4500));
   });

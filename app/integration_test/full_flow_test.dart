@@ -13,9 +13,13 @@ import 'package:path_provider/path_provider.dart';
 import 'package:rieki/data/backup_service.dart';
 import 'package:rieki/data/db.dart';
 import 'package:rieki/data/production_service.dart';
+import 'package:rieki/data/reports_service.dart';
 import 'package:rieki/data/stock_service.dart';
 import 'package:rieki/data/store.dart';
+import 'package:rieki/export/accounts_export.dart';
+import 'package:rieki/export/xlsx.dart';
 import 'package:rieki/features/billing/invoice_pdf.dart';
+import 'package:rieki/features/reports/export_screen.dart';
 import 'package:rieki/main.dart';
 import 'package:rieki_core/rieki_core.dart';
 
@@ -27,7 +31,11 @@ void main() {
 
   Future<void> settle(WidgetTester t, [int ms = 600]) async {
     await t.pump(Duration(milliseconds: ms));
-    await t.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 10));
+    await t.pumpAndSettle(
+      const Duration(milliseconds: 100),
+      EnginePhase.sendSemanticsUpdate,
+      const Duration(seconds: 10),
+    );
   }
 
   /// Like a person: close the keyboard, scroll the target into view, tap.
@@ -276,6 +284,24 @@ void main() {
     expect(find.text('Profit & loss'), findsOneWidget);
     expect(find.text('Rent'), findsWidgets);
     expect(find.text('Net loss').evaluate().isNotEmpty || find.text('Net profit').evaluate().isNotEmpty, isTrue);
+
+    // 11a. Export for accountant: screen opens with this month's numbers; both
+    // files build on the device (sharing itself is the phone's own sheet).
+    await tapText(t, 'Export for accountant');
+    await settle(t, 600);
+    await tapFinder(t, find.descendant(of: find.byType(ExportScreen), matching: find.byType(ChoiceChip)).first);
+    await settle(t);
+    expect(find.textContaining('1 invoice'), findsOneWidget);
+    final pres = Period.exportPresets(DateTime.now()).first;
+    final ex = AccountsExport(store, pres);
+    final xlsx = buildXlsx(ex.sheets());
+    expect(String.fromCharCodes(xlsx.sublist(0, 2)), 'PK');
+    final summaryPdf = await buildSummaryPdf(ex);
+    expect(String.fromCharCodes(summaryPdf.sublist(0, 4)), '%PDF');
+    expect(ex.outward.taxable, store.reports.pnl(pres).sales);
+    await t.binding.handlePopRoute(); // back to Reports
+    await settle(t);
+    expect(find.text('Profit & loss'), findsOneWidget);
 
     // 11b. Backup snapshot on the device's own SQLite (test DB only)
     final bk = await BackupService(store.db).snapshotTo(File('${dbFile.path}.backup'));

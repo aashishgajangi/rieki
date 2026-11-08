@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/drift.dart' show Value;
+import 'package:rieki/features/reports/export_screen.dart';
 import 'package:rieki/data/db.dart';
 import 'package:rieki/data/sample_data.dart';
 import 'package:rieki/data/production_service.dart';
@@ -270,6 +271,18 @@ void main() {
     }
     await goTo(tester, 'Reports');
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/18_reports.png'));
+    await tester.tap(find.text('Export for accountant'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    // Default period is last month; pick this month so the sample data shows.
+    await tester.tap(find.descendant(of: find.byType(ExportScreen), matching: find.byType(ChoiceChip)).first);
+    await tester.pump(const Duration(milliseconds: 300));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/18b_export.png'));
+    await tester.pageBack();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 150));
+    }
     await goTo(tester, 'Settings');
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/13_settings.png'));
     await teardown(tester, store);

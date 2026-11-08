@@ -273,3 +273,31 @@ stock out ₹1,523.4375 (50 kg × 30.46875); loss ₹23.4375 (freight share).
   noted "Assumed paid (before payments were tracked)".
 
 Golden R16: bill ₹420 on credit → owe ₹420; pay ₹120 → owe ₹300.
+
+## R17. Export for the accountant
+- One Excel workbook per period (month, GST quarter Apr–Jun/Jul–Sep/Oct–Dec/
+  Jan–Mar, financial year, or chosen dates): Summary, Profit & Loss, Sales,
+  Sale items, Credit notes, Purchases, Debit notes, GST summary, Expenses,
+  Money received, Paid to suppliers, Closing stock. Plus a one-page PDF summary.
+- Every money cell is rounded to paise per row; every total is the sum of the
+  rows shown, so sheets tie out (GST summary = Sales − Credit notes, etc.).
+  Numbers are written as exact decimal text, never via floating point.
+- Cancelled invoices stay in the Sales register with zero amounts and status
+  "Cancelled" (needed for the documents-issued table). Reversed purchase
+  bills are left out.
+- Purchase GST is stored as one exact amount: rounded to paise, then split
+  CGST = half rounded (half away from zero), SGST = rest (₹2.25 → 1.13 + 1.12);
+  inter-state bills → all IGST.
+- ITC claimable = GST on lines marked ITC-eligible, only for regular-scheme
+  businesses; debit notes reverse ITC for their eligible lines.
+- Type of supply: GSTIN → B2B; else inter-state and invoice total above
+  ₹1,00,000 (₹2,50,000 before 1 Aug 2024) → B2CL; else B2CS.
+- HSN summary groups by HSN + stock unit + rate, quantity in stock units,
+  net of returns. GST to pay = output tax − ITC (an estimate; set-off order
+  is the accountant's job).
+- Closing stock = Σ ledger movements up to period end (qty and value at cost).
+
+Golden R17 (app/test/export_test.dart): sales 1,575 (B2B) + 224 (B2CS) +
+1,26,000 (B2CL, IGST 6,000), one cancelled, CN 315 → outward taxable
+1,21,400, tax 6,084. Purchases 3,150 + 930.22 (IGST 41.92, ITC 16.67) + 47.25
+(1.13 + 1.12), DN 315 → ITC 153.92; GST to pay 5,930.08.

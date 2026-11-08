@@ -192,9 +192,9 @@ void main() {
   test('owner channel with commission: bill → saved → reports net of commission', () async {
     await setUpWith(GstScheme.regular);
     expect(store.channels.map((c) => c.name), containsAll(['Counter', 'Dealer / wholesale', 'Online', 'Orders']));
-    final web = await db.into(db.salesChannels).insert(
-      SalesChannelsCompanion.insert(name: 'Website', commissionPct: Value(di(10)), feePerBill: Value(di(5))),
-    );
+    final web = await db
+        .into(db.salesChannels)
+        .insert(SalesChannelsCompanion.insert(name: 'Website', commissionPct: Value(di(10)), feePerBill: Value(di(5))));
     await settle();
     final dr = dealerBill(customer: dealer, paid: di(1260))..channelId = web;
     final p = store.salesSvc.preview(dr);

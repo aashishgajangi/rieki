@@ -10,6 +10,7 @@ import '../../data/store.dart';
 
 pw.ThemeData? _theme;
 
+Future<pw.ThemeData> pdfTheme() async => _fonts();
 Future<pw.ThemeData> _fonts() async => _theme ??= pw.ThemeData.withFont(
   base: pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Regular.ttf')),
   bold: pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Bold.ttf')),

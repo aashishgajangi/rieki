@@ -125,7 +125,9 @@ orders → one bill screen with a **channel** field; tracks credit (udhaar).
   saving a purchase; supplier ledger with running balance; pay supplier;
   cancel payment (never deleted); opening dues; Home "To pay suppliers";
   bills from before v12 marked "assumed paid" so old data owes nothing
-- ⏳ Export for the accountant (sales, purchases, GST summary, P&L — Excel/PDF)
+- ✅ Export for the accountant (Reports → Export for accountant): Excel with
+  12 sheets (registers, GSTR-1/3B-shaped GST summary, HSN, P&L, payments,
+  closing stock) + PDF summary; share on phone, save on desktop
 - ⏳ Tally export (XML)
 - ✅ Stress test extended (supplier returns, opening stock); device E2E covers
   both through the screens
