@@ -96,3 +96,112 @@ class TaxGroups<K extends Comparable<dynamic>> {
 /// accountant's job (set-off order); this is the simple net estimate.
 /// Negative = credit carried forward.
 Rational netGstPayable(Rational outputTax, Rational inputCredit) => outputTax - inputCredit;
+
+/// Bill-wise reference on a party line (Tally "bill allocations").
+enum BillRefType { newRef, against, onAccount }
+
+/// One ledger line of an accounting voucher. Positive = debit, negative = credit.
+class VoucherEntry {
+  final String ledger;
+  Rational amount;
+  final bool isParty;
+  final String? billRef;
+  final BillRefType? billType;
+  VoucherEntry(this.ledger, this.amount, {this.isParty = false, this.billRef, this.billType});
+  bool get isDebit => amount > zero;
+}
+
+/// A double-entry voucher for export to accounting software (docs R18).
+class AccountingVoucher {
+  /// Sales, Purchase, Credit Note, Debit Note, Receipt or Payment.
+  final String type;
+  final DateTime date;
+  final String number;
+  final String id; // stable id, e.g. "sale-12"
+  final String party;
+  final String reference;
+  final String narration;
+  final Map<String, String> extra; // e.g. party GSTIN, place of supply
+  final List<VoucherEntry> entries = [];
+  Rational roundOff = zero;
+
+  AccountingVoucher({
+    required this.type,
+    required this.date,
+    required this.number,
+    required this.id,
+    required this.party,
+    this.reference = '',
+    this.narration = '',
+    this.extra = const {},
+  });
+
+  void debit(String ledger, Rational amount) => entries.add(VoucherEntry(ledger, amount));
+  void credit(String ledger, Rational amount) => entries.add(VoucherEntry(ledger, -amount));
+
+  /// Party line (always first). [amount] positive = party is debited.
+  void partyLine(Rational amount, {String? billRef, BillRefType? billType}) =>
+      entries.insert(0, VoucherEntry(party, amount, isParty: true, billRef: billRef, billType: billType));
+
+  /// Merges lines of the same ledger (first-seen order), rounds each to paise,
+  /// drops zero lines and posts the remaining difference to [roundOffLedger].
+  /// Party lines are kept as given (already in paise).
+  void finish(String roundOffLedger) {
+    final merged = <String, VoucherEntry>{};
+    final out = <VoucherEntry>[];
+    for (final e in entries) {
+      if (e.isParty) {
+        out.add(VoucherEntry(e.ledger, roundMoney(e.amount), isParty: true, billRef: e.billRef, billType: e.billType));
+        continue;
+      }
+      final m = merged[e.ledger];
+      if (m == null) {
+        final c = VoucherEntry(e.ledger, e.amount);
+        merged[e.ledger] = c;
+        out.add(c);
+      } else {
+        m.amount += e.amount;
+      }
+    }
+    for (final e in out) {
+      e.amount = roundMoney(e.amount);
+    }
+    out.removeWhere((e) => !e.isParty && e.amount == zero);
+    final diff = -sumOf(out.map((e) => e.amount));
+    roundOff = diff;
+    if (diff != zero) {
+      final r = out.where((e) => !e.isParty && e.ledger == roundOffLedger).firstOrNull;
+      if (r != null) {
+        r.amount += diff;
+        if (r.amount == zero) out.remove(r);
+      } else {
+        out.add(VoucherEntry(roundOffLedger, diff));
+      }
+    }
+    entries
+      ..clear()
+      ..addAll(out);
+  }
+
+  Rational get debits => sumOf(entries.where((e) => e.amount > zero).map((e) => e.amount));
+  Rational get credits => -sumOf(entries.where((e) => e.amount < zero).map((e) => e.amount));
+  bool get balanced => debits == credits;
+}
+
+/// Fills a ledger-name template: "{rate}" becomes the rate without trailing
+/// zeros ("Sales {rate}%" → "Sales 5%", "Output CGST {rate}%" → "… 2.5%").
+String ledgerName(String template, Rational rate) {
+  if (!template.contains('{rate}')) return template;
+  final s = fixed(roundTo(rate, 3), 3).replaceFirst(RegExp(r'\.?0+$'), '');
+  return template.replaceAll('{rate}', s);
+}
+
+/// Input tax credit on one bill or note: claimable GST grouped by rate, each
+/// group rounded to paise (docs R17). Same figure in Excel and Tally.
+Map<Rational, Rational> claimableByRate(Iterable<(Rational rate, Rational gst)> lines) {
+  final m = <Rational, Rational>{};
+  for (final (r, g) in lines) {
+    m[r] = (m[r] ?? zero) + g;
+  }
+  return {for (final e in m.entries) e.key: roundMoney(e.value)};
+}

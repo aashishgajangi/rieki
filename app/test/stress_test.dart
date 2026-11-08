@@ -8,11 +8,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rieki/data/db.dart';
 import 'package:rieki/data/production_service.dart';
 import 'package:rieki/data/purchase_returns_service.dart';
+import 'package:rieki/data/reports_service.dart';
 import 'package:rieki/data/returns_service.dart';
 import 'package:rieki/data/sales_service.dart';
 import 'package:rieki/data/sample_data.dart';
 import 'package:rieki/data/stock_service.dart';
 import 'package:rieki/data/store.dart';
+import 'package:rieki/export/accounts_export.dart';
+import 'package:rieki/export/tally_export.dart';
+import 'package:rieki/export/xlsx.dart';
 import 'package:rieki_core/rieki_core.dart';
 
 Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 15));
@@ -358,6 +362,40 @@ Future<void> runStress(int seed, int ops) async {
   for (final k in ['purchase ok', 'production ok', 'sale ok', 'return ok', 'supplier return ok']) {
     expect(counts[k] ?? 0, greaterThan(0), reason: '$k never happened (seed $seed)');
   }
+  // 8. Accountant exports over all time: Tally vouchers balance and agree
+  //    with the Excel GST summary (docs R17, R18).
+  final all = Period('all', DateTime(2000), DateTime(2100));
+  final ex = AccountsExport(store, all);
+  final tx = TallyExport(store, all);
+  final vs = tx.vouchers();
+  Rational ledgerTotal(bool Function(String) f) => sumOf([
+    for (final v in vs)
+      for (final e in v.entries.where((e) => !e.isParty && f(e.ledger))) e.amount,
+  ]);
+  for (final v in vs) {
+    expect(v.balanced, isTrue, reason: 'tally ${v.number} unbalanced (seed $seed)');
+    // Invoices and credit notes carry their own round-off; other vouchers only
+    // differ by paise from rounding each ledger line.
+    final expected = switch (v.type) {
+      'Sales' => -store.sales.firstWhere((x) => 'sale-${x.id}' == v.id).roundOff,
+      'Credit Note' => store.creditNotes.firstWhere((x) => 'cn-${x.id}' == v.id).roundOff,
+      _ => null,
+    };
+    if (expected != null) {
+      expect(v.roundOff, expected, reason: 'tally ${v.number} round off (seed $seed)');
+    } else {
+      expect(v.roundOff.abs() <= d('0.1'), isTrue, reason: 'tally ${v.number} round off ${v.roundOff} (seed $seed)');
+    }
+  }
+  expect(-ledgerTotal((l) => l.startsWith('Output')), ex.outward.tax, reason: 'tally output tax (seed $seed)');
+  expect(-ledgerTotal((l) => l == 'Sales'), ex.outward.taxable, reason: 'tally sales (seed $seed)');
+  expect(ledgerTotal((l) => l.startsWith('Input')), ex.inward.itc, reason: 'tally ITC (seed $seed)');
+  expect(ex.byRate.total.tax, ex.outward.tax, reason: 'GST by rate (seed $seed)');
+  expect(ex.byHsn.$1.total.taxable, ex.outward.taxable, reason: 'HSN summary (seed $seed)');
+  expect(ex.byType.total.tax, ex.outward.tax, reason: 'B2B/B2C (seed $seed)');
+  expect(buildXlsx(ex.sheets()).isNotEmpty, isTrue);
+  expect(tx.vouchersXml(), contains('<ENVELOPE>'));
+
   store.dispose();
   await db.close();
 }

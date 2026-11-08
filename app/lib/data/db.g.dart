@@ -131,6 +131,16 @@ class $BusinessesTable extends Businesses with TableInfo<$BusinessesTable, Busin
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
+  static const VerificationMeta _tallyLedgersMeta = const VerificationMeta('tallyLedgers');
+  @override
+  late final GeneratedColumn<String> tallyLedgers = GeneratedColumn<String>(
+    'tally_ledgers',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -146,6 +156,7 @@ class $BusinessesTable extends Businesses with TableInfo<$BusinessesTable, Busin
     email,
     upiId,
     invoiceNote,
+    tallyLedgers,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -195,6 +206,9 @@ class $BusinessesTable extends Businesses with TableInfo<$BusinessesTable, Busin
     if (data.containsKey('invoice_note')) {
       context.handle(_invoiceNoteMeta, invoiceNote.isAcceptableOrUnknown(data['invoice_note']!, _invoiceNoteMeta));
     }
+    if (data.containsKey('tally_ledgers')) {
+      context.handle(_tallyLedgersMeta, tallyLedgers.isAcceptableOrUnknown(data['tally_ledgers']!, _tallyLedgersMeta));
+    }
     return context;
   }
 
@@ -221,6 +235,7 @@ class $BusinessesTable extends Businesses with TableInfo<$BusinessesTable, Busin
       email: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}email'])!,
       upiId: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}upi_id'])!,
       invoiceNote: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}invoice_note'])!,
+      tallyLedgers: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}tally_ledgers'])!,
     );
   }
 
@@ -255,6 +270,9 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
   /// UPI ID for a "scan to pay" QR on invoices, e.g. shop@okicici.
   final String upiId;
   final String invoiceNote;
+
+  /// Ledger names for the Tally export, as JSON (schema v13). Empty = defaults.
+  final String tallyLedgers;
   const BusinessRow({
     required this.id,
     required this.name,
@@ -269,6 +287,7 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     required this.email,
     required this.upiId,
     required this.invoiceNote,
+    required this.tallyLedgers,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -292,6 +311,7 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     map['email'] = Variable<String>(email);
     map['upi_id'] = Variable<String>(upiId);
     map['invoice_note'] = Variable<String>(invoiceNote);
+    map['tally_ledgers'] = Variable<String>(tallyLedgers);
     return map;
   }
 
@@ -310,6 +330,7 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
       email: Value(email),
       upiId: Value(upiId),
       invoiceNote: Value(invoiceNote),
+      tallyLedgers: Value(tallyLedgers),
     );
   }
 
@@ -329,6 +350,7 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
       email: serializer.fromJson<String>(json['email']),
       upiId: serializer.fromJson<String>(json['upiId']),
       invoiceNote: serializer.fromJson<String>(json['invoiceNote']),
+      tallyLedgers: serializer.fromJson<String>(json['tallyLedgers']),
     );
   }
   @override
@@ -348,6 +370,7 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
       'email': serializer.toJson<String>(email),
       'upiId': serializer.toJson<String>(upiId),
       'invoiceNote': serializer.toJson<String>(invoiceNote),
+      'tallyLedgers': serializer.toJson<String>(tallyLedgers),
     };
   }
 
@@ -365,6 +388,7 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     String? email,
     String? upiId,
     String? invoiceNote,
+    String? tallyLedgers,
   }) => BusinessRow(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -379,6 +403,7 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     email: email ?? this.email,
     upiId: upiId ?? this.upiId,
     invoiceNote: invoiceNote ?? this.invoiceNote,
+    tallyLedgers: tallyLedgers ?? this.tallyLedgers,
   );
   BusinessRow copyWithCompanion(BusinessesCompanion data) {
     return BusinessRow(
@@ -395,6 +420,7 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
       email: data.email.present ? data.email.value : this.email,
       upiId: data.upiId.present ? data.upiId.value : this.upiId,
       invoiceNote: data.invoiceNote.present ? data.invoiceNote.value : this.invoiceNote,
+      tallyLedgers: data.tallyLedgers.present ? data.tallyLedgers.value : this.tallyLedgers,
     );
   }
 
@@ -413,7 +439,8 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
           ..write('phone: $phone, ')
           ..write('email: $email, ')
           ..write('upiId: $upiId, ')
-          ..write('invoiceNote: $invoiceNote')
+          ..write('invoiceNote: $invoiceNote, ')
+          ..write('tallyLedgers: $tallyLedgers')
           ..write(')'))
         .toString();
   }
@@ -433,6 +460,7 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     email,
     upiId,
     invoiceNote,
+    tallyLedgers,
   );
   @override
   bool operator ==(Object other) =>
@@ -450,7 +478,8 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
           other.phone == this.phone &&
           other.email == this.email &&
           other.upiId == this.upiId &&
-          other.invoiceNote == this.invoiceNote);
+          other.invoiceNote == this.invoiceNote &&
+          other.tallyLedgers == this.tallyLedgers);
 }
 
 class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
@@ -467,6 +496,7 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
   final Value<String> email;
   final Value<String> upiId;
   final Value<String> invoiceNote;
+  final Value<String> tallyLedgers;
   const BusinessesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -481,6 +511,7 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     this.email = const Value.absent(),
     this.upiId = const Value.absent(),
     this.invoiceNote = const Value.absent(),
+    this.tallyLedgers = const Value.absent(),
   });
   BusinessesCompanion.insert({
     this.id = const Value.absent(),
@@ -496,6 +527,7 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     this.email = const Value.absent(),
     this.upiId = const Value.absent(),
     this.invoiceNote = const Value.absent(),
+    this.tallyLedgers = const Value.absent(),
   }) : name = Value(name),
        type = Value(type),
        gstScheme = Value(gstScheme),
@@ -515,6 +547,7 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     Expression<String>? email,
     Expression<String>? upiId,
     Expression<String>? invoiceNote,
+    Expression<String>? tallyLedgers,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -530,6 +563,7 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
       if (email != null) 'email': email,
       if (upiId != null) 'upi_id': upiId,
       if (invoiceNote != null) 'invoice_note': invoiceNote,
+      if (tallyLedgers != null) 'tally_ledgers': tallyLedgers,
     });
   }
 
@@ -547,6 +581,7 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     Value<String>? email,
     Value<String>? upiId,
     Value<String>? invoiceNote,
+    Value<String>? tallyLedgers,
   }) {
     return BusinessesCompanion(
       id: id ?? this.id,
@@ -562,6 +597,7 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
       email: email ?? this.email,
       upiId: upiId ?? this.upiId,
       invoiceNote: invoiceNote ?? this.invoiceNote,
+      tallyLedgers: tallyLedgers ?? this.tallyLedgers,
     );
   }
 
@@ -607,6 +643,9 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     if (invoiceNote.present) {
       map['invoice_note'] = Variable<String>(invoiceNote.value);
     }
+    if (tallyLedgers.present) {
+      map['tally_ledgers'] = Variable<String>(tallyLedgers.value);
+    }
     return map;
   }
 
@@ -625,7 +664,8 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
           ..write('phone: $phone, ')
           ..write('email: $email, ')
           ..write('upiId: $upiId, ')
-          ..write('invoiceNote: $invoiceNote')
+          ..write('invoiceNote: $invoiceNote, ')
+          ..write('tallyLedgers: $tallyLedgers')
           ..write(')'))
         .toString();
   }
@@ -13422,6 +13462,7 @@ typedef $$BusinessesTableCreateCompanionBuilder = BusinessesCompanion Function({
   Value<String> email,
   Value<String> upiId,
   Value<String> invoiceNote,
+  Value<String> tallyLedgers,
 });
 typedef $$BusinessesTableUpdateCompanionBuilder = BusinessesCompanion Function({
   Value<int> id,
@@ -13437,6 +13478,7 @@ typedef $$BusinessesTableUpdateCompanionBuilder = BusinessesCompanion Function({
   Value<String> email,
   Value<String> upiId,
   Value<String> invoiceNote,
+  Value<String> tallyLedgers,
 });
 
 class $$BusinessesTableFilterComposer extends Composer<_$AppDatabase, $BusinessesTable> {
@@ -13483,6 +13525,9 @@ class $$BusinessesTableFilterComposer extends Composer<_$AppDatabase, $Businesse
 
   ColumnFilters<String> get invoiceNote =>
       $composableBuilder(column: $table.invoiceNote, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get tallyLedgers =>
+      $composableBuilder(column: $table.tallyLedgers, builder: (column) => ColumnFilters(column));
 }
 
 class $$BusinessesTableOrderingComposer extends Composer<_$AppDatabase, $BusinessesTable> {
@@ -13530,6 +13575,9 @@ class $$BusinessesTableOrderingComposer extends Composer<_$AppDatabase, $Busines
 
   ColumnOrderings<String> get invoiceNote =>
       $composableBuilder(column: $table.invoiceNote, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get tallyLedgers =>
+      $composableBuilder(column: $table.tallyLedgers, builder: (column) => ColumnOrderings(column));
 }
 
 class $$BusinessesTableAnnotationComposer extends Composer<_$AppDatabase, $BusinessesTable> {
@@ -13568,6 +13616,9 @@ class $$BusinessesTableAnnotationComposer extends Composer<_$AppDatabase, $Busin
 
   GeneratedColumn<String> get invoiceNote =>
       $composableBuilder(column: $table.invoiceNote, builder: (column) => column);
+
+  GeneratedColumn<String> get tallyLedgers =>
+      $composableBuilder(column: $table.tallyLedgers, builder: (column) => column);
 }
 
 class $$BusinessesTableTableManager
@@ -13608,6 +13659,7 @@ class $$BusinessesTableTableManager
                 Value<String> email = const Value.absent(),
                 Value<String> upiId = const Value.absent(),
                 Value<String> invoiceNote = const Value.absent(),
+                Value<String> tallyLedgers = const Value.absent(),
               }) => BusinessesCompanion(
                 id: id,
                 name: name,
@@ -13622,6 +13674,7 @@ class $$BusinessesTableTableManager
                 email: email,
                 upiId: upiId,
                 invoiceNote: invoiceNote,
+                tallyLedgers: tallyLedgers,
               ),
           createCompanionCallback:
               ({
@@ -13638,6 +13691,7 @@ class $$BusinessesTableTableManager
                 Value<String> email = const Value.absent(),
                 Value<String> upiId = const Value.absent(),
                 Value<String> invoiceNote = const Value.absent(),
+                Value<String> tallyLedgers = const Value.absent(),
               }) => BusinessesCompanion.insert(
                 id: id,
                 name: name,
@@ -13652,6 +13706,7 @@ class $$BusinessesTableTableManager
                 email: email,
                 upiId: upiId,
                 invoiceNote: invoiceNote,
+                tallyLedgers: tallyLedgers,
               ),
           withReferenceMapper: (p0) => p0
               .map(

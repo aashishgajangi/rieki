@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -12,6 +13,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../data/reports_service.dart';
 import '../../data/store.dart';
 import '../../export/accounts_export.dart';
+import '../../export/tally_export.dart';
 import '../../export/xlsx.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
@@ -145,6 +147,29 @@ class _ExportScreenState extends State<ExportScreen> {
             icon: const Icon(Icons.picture_as_pdf_outlined),
             label: const Text('PDF summary'),
           ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: busy ? null : _sendTally,
+                  icon: const Icon(Icons.account_tree_outlined),
+                  label: const Text('Tally files (.xml)'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Ledger names for Tally',
+                onPressed: busy ? null : _editLedgers,
+                icon: const Icon(Icons.tune),
+              ),
+              IconButton(
+                tooltip: 'How to import into Tally',
+                onPressed: () => showHelp(context, 'Import into Tally', tallyHelp),
+                icon: const Icon(Icons.help_outline),
+              ),
+            ],
+          ),
           const SizedBox(height: 12),
           Text(
             'Opens in Excel, Google Sheets or LibreOffice. Amounts are in ₹, rounded to paise; '
@@ -172,6 +197,99 @@ class _ExportScreenState extends State<ExportScreen> {
     setState(() => custom = Period('Custom', s, e));
   }
 
+  Future<void> _sendTally() async {
+    final store = AppScope.read(context);
+    final p = custom ?? Period.exportPresets(DateTime.now())[index];
+    final x = TallyExport(store, p);
+    setState(() => busy = true);
+    try {
+      final biz = store.business?.name ?? 'Rieki';
+      final vs = x.vouchers();
+      if (vs.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Nothing to export in this period')));
+        return;
+      }
+      final saved = await deliverFiles(
+        [
+          (exportFileName(biz, p, 'xml', kind: 'tally_1_ledgers'), utf8Bytes(x.mastersXml()), 'application/xml'),
+          (exportFileName(biz, p, 'xml', kind: 'tally_2_vouchers'), utf8Bytes(x.vouchersXml()), 'application/xml'),
+        ],
+        text:
+            '$biz — Tally import for ${AccountsExport(store, p).periodText} (${vs.length} vouchers). '
+            'Import the ledgers file first, then the vouchers.',
+      );
+      if (saved != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Saved 2 files in $saved')));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Export failed: $e')));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _editLedgers() async {
+    final store = AppScope.read(context);
+    final cur = TallyLedgers.parse(store.business?.tallyLedgers ?? '');
+    final ctl = {for (final k in TallyLedgers.defaults.keys) k: TextEditingController(text: cur[k])};
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Ledger names for Tally'),
+        content: SizedBox(
+          width: 460,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Use the same names as in your accountant\'s Tally. '
+                  'Write {rate} for one ledger per GST rate, e.g. "Sales {rate}%" becomes "Sales 5%".',
+                ),
+                const SizedBox(height: 8),
+                for (final k in TallyLedgers.defaults.keys)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: TextField(
+                      key: ValueKey('ledger-$k'),
+                      controller: ctl[k],
+                      decoration: InputDecoration(
+                        labelText: TallyLedgers.labels[k],
+                        hintText: TallyLedgers.defaults[k],
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              for (final k in ctl.keys) {
+                ctl[k]!.text = TallyLedgers.defaults[k]!;
+              }
+            },
+            child: const Text('Reset'),
+          ),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await store.db.saveTallyLedgers(TallyLedgers({for (final e in ctl.entries) e.key: e.value.text}).toJson());
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ledger names saved')));
+      }
+    }
+    for (final c in ctl.values) {
+      c.dispose();
+    }
+  }
+
   Future<void> _send({required bool xlsx}) async {
     final store = AppScope.read(context);
     final p = custom ?? Period.exportPresets(DateTime.now())[index];
@@ -197,10 +315,59 @@ class _ExportScreenState extends State<ExportScreen> {
   }
 }
 
-String exportFileName(String business, Period p, String ext) {
+const tallyHelp = [
+  ('Two files', 'Ledgers (masters) and vouchers. Import the ledgers file first, then the vouchers file.'),
+  (
+    'In TallyPrime',
+    'Open the company > Import > Masters > choose the ledgers file. '
+        'If asked what to do with ledgers that already exist, choose to ignore duplicates. '
+        'Then Import > Transactions > choose the vouchers file.',
+  ),
+  (
+    'Ledger names',
+    'Use the ledger names button (next to Tally files) to match your accountant\'s ledger names (for example "Sales 5%" — '
+        'write "Sales {rate}%" for one ledger per GST rate).',
+  ),
+  (
+    'Import each period once',
+    'Importing the same period twice can create duplicate entries. Try the first import in a '
+        'test company if your accountant prefers.',
+  ),
+  (
+    'What is included',
+    'Sales, credit notes, purchases, debit notes, money received, payments to suppliers and '
+        'expenses — each one balanced, with bill-wise references. Stock items and opening '
+        'balances are not included.',
+  ),
+];
+
+String exportFileName(String business, Period p, String ext, {String kind = 'accounts'}) {
   String d(DateTime x) => '${x.year}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
   final safe = business.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '');
-  return '${safe.isEmpty ? 'Rieki' : safe}_accounts_${d(p.start)}_to_${d(p.end.subtract(const Duration(days: 1)))}.$ext';
+  return '${safe.isEmpty ? 'Rieki' : safe}_${kind}_${d(p.start)}_to_${d(p.end.subtract(const Duration(days: 1)))}.$ext';
+}
+
+/// Several files at once. Phones: one share sheet. Desktop: pick a folder.
+/// Returns the folder on desktop, null otherwise.
+Future<String?> deliverFiles(List<(String name, Uint8List bytes, String mime)> files, {String? text}) async {
+  if (Platform.isAndroid || Platform.isIOS) {
+    final dir = Directory('${(await getTemporaryDirectory()).path}/exports');
+    await dir.create(recursive: true);
+    final xs = <XFile>[];
+    for (final (name, bytes, mime) in files) {
+      final f = File('${dir.path}/$name');
+      await f.writeAsBytes(bytes, flush: true);
+      xs.add(XFile(f.path, mimeType: mime));
+    }
+    await SharePlus.instance.share(ShareParams(files: xs, text: text));
+    return null;
+  }
+  final folder = await getDirectoryPath(confirmButtonText: 'Save here');
+  if (folder == null) return null;
+  for (final (name, bytes, _) in files) {
+    await File('$folder${Platform.pathSeparator}$name').writeAsBytes(bytes, flush: true);
+  }
+  return folder;
 }
 
 /// Phones: share sheet (WhatsApp, email, Drive…). Desktop: "Save as" dialog.
@@ -230,6 +397,8 @@ Future<String?> deliverFile(Uint8List bytes, String name, String mime, {String? 
   await File(loc.path).writeAsBytes(bytes, flush: true);
   return loc.path;
 }
+
+Uint8List utf8Bytes(String s) => Uint8List.fromList(utf8.encode(s));
 
 /// One-page PDF: P&L and GST summary for the period.
 Future<Uint8List> buildSummaryPdf(AccountsExport x, {pw.ThemeData? theme}) async {

@@ -73,16 +73,13 @@ class AccountsExport {
     final gst = roundMoney(b.gst);
     final (c, s) = b.interState ? (zero, zero) : splitCgstSgst(gst);
     final eligible = regular
-        ? sumOf(store.purchaseLines.where((l) => l.billId == b.id && l.itcEligible).map((l) => l.gst))
+        ? sumOf(
+            claimableByRate([
+              for (final l in store.purchaseLines.where((l) => l.billId == b.id && l.itcEligible)) (l.gstRate, l.gst),
+            ]).values,
+          )
         : zero;
-    return (
-      taxable: roundMoney(b.taxable),
-      cgst: c,
-      sgst: s,
-      igst: b.interState ? gst : zero,
-      gst: gst,
-      itc: minR(roundMoney(eligible), gst),
-    );
+    return (taxable: roundMoney(b.taxable), cgst: c, sgst: s, igst: b.interState ? gst : zero, gst: gst, itc: eligible);
   }
 
   ({Rational taxable, Rational cgst, Rational sgst, Rational igst, Rational gst, Rational itc}) debitTax(
@@ -93,20 +90,14 @@ class AccountsExport {
     final (c, s) = inter ? (zero, zero) : splitCgstSgst(gst);
     final eligible = regular
         ? sumOf(
-            store.debitNoteLines
-                .where((l) => l.noteId == n.id)
-                .where((l) => store.purchaseLines.where((p) => p.id == l.billLineId).firstOrNull?.itcEligible ?? true)
-                .map((l) => l.gst),
+            claimableByRate([
+              for (final l in store.debitNoteLines.where((l) => l.noteId == n.id))
+                if (store.purchaseLines.where((p) => p.id == l.billLineId).firstOrNull case final p?)
+                  if (p.itcEligible) (p.gstRate, l.gst),
+            ]).values,
           )
         : zero;
-    return (
-      taxable: roundMoney(n.taxable),
-      cgst: c,
-      sgst: s,
-      igst: inter ? gst : zero,
-      gst: gst,
-      itc: minR(roundMoney(eligible), gst),
-    );
+    return (taxable: roundMoney(n.taxable), cgst: c, sgst: s, igst: inter ? gst : zero, gst: gst, itc: eligible);
   }
 
   // ---- totals shared by Summary, PDF and tests ----

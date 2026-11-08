@@ -50,6 +50,7 @@ dependencies:
   archive: ^4.0.0
 
 dev_dependencies:
+  xml: ^7.0.0
   flutter_test:
     sdk: flutter
   integration_test:

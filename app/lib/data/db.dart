@@ -39,6 +39,9 @@ class Businesses extends Table {
   TextColumn get upiId => text().withDefault(const Constant(''))();
   TextColumn get invoiceNote => text().withDefault(const Constant(''))();
 
+  /// Ledger names for the Tally export, as JSON (schema v13). Empty = defaults.
+  TextColumn get tallyLedgers => text().withDefault(const Constant(''))();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -549,7 +552,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
   /// add a column only if it is not there yet.
@@ -575,6 +578,9 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
+      }
+      if (from < 13) {
+        await _addColumnIfMissing(m, businesses, businesses.tallyLedgers);
       }
       if (from < 12) {
         await m.createTable(supplierPayments);
@@ -662,6 +668,9 @@ class AppDatabase extends _$AppDatabase {
 
   // ---------- business ----------
   Stream<BusinessRow?> watchBusiness() => (select(businesses)..where((b) => b.id.equals(1))).watchSingleOrNull();
+
+  Future<void> saveTallyLedgers(String json) =>
+      (update(businesses)..where((b) => b.id.equals(1))).write(BusinessesCompanion(tallyLedgers: Value(json)));
 
   Future<void> saveBusiness(BusinessesCompanion b) =>
       into(businesses).insertOnConflictUpdate(b.copyWith(id: const Value(1)));

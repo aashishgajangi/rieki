@@ -17,6 +17,7 @@ import 'package:rieki/data/reports_service.dart';
 import 'package:rieki/data/stock_service.dart';
 import 'package:rieki/data/store.dart';
 import 'package:rieki/export/accounts_export.dart';
+import 'package:rieki/export/tally_export.dart';
 import 'package:rieki/export/xlsx.dart';
 import 'package:rieki/features/billing/invoice_pdf.dart';
 import 'package:rieki/features/reports/export_screen.dart';
@@ -299,6 +300,15 @@ void main() {
     final summaryPdf = await buildSummaryPdf(ex);
     expect(String.fromCharCodes(summaryPdf.sublist(0, 4)), '%PDF');
     expect(ex.outward.taxable, store.reports.pnl(pres).sales);
+    final tally = TallyExport(store, pres);
+    expect(tally.vouchers(), isNotEmpty);
+    expect(tally.vouchers().every((v) => v.balanced), isTrue);
+    expect(tally.vouchersXml(), contains('<VOUCHERTYPENAME>Sales</VOUCHERTYPENAME>'));
+    await tapFinder(t, find.byTooltip('Ledger names for Tally'));
+    await settle(t);
+    expect(find.text('Ledger names for Tally'), findsOneWidget);
+    await tapText(t, 'Cancel');
+    await settle(t);
     await t.binding.handlePopRoute(); // back to Reports
     await settle(t);
     expect(find.text('Profit & loss'), findsOneWidget);

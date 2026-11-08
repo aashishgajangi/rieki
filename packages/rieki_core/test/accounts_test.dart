@@ -48,4 +48,43 @@ void main() {
       expect(netGstPayable(di(100), di(320)), di(-220));
     });
   });
+
+  group('R18 vouchers', () {
+    test('merges ledgers, rounds to paise, balances with round off', () {
+      final v = AccountingVoucher(type: 'Sales', date: DateTime(2026, 11, 7), number: 'INV/1', id: 'sale-1', party: 'Shree')
+        ..partyLine(d('47'), billRef: 'INV/1', billType: BillRefType.newRef);
+      v.credit('Sales', d('15'));
+      v.credit('Sales', d('30'));
+      v.credit('Output CGST', d('1.13'));
+      v.credit('Output SGST', d('1.13'));
+      v.credit('Output IGST', zero);
+      v.finish('Round Off');
+      expect([for (final e in v.entries) e.ledger], ['Shree', 'Sales', 'Output CGST', 'Output SGST', 'Round Off']);
+      expect(v.entries.last.amount, d('0.26')); // debit: 47.26 rounded down to 47
+      expect(v.roundOff, d('0.26'));
+      expect(v.balanced, isTrue);
+      expect(v.debits, d('47.26'));
+    });
+
+    test('exact purchase values round per ledger; difference goes to round off', () {
+      final v = AccountingVoucher(type: 'Purchase', date: DateTime(2026, 11, 7), number: 'B1', id: 'bill-1', party: 'Mill')
+        ..partyLine(-d('880.22'));
+      v.debit('Purchase', d('333.3'));
+      v.debit('Purchase', d('505') + d('25.25')); // GST not claimable joins cost
+      v.debit('Input IGST', d('16.665'));
+      v.finish('Round Off');
+      expect(v.entries.firstWhere((e) => e.ledger == 'Purchase').amount, d('863.55'));
+      expect(v.entries.firstWhere((e) => e.ledger == 'Input IGST').amount, d('16.67'));
+      expect(v.entries.any((e) => e.ledger == 'Round Off'), isFalse); // 863.55 + 16.67 = 880.22
+      expect(v.balanced, isTrue);
+    });
+
+    test('ledger name templates', () {
+      expect(ledgerName('Sales', di(5)), 'Sales');
+      expect(ledgerName('Sales {rate}%', di(5)), 'Sales 5%');
+      expect(ledgerName('Output CGST {rate}%', d('2.5')), 'Output CGST 2.5%');
+      expect(ledgerName('Output CGST {rate}%', d('0.125')), 'Output CGST 0.125%');
+      expect(ledgerName('GST {rate}', zero), 'GST 0');
+    });
+  });
 }

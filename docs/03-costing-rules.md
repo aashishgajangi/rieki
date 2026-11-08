@@ -289,7 +289,9 @@ Golden R16: bill ₹420 on credit → owe ₹420; pay ₹120 → owe ₹300.
   CGST = half rounded (half away from zero), SGST = rest (₹2.25 → 1.13 + 1.12);
   inter-state bills → all IGST.
 - ITC claimable = GST on lines marked ITC-eligible, only for regular-scheme
-  businesses; debit notes reverse ITC for their eligible lines.
+  businesses, grouped by GST rate within each bill and each group rounded to
+  paise; debit notes reverse ITC for their eligible lines the same way.
+  (Same figure in Excel and Tally.)
 - Type of supply: GSTIN → B2B; else inter-state and invoice total above
   ₹1,00,000 (₹2,50,000 before 1 Aug 2024) → B2CL; else B2CS.
 - HSN summary groups by HSN + stock unit + rate, quantity in stock units,
@@ -301,3 +303,34 @@ Golden R17 (app/test/export_test.dart): sales 1,575 (B2B) + 224 (B2CS) +
 1,26,000 (B2CL, IGST 6,000), one cancelled, CN 315 → outward taxable
 1,21,400, tax 6,084. Purchases 3,150 + 930.22 (IGST 41.92, ITC 16.67) + 47.25
 (1.13 + 1.12), DN 315 → ITC 153.92; GST to pay 5,930.08.
+
+## R18. Tally export (XML)
+- Two files per period: ledgers (masters) and vouchers; import ledgers first.
+  Accounting vouchers only (no stock items, no opening balances).
+- Vouchers: Sales (cancelled invoices left out), Credit Note, Purchase
+  (reversed bills left out), Debit Note, Receipt (money received; supplier
+  refund on a "refund" debit note, into Cash), Payment (to suppliers, refunds
+  on credit notes, expenses and investments).
+- Each voucher: party line first; other lines merged by ledger and rounded to
+  paise; any difference goes to Round Off, so every voucher balances exactly.
+  Sales / credit note round-off equals the document's own round-off.
+- Purchase lines: claimable GST (R17) to Input CGST/SGST (split per R17) or
+  Input IGST; non-claimable GST is added to the Purchase ledger; charges to
+  "Freight Inward".
+- Tally signs: debit = ISDEEMEDPOSITIVE Yes with a negative AMOUNT; credit =
+  No with a positive AMOUNT. Bill-wise references: New Ref on sales/purchases,
+  Agst Ref on returns and payments against a bill, On Account otherwise.
+  Walk-in customers ("Cash Sales") and supplier-less purchases ("Cash
+  Purchases") are not bill-wise.
+- Ledger names are owner-editable (Businesses.tallyLedgers, schema v13);
+  "{rate}" in a name gives one ledger per GST rate (CGST/SGST use half the
+  rate). A customer and supplier with the same name get separate ledgers
+  ("Name (supplier)").
+- Not exported: channel commissions (no document), stock movements, opening
+  dues. Importing the same period twice can duplicate vouchers.
+
+Golden R18 (app/test/export_test.dart): the R17 month gives Sales voucher
+Shree Sweets Dr 1,575 / Sales Cr 1,500 / Output CGST Cr 37.50 / SGST Cr
+37.50; Surat Oils purchase Cr 930.22 / Purchase Dr 863.55 / Input IGST Dr
+16.67 / Freight Dr 50; Output tax ledgers total 6,084 and Input 153.92 =
+the Excel GST summary.

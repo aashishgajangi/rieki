@@ -128,7 +128,9 @@ orders → one bill screen with a **channel** field; tracks credit (udhaar).
 - ✅ Export for the accountant (Reports → Export for accountant): Excel with
   12 sheets (registers, GSTR-1/3B-shaped GST summary, HSN, P&L, payments,
   closing stock) + PDF summary; share on phone, save on desktop
-- ⏳ Tally export (XML)
+- ✅ Tally export (XML, schema v13): ledgers + vouchers files, balanced
+  vouchers with bill-wise refs, owner-editable ledger names ({rate} per-rate)
+- ⏳ Edit bills safely (reverse + re-enter, keeping numbers)
 - ✅ Stress test extended (supplier returns, opening stock); device E2E covers
   both through the screens
 

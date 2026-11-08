@@ -14,9 +14,11 @@ import 'package:rieki/data/sales_service.dart';
 import 'package:rieki/data/stock_service.dart';
 import 'package:rieki/data/store.dart';
 import 'package:rieki/export/accounts_export.dart';
+import 'package:rieki/export/tally_export.dart';
 import 'package:rieki/export/xlsx.dart';
 import 'package:rieki/features/reports/export_screen.dart';
 import 'package:rieki_core/rieki_core.dart';
+import 'package:xml/xml.dart';
 
 Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 40));
 
@@ -183,7 +185,7 @@ void main() {
       return id;
     }
 
-    test('registers, GST summary and P&L tie out (hand-checked numbers)', () async {
+    Future<({SaleRow s1, SaleRow s3, SaleRow s4, int p1, int p4})> scenario() async {
       // Before the period: left out.
       await sell(ladoo, 1, 15, 5, date: period.start.subtract(const Duration(days: 15)));
       // S1 B2B: 100 × 15 @5% → 1,500 + 37.50 + 37.50 = 1,575
@@ -246,6 +248,12 @@ void main() {
             ),
           );
       await settle();
+
+      return (s1: s1, s3: s3, s4: s4, p1: p1, p4: p4);
+    }
+
+    test('registers, GST summary and P&L tie out (hand-checked numbers)', () async {
+      final (:s1, :s3, :s4, :p1, :p4) = await scenario();
 
       final x = AccountsExport(store, period);
       expect(x.salesAll.length, 4);
@@ -360,6 +368,169 @@ void main() {
         expect(RegExp(r'<v>[^<]*[eE][^<]*</v>').hasMatch(s), isFalse, reason: f.name); // no float notation
         expect(s, isNot(contains('NaN')));
       }
+    });
+
+    test('R18 Tally: every voucher balances and ties to the GST summary', () async {
+      final (:s1, :s3, :s4, :p1, :p4) = await scenario();
+      // A supplier with a customer's name gets its own Tally ledger.
+      final twin = await db.saveSupplier(SuppliersCompanion.insert(name: 'Shree Sweets'));
+      await settle();
+      final x = TallyExport(store, period);
+      final vs = x.vouchers();
+      for (final v in vs) {
+        expect(v.balanced, isTrue, reason: v.number);
+        expect(v.entries.every((e) => e.amount == roundMoney(e.amount)), isTrue, reason: v.number);
+      }
+      final byType = <String, int>{};
+      for (final v in vs) {
+        byType[v.type] = (byType[v.type] ?? 0) + 1;
+      }
+      expect(byType['Sales'], 3); // cancelled invoice left out
+      expect(byType['Credit Note'], 1);
+      expect(byType['Purchase'], 3); // reversed bill left out
+      expect(byType['Debit Note'], 1);
+      expect(vs.any((v) => v.number == s4.invoiceNo), isFalse);
+      final salesNos = [for (final v in vs.where((v) => v.type == 'Sales')) v.number];
+      expect(salesNos, [...salesNos]..sort()); // same-day vouchers keep their order
+      expect(vs.any((v) => v.id == 'bill-$p4'), isFalse);
+
+      Map<String, Rational> lines(AccountingVoucher v) => {for (final e in v.entries) e.ledger: e.amount};
+      final v1 = vs.firstWhere((v) => v.number == s1.invoiceNo);
+      expect(lines(v1), {
+        'Shree Sweets': di(1575),
+        'Sales': di(-1500),
+        'Output CGST': d('-37.5'),
+        'Output SGST': d('-37.5'),
+      });
+      expect(v1.entries.first.billType, BillRefType.newRef);
+      final v3 = vs.firstWhere((v) => v.number == s3.invoiceNo);
+      expect(lines(v3), {'Delhi Caterer': di(126000), 'Sales': di(-120000), 'Output IGST': di(-6000)});
+      expect(v3.extra['PLACEOFSUPPLY'], 'Delhi');
+      final cn = vs.firstWhere((v) => v.type == 'Credit Note');
+      expect(lines(cn), {'Shree Sweets': di(-315), 'Sales': di(300), 'Output CGST': d('7.5'), 'Output SGST': d('7.5')});
+      expect((cn.entries.first.billType, cn.entries.first.billRef), (BillRefType.against, s1.invoiceNo));
+      final pb2 = vs.firstWhere((v) => v.type == 'Purchase' && v.party == 'Surat Oils');
+      expect(lines(pb2), {
+        'Surat Oils': d('-930.22'),
+        'Purchase': d('863.55'), // 333.30 + 505 + 25.25 (oil GST is not claimable → cost)
+        'Input IGST': d('16.67'),
+        'Freight Inward': di(50),
+      });
+      final pb3 = vs.firstWhere((v) => v.type == 'Purchase' && v.entries.first.amount == d('-47.25'));
+      expect(lines(pb3)['Input CGST'], d('1.13'));
+      expect(lines(pb3)['Input SGST'], d('1.12'));
+      final dn = vs.firstWhere((v) => v.type == 'Debit Note');
+      expect(lines(dn), {'Mill': di(315), 'Purchase': di(-300), 'Input CGST': d('-7.5'), 'Input SGST': d('-7.5')});
+      expect(vs.where((v) => v.type == 'Receipt' && v.id.startsWith('dnref')), isEmpty); // adjusted, not refunded
+      expect(vs.where((v) => v.id.startsWith('exp-')).length, 2);
+
+      // Ledger totals = the Excel GST summary
+      Rational total(String ledger) => sumOf([for (final v in vs) lines(v)[ledger] ?? zero]);
+      final ex = AccountsExport(store, period);
+      expect(-(total('Output CGST') + total('Output SGST') + total('Output IGST')), ex.outward.tax);
+      expect(total('Input CGST') + total('Input SGST') + total('Input IGST'), ex.inward.itc);
+      expect(-total('Sales'), ex.outward.taxable);
+
+      // Party names unique across customers and suppliers
+      final ms = x.masters();
+      expect(ms.where((m) => m.name == 'Shree Sweets').single.parent, 'Sundry Debtors');
+      expect(x.supplierLedger(twin), 'Shree Sweets (supplier)');
+      expect(ms.firstWhere((m) => m.name == 'Output CGST').dutyHead, 'Central Tax');
+      expect(ms.firstWhere((m) => m.name == 'Delhi Caterer').registration, 'Consumer');
+      expect(ms.firstWhere((m) => m.name == 'Shree Sweets').gstin, startsWith('27AAAAA'));
+
+      // XML: well-formed; Tally signs (debit = Yes + negative); each voucher sums to zero
+      final doc = XmlDocument.parse(x.vouchersXml());
+      final vx = doc.findAllElements('VOUCHER').toList();
+      expect(vx.length, vs.length);
+      for (final v in vx) {
+        var sum = zero;
+        for (final e in v.findElements('ALLLEDGERENTRIES.LIST')) {
+          final a = d(e.getElement('AMOUNT')!.innerText);
+          expect(e.getElement('ISDEEMEDPOSITIVE')!.innerText, a < zero ? 'Yes' : 'No');
+          sum += a;
+          final alloc = e.getElement('BILLALLOCATIONS.LIST');
+          if (alloc != null) expect(d(alloc.getElement('AMOUNT')!.innerText), a);
+        }
+        expect(sum, zero, reason: v.getElement('VOUCHERNUMBER')!.innerText);
+        expect(v.getElement('DATE')!.innerText, matches(RegExp(r'^\d{8}$')));
+      }
+      final dumpTo = Platform.environment['RIEKI_EXPORT_DUMP'];
+      if (dumpTo != null) {
+        File(dumpTo.replaceAll('.xlsx', '_tally_1_ledgers.xml')).writeAsStringSync(x.mastersXml());
+        File(dumpTo.replaceAll('.xlsx', '_tally_2_vouchers.xml')).writeAsStringSync(x.vouchersXml());
+      }
+      final m = XmlDocument.parse(x.mastersXml());
+      expect(m.findAllElements('LEDGER').length, x.masters().length);
+      expect(m.findAllElements('REPORTNAME').single.innerText, 'All Masters');
+
+      // Per-rate ledger names from the owner's settings, saved with the business
+      await db.saveTallyLedgers(
+        TallyLedgers({'sales': 'Sales {rate}%', 'outCgst': 'Output CGST {rate}%', 'cash': 'Cash'}).toJson(),
+      );
+      await settle();
+      expect(store.business!.tallyLedgers, '{"sales":"Sales {rate}%","outCgst":"Output CGST {rate}%"}');
+      final y = TallyExport(store, period);
+      final y1 = y.vouchers().firstWhere((v) => v.number == s1.invoiceNo);
+      expect(lines(y1).keys, containsAll(['Sales 5%', 'Output CGST 2.5%', 'Output SGST']));
+      expect(y.vouchers().every((v) => v.balanced), isTrue);
+      expect(TallyLedgers.parse('not json')['sales'], 'Sales');
+      expect(TallyLedgers.parse('{"sales":"  "}')['sales'], 'Sales');
+    });
+
+    test('Tally: refunds and walk-in customers', () async {
+      final s = await sell(ladoo, 4, 15, 5); // walk-in, 60 + 1.50 + 1.50 = 63
+      final l = store.saleLines.firstWhere((x) => x.saleId == s.id);
+      await store.returns.post(
+        ReturnDraft(s.id)
+          ..refundMode = PayMode.upi
+          ..lines[l.id] = (ReturnLineDraft(l.id)..qty = di(1)),
+      );
+      await settle();
+      final vs = TallyExport(store, period).vouchers();
+      for (final v in vs) {
+        expect(v.balanced, isTrue, reason: v.number);
+      }
+      final sale = vs.firstWhere((v) => v.type == 'Sales');
+      expect(sale.party, 'Cash Sales');
+      expect(sale.entries.first.billType, isNull); // walk-in ledger is not bill-wise
+      final refund = vs.firstWhere((v) => v.id.startsWith('cnref'));
+      // 1 of 4: 15 + 0.38 + 0.38 = 15.76 → credit note total rounds to ₹16, like invoices
+      expect(refund.entries.map((e) => (e.ledger, e.amount)), [('Cash Sales', di(16)), ('Bank', di(-16))]);
+      // walk-in ledger nets to zero: sale − receipt − return + refund
+      final net = sumOf([
+        for (final v in vs)
+          for (final e in v.entries.where((e) => e.ledger == 'Cash Sales')) e.amount,
+      ]);
+      expect(net, zero);
+    });
+
+    test('v12 → v13: Tally ledger names column added', () async {
+      final dir = Directory.systemTemp.createTempSync('rieki_v13');
+      final f = File('${dir.path}/r.sqlite');
+      var d1 = AppDatabase(NativeDatabase(f));
+      await d1.saveBusiness(
+        BusinessesCompanion.insert(
+          name: 'N',
+          type: BusinessType.manufacturer,
+          gstScheme: GstScheme.regular,
+          stateCode: '27',
+          packId: 'food',
+        ),
+      );
+      await d1.customStatement('ALTER TABLE businesses DROP COLUMN tally_ledgers');
+      await d1.customStatement('PRAGMA user_version = 12');
+      await d1.close();
+      d1 = AppDatabase(NativeDatabase(f));
+      final s2 = RiekiStore(d1);
+      while (!s2.ready) {
+        await settle();
+      }
+      expect(s2.business!.tallyLedgers, '');
+      expect(s2.business!.name, 'N');
+      s2.dispose();
+      await d1.close();
+      dir.deleteSync(recursive: true);
     });
 
     test('composition / unregistered: no input tax credit', () async {

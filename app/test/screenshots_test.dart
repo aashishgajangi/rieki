@@ -279,6 +279,15 @@ void main() {
     await tester.tap(find.descendant(of: find.byType(ExportScreen), matching: find.byType(ChoiceChip)).first);
     await tester.pump(const Duration(milliseconds: 300));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/18b_export.png'));
+    await tester.tap(find.byTooltip('Ledger names for Tally'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/18c_tally_ledgers.png'));
+    await tester.tap(find.text('Cancel'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     await tester.pageBack();
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 150));
