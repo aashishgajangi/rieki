@@ -176,3 +176,14 @@ honest buying cheap and easy rather than add online checks.
 6. Pro plan: licence + Play Billing, after beta feedback on what goes in Pro.
 7. Microsoft Store, Linux .deb.
 8. Hindi/Marathi; Apple.
+
+## Wi-Fi sync and the internet permission (decided 2026-11-09)
+
+Android needs the INTERNET permission for any socket, even on the local
+Wi-Fi. Decision: add it back for sync, and enforce **local network only in
+code** — Rieki refuses any address outside private ranges (10/8, 172.16/12,
+192.168/16, 169.254/16, IPv6 fc00::/7 and fe80::/10), does no DNS lookups and
+never contacts a server. Public promise becomes: "Rieki only talks to your
+own devices on your Wi-Fi — never the internet." Data safety stays "No data
+collected". Update the Play listing, rieki.app and CLAUDE.md rule 8 in the
+same release that ships sync.
