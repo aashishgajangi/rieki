@@ -88,6 +88,17 @@ photos/PDFs, all offline.
   - Windows/Linux: licence keys sold from rieki.app (Razorpay).
   - Licence check must work offline (signed licence file, checked locally).
 
+## Pro contents (decided 2026-11-09)
+
+- **Pro only:** more devices (up to 3) with Wi-Fi sync; unlimited bill reading
+  from photos/PDFs (Free: a few reads a month, number to set after testing);
+  accountant exports (GSTR-ready / Tally-style). Basic PDF/CSV stays free.
+- **Free keeps:** costing, recipes, production, stock, GST billing, reports,
+  backup, on one device.
+- **Price:** ₹1,999/year with a 14-day free trial (Play free trial).
+- **Build order:** Wi-Fi sync first, then Pro payments (Play subscription +
+  licence file) on top.
+
 ## How Pro is sold and controlled (decided 2026-11-08)
 
 **On Play:** Rieki is a **free app** ("Free · In-app purchases"). Pro is an
