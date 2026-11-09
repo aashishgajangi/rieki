@@ -1,10 +1,12 @@
-<!-- Privacy (docs/06-strategy.md): the release app has NO internet access.
-     Libraries ask for it (Google's usage statistics); it is removed here, so
-     Android itself stops Rieki from sending anything. Debug/profile builds
-     keep it because Flutter's developer tools need it.
-     When local Wi-Fi sync arrives, revisit this deliberately. -->
+<!-- Privacy (docs/06-strategy.md). Rieki talks only to the business's own
+     devices on the local Wi-Fi (sync). Android has no "local network only"
+     permission, so INTERNET is declared for that, and the app's own code
+     refuses every address outside the local network (lib/sync/lan.dart) and
+     never looks up names. Nothing else may reach the network: the network-
+     state permission libraries ask for is removed, and ML Kit's usage
+     statistics sender is removed in the main manifest. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 </manifest>

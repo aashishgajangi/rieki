@@ -4,6 +4,7 @@ import 'package:rieki_core/rieki_core.dart';
 
 import '../../data/db.dart';
 import '../../data/sample_data.dart';
+import '../settings/devices_screen.dart' show joinBusiness;
 import '../../data/store.dart';
 
 /// First-launch wizard: business type → industry → GST → start.
@@ -98,6 +99,15 @@ class _SetupWizardState extends State<SetupWizard> {
                     'Four quick questions so Rieki fits your business. You can change these later.',
                     style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
                   ),
+                  if (step == 0)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => joinBusiness(context),
+                        icon: const Icon(Icons.qr_code_scanner, size: 18),
+                        label: const Text('Already use Rieki on another device? Join that business'),
+                      ),
+                    ),
                   const SizedBox(height: 20),
                   Row(
                     children: [

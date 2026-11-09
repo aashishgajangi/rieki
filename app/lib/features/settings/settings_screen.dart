@@ -6,6 +6,7 @@ import '../../data/db.dart';
 import '../../data/store.dart';
 import '../../widgets/common.dart';
 import 'backup_panel.dart';
+import 'devices_screen.dart';
 import '../../widgets/decimal_field.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -262,6 +263,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   icon: const Icon(Icons.add),
                   label: const Text('Add channel'),
                 ),
+              ),
+              section('Devices & sync'),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.devices_outlined),
+                title: const Text('Phones and computers of this business'),
+                subtitle: Text(
+                  store.device?.role == DeviceRole.helper
+                      ? 'This device is a helper — syncs with the main device over Wi-Fi'
+                      : (store.pairedDevices.length > 1 ? '${store.pairedDevices.length} devices · this one is main' : 'Use Rieki on more than one device'),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DevicesScreen())),
               ),
               section('Backup & restore'),
               const BackupPanel(),

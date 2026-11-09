@@ -1,0 +1,493 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:barcode/barcode.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../data/db.dart';
+import '../../data/store.dart';
+import '../../main.dart' show AppHost;
+import '../../sync/link.dart';
+import '../../sync/sync_controller.dart';
+import '../../theme.dart';
+import '../../widgets/common.dart';
+import '../purchase/qr_scan.dart';
+
+String _series(String code) => code.isEmpty ? 'INV/…' : 'INV-$code/…';
+
+String _ago(DateTime? t) {
+  if (t == null) return 'never';
+  final d = DateTime.now().difference(t);
+  if (d.inMinutes < 1) return 'just now';
+  if (d.inMinutes < 60) return '${d.inMinutes} min ago';
+  if (d.inHours < 24) return '${d.inHours} h ago';
+  return '${t.day}/${t.month} ${t.hour}:${t.minute.toString().padLeft(2, '0')}';
+}
+
+String defaultDeviceName() {
+  final host = Platform.localHostname;
+  final kind = Platform.isAndroid || Platform.isIOS ? 'Phone' : 'Computer';
+  return host.isEmpty || host == 'localhost' ? kind : '$kind ($host)';
+}
+
+/// Join a business from its main device's QR code (setup wizard or Devices).
+/// This device's own book is replaced by the main book.
+Future<void> joinBusiness(BuildContext context, {bool hasData = false}) async {
+  final host = AppHost.of(context)!;
+  final messenger = ScaffoldMessenger.of(context);
+  if (hasData) {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Use this device as a helper?'),
+        content: const Text(
+          'This device will show the main device\'s book. What is on this device now is replaced '
+          '(a safety copy is kept in Backups).',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Continue')),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+  }
+  final text = await scanQr(context);
+  if (text == null || !context.mounted) return;
+  final offer = PairingOffer.decode(text);
+  if (offer == null) {
+    messenger.showSnackBar(const SnackBar(content: Text('That is not a Rieki pairing code. On the main device: Settings → Devices → Add a device.')));
+    return;
+  }
+  final done = showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => AlertDialog(
+      content: Row(
+        children: [
+          const CircularProgressIndicator(),
+          const SizedBox(width: 20),
+          Expanded(child: Text('Joining ${offer.business}…')),
+        ],
+      ),
+    ),
+  );
+  final nav = Navigator.of(context, rootNavigator: true);
+  try {
+    await host.sync.join(offer, name: defaultDeviceName());
+    nav.pop();
+    await done;
+    messenger.showSnackBar(SnackBar(content: Text('Joined ${offer.business}. This device syncs over Wi-Fi.')));
+  } catch (e) {
+    nav.pop();
+    await done;
+    messenger.showSnackBar(SnackBar(content: Text('Could not join: $e')));
+  }
+}
+
+/// Settings → Devices: pair devices, see sync, change the main device.
+class DevicesScreen extends StatelessWidget {
+  const DevicesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.of(context);
+    final sync = AppHost.of(context)!.sync;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Devices & sync')),
+      body: ListenableBuilder(
+        listenable: sync,
+        builder: (context, _) {
+          final me = store.device;
+          if (me == null) return const Center(child: CircularProgressIndicator());
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _ThisDevice(store: store, me: me),
+              const SizedBox(height: 16),
+              if (me.role == DeviceRole.helper) _HelperPanel(sync: sync, me: me) else _MainPanel(store: store, sync: sync, me: me),
+              const SizedBox(height: 24),
+              Text(
+                'Devices talk only to each other on your own Wi-Fi — never the internet. Everything they send is '
+                'encrypted. The main device keeps the book; the others send it what they record.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ThisDevice extends StatelessWidget {
+  final RiekiStore store;
+  final DeviceRow me;
+  const _ThisDevice({required this.store, required this.me});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final main = me.role == DeviceRole.main;
+    return Card(
+      child: ListTile(
+        leading: Icon(main ? Icons.star_rounded : Icons.smartphone, color: main ? RiekiColors.profit : null, size: 32),
+        title: Text(me.name.isEmpty ? defaultDeviceName() : me.name),
+        subtitle: Text(
+          '${main ? 'Main device — keeps the book' : 'Helper device'} · bills ${_series(me.seriesCode)}',
+          style: t.textTheme.bodyMedium,
+        ),
+        trailing: IconButton(
+          tooltip: 'Rename',
+          icon: const Icon(Icons.edit_outlined),
+          onPressed: () async {
+            final c = TextEditingController(text: me.name.isEmpty ? defaultDeviceName() : me.name);
+            final name = await showDialog<String>(
+              context: context,
+              builder: (d) => AlertDialog(
+                title: const Text('Name of this device'),
+                content: TextField(controller: c, autofocus: true, decoration: const InputDecoration(hintText: 'e.g. Counter PC')),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+                  FilledButton(onPressed: () => Navigator.pop(d, c.text.trim()), child: const Text('Save')),
+                ],
+              ),
+            );
+            if (name == null || name.isEmpty) return;
+            await store.db.update(store.db.thisDevice).write(ThisDeviceCompanion(name: Value(name)));
+            await (store.db.update(store.db.pairedDevices)..where((p) => p.deviceId.equals(me.deviceId))).write(
+              PairedDevicesCompanion(name: Value(name)),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _MainPanel extends StatelessWidget {
+  final RiekiStore store;
+  final SyncController sync;
+  final DeviceRow me;
+  const _MainPanel({required this.store, required this.sync, required this.me});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final others = store.pairedDevices.where((d) => d.deviceId != me.deviceId).toList()..sort((a, b) => a.seriesCode.compareTo(b.seriesCode));
+    final problems = store.syncProblems;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FilledButton.icon(
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+          onPressed: () => showDialog(context: context, builder: (_) => _OfferDialog(sync: sync)),
+          icon: const Icon(Icons.qr_code_2),
+          label: const Text('Add a device'),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Open Rieki on the other phone or computer, choose "Join a business" and scan the code. '
+          'Both must be on the same Wi-Fi.',
+          style: t.textTheme.bodySmall,
+        ),
+        if (others.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Text('Other devices', style: t.textTheme.titleMedium),
+          for (final d in others)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.smartphone),
+              title: Text(d.name),
+              subtitle: Text('Bills ${_series(d.seriesCode)} · last synced ${_ago(d.lastSync)}'),
+              trailing: IconButton(
+                tooltip: 'Remove device',
+                icon: const Icon(Icons.link_off),
+                onPressed: () async {
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (c) => AlertDialog(
+                      title: Text('Remove ${d.name}?'),
+                      content: const Text('It stops syncing. What it already sent stays in the book.'),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+                        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Remove')),
+                      ],
+                    ),
+                  );
+                  if (ok == true) await sync.unpair(d.deviceId);
+                },
+              ),
+            ),
+        ],
+        if (problems.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          _ProblemsCard(store: store, problems: problems),
+        ],
+        if (others.isEmpty) ...[
+          const SizedBox(height: 28),
+          OutlinedButton.icon(
+            onPressed: () => joinBusiness(context, hasData: true),
+            icon: const Icon(Icons.qr_code_scanner),
+            label: const Text('Join another device\'s business instead'),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _ProblemsCard extends StatelessWidget {
+  final RiekiStore store;
+  final List<SyncLogRow> problems;
+  const _ProblemsCard({required this.store, required this.problems});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    return Card(
+      color: t.colorScheme.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Needs attention', style: t.textTheme.titleMedium?.copyWith(color: t.colorScheme.onErrorContainer)),
+            const SizedBox(height: 4),
+            Text(
+              'These came from other devices but could not be added to the book yet. Fix the reason (for example '
+              'count the stock), then tap Try again. Bill numbers stay the same.',
+              style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onErrorContainer),
+            ),
+            for (final p in problems)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(p.docNo.isEmpty ? p.kind : p.docNo, style: TextStyle(color: t.colorScheme.onErrorContainer)),
+                subtitle: Text(p.error ?? '', style: TextStyle(color: t.colorScheme.onErrorContainer)),
+                trailing: IconButton(
+                  tooltip: 'Leave it out',
+                  icon: const Icon(Icons.close),
+                  onPressed: () async {
+                    final ok = await showDialog<bool>(
+                      context: context,
+                      builder: (c) => AlertDialog(
+                        title: const Text('Leave this out of the book?'),
+                        content: Text('${p.docNo.isEmpty ? p.kind : p.docNo} will not be added. This cannot be undone.'),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep')),
+                          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Leave out')),
+                        ],
+                      ),
+                    );
+                    if (ok == true) await store.sync.dismissProblem(p.key);
+                  },
+                ),
+              ),
+            FilledButton.icon(
+              onPressed: () async {
+                final r = await store.sync.retryProblems();
+                messenger.showSnackBar(
+                  SnackBar(content: Text(r.problems.isEmpty ? 'All added to the book' : '${r.applied} added, ${r.problems.length} still need attention')),
+                );
+              },
+              icon: const Icon(Icons.refresh),
+              label: const Text('Try again'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HelperPanel extends StatelessWidget {
+  final SyncController sync;
+  final DeviceRow me;
+  const _HelperPanel({required this.sync, required this.me});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    Future<void> run(Future<void> Function() f, String ok) async {
+      try {
+        await f();
+        messenger.showSnackBar(SnackBar(content: Text(ok)));
+      } catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text('$e')));
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      sync.busy ? Icons.sync : (sync.lastError == null ? Icons.check_circle : Icons.wifi_off),
+                      color: sync.lastError == null ? RiekiColors.profit : t.colorScheme.error,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        sync.busy ? 'Syncing…' : 'Last synced ${_ago(sync.lastSync)}',
+                        style: t.textTheme.titleMedium,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text('Main device at ${me.mainAddress.isEmpty ? '—' : me.mainAddress}. Syncs every 2 minutes while Rieki is open on both.',
+                    style: t.textTheme.bodySmall),
+                if (sync.lastError != null) ...[const SizedBox(height: 8), Banner2(sync.lastError!)],
+                if (sync.lastProblems.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Banner2('The main device could not add: ${sync.lastProblems.join('; ')}. It keeps them under "Needs attention".'),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+          onPressed: sync.busy ? null : () => run(sync.syncNow, 'Synced'),
+          icon: const Icon(Icons.sync),
+          label: const Text('Sync now'),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: sync.busy
+              ? null
+              : () async {
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (c) => AlertDialog(
+                      title: const Text('Make this device the main one?'),
+                      content: const Text(
+                        'The current main device must be on the same Wi-Fi with Rieki open. It sends this device the '
+                        'whole book and becomes a helper. Bill series stay as they are.',
+                      ),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+                        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Make main')),
+                      ],
+                    ),
+                  );
+                  if (ok == true) await run(sync.makeThisMain, 'This device is now the main device');
+                },
+          icon: const Icon(Icons.star_outline),
+          label: const Text('Make this device main'),
+        ),
+        const SizedBox(height: 10),
+        TextButton.icon(
+          onPressed: () async {
+            final ok = await showDialog<bool>(
+              context: context,
+              builder: (c) => AlertDialog(
+                title: const Text('Stop syncing?'),
+                content: const Text(
+                  'This device keeps its copy of the book and works on its own. Anything not yet synced stays only '
+                  'here. You can pair it again later.',
+                ),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+                  FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Stop syncing')),
+                ],
+              ),
+            );
+            if (ok == true) await sync.leave();
+          },
+          icon: const Icon(Icons.link_off),
+          label: const Text('Stop syncing on this device'),
+        ),
+      ],
+    );
+  }
+}
+
+/// The QR code a new device scans. Valid for 10 minutes, one use.
+class _OfferDialog extends StatefulWidget {
+  final SyncController sync;
+  const _OfferDialog({required this.sync});
+  @override
+  State<_OfferDialog> createState() => _OfferDialogState();
+}
+
+class _OfferDialogState extends State<_OfferDialog> {
+  PairingOffer? offer;
+  String? error;
+  late final int before = AppScope.read(context).pairedDevices.length;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.sync.newOffer().then((o) => mounted ? setState(() => offer = o) : null, onError: (Object e) {
+      if (mounted) setState(() => error = '$e');
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.of(context);
+    final joined = offer != null && store.pairedDevices.length > before && store.pairedDevices.length > 1;
+    final code = offer?.encode();
+    return AlertDialog(
+      title: Text(joined ? 'Device added' : 'Scan with the new device'),
+      content: SizedBox(
+        width: 300,
+        child: error != null
+            ? Banner2(error!)
+            : code == null
+            ? const SizedBox(height: 260, child: Center(child: CircularProgressIndicator()))
+            : joined
+            ? const Text('It is getting the book now. You can close this.')
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    color: Colors.white,
+                    padding: const EdgeInsets.all(12),
+                    child: SizedBox(width: 240, height: 240, child: CustomPaint(painter: _QrPainter(code))),
+                  ),
+                  const SizedBox(height: 10),
+                  Text('Main device at ${offer!.address}', style: Theme.of(context).textTheme.bodySmall),
+                  TextButton.icon(
+                    onPressed: () => Clipboard.setData(ClipboardData(text: code)),
+                    icon: const Icon(Icons.copy, size: 16),
+                    label: const Text('Copy code (for a computer without camera)'),
+                  ),
+                ],
+              ),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(joined ? 'Done' : 'Close'))],
+    );
+  }
+}
+
+class _QrPainter extends CustomPainter {
+  final String data;
+  _QrPainter(this.data);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = Colors.black;
+    for (final e in Barcode.qrCode().make(data, width: size.width, height: size.height)) {
+      if (e is BarcodeBar && e.black) {
+        canvas.drawRect(Rect.fromLTWH(e.left, e.top, e.width, e.height), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_QrPainter old) => old.data != data;
+}

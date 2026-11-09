@@ -32,10 +32,14 @@ Read `docs/` before changing anything non-trivial:
 7. Every change to the core needs tests. Run `dart test` in
    `packages/rieki_core` before declaring work done, and report failures honestly.
 8. **Privacy is the product.** No ads, analytics, tracking, accounts or
-   automatic network calls. The Android release build has no INTERNET
-   permission (`android/app/src/release/AndroidManifest.xml`) and ML Kit's
+   automatic network calls. The only networking is Wi-Fi sync between the
+   business's own devices (docs/07-sync-design.md): local addresses only,
+   enforced in `app/lib/sync/lan.dart` (no DNS, no proxy, no public IPs),
+   every message encrypted. The Android release build declares INTERNET for
+   that alone (`android/app/src/release/AndroidManifest.xml`); ML Kit's
    telemetry backend is removed. Never add a dependency or feature that sends
-   data off the device without the owner's explicit decision (docs/06-strategy.md).
+   data off the local network without the owner's explicit decision
+   (docs/06-strategy.md).
 9. Indian conventions: ₹, paise, lakh/crore grouping in display, GST
    (CGST+SGST intra-state, IGST inter-state), HSN codes.
 

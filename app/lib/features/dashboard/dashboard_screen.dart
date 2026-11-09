@@ -12,6 +12,7 @@ import '../stock/opening_stock_screen.dart';
 import '../items/set_price_dialog.dart';
 import '../production/production_screen.dart' show RunEditor;
 import '../purchase/purchase_screen.dart' show PurchaseEditor;
+import '../settings/devices_screen.dart' show DevicesScreen;
 
 /// One step of the getting-started checklist.
 class _Step {
@@ -172,6 +173,21 @@ class DashboardScreen extends StatelessWidget {
             subtitle: allDone ? 'Here is your business today.' : 'Let\'s set up Rieki together — one step at a time.',
             help: Help.home,
           ),
+          if (store.syncProblems.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Card(
+              color: Theme.of(context).colorScheme.errorContainer,
+              child: ListTile(
+                leading: const Icon(Icons.sync_problem),
+                title: Text(
+                  '${store.syncProblems.length} ${store.syncProblems.length == 1 ? 'entry' : 'entries'} from other devices need attention',
+                ),
+                subtitle: const Text('Not in the book yet — tap to see why'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DevicesScreen())),
+              ),
+            ),
+          ],
           const SizedBox(height: 18),
           quick,
           const SizedBox(height: 18),

@@ -26,6 +26,12 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
   /// This installation (Wi-Fi sync); null only before the first load.
   DeviceRow? device;
 
+  /// Main device: entries from helpers that could not be taken in yet.
+  List<SyncLogRow> syncProblems = [];
+
+  /// Every device of this business (main included), once paired.
+  List<PairedDeviceRow> pairedDevices = [];
+
   /// '' on the main device, one letter on a helper (bills INV-A/…).
   String get seriesCode => device?.seriesCode ?? '';
   List<ItemRow> items = [];
@@ -97,6 +103,8 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
 
     on('b', db.watchBusiness(), (v) => business = v);
     on('dev', db.watchDevice(), (v) => device = v);
+    on('syncp', (db.select(db.syncLog)..where((l) => l.error.isNotNull())).watch(), (v) => syncProblems = v);
+    on('paired', db.select(db.pairedDevices).watch(), (v) => pairedDevices = v);
     on('i', db.watchItems(includeArchived: true), (v) => items = v);
     on('c', db.watchConversions(), (v) => conversions = v);
     on('s', db.watchSuppliers(), (v) => suppliers = v);
