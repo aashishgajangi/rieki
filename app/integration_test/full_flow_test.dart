@@ -1,3 +1,4 @@
+import 'package:rieki/features/billing/billing_screen.dart' show ProductTile;
 import 'package:rieki/features/purchase/purchase_screen.dart' show PurchaseEditor;
 import 'package:drift/drift.dart' show Value;
 import 'dart:async';
@@ -186,16 +187,17 @@ void main() {
 
     // 7. Billing: tap bread (no price yet) → set-price dialog → 30% margin → save
     await goTo(t, 'Billing');
-    await tapFinder(t, find.widgetWithText(ListTile, 'Bread loaf 400 g').first);
+    await tapFinder(t, find.widgetWithText(ProductTile, 'Bread loaf 400 g').first);
     expect(find.textContaining('Your cost'), findsOneWidget);
     await tapFinder(t, find.textContaining('30% →'));
     await tapText(t, 'Save price');
     await settle(t, 1000);
     // product added after pricing; add 2 more
     for (var i = 0; i < 2; i++) {
-      await t.tap(find.widgetWithText(ListTile, 'Bread loaf 400 g').first);
+      await t.tap(find.widgetWithText(ProductTile, 'Bread loaf 400 g').first);
       await settle(t, 300);
     }
+    await tapText(t, 'Review bill');
     await tapFinder(t, find.textContaining('Save bill'));
     await settle(t, 1500);
     expect(find.text('Bill INV/${financialYear(DateTime.now())}/0001 saved'), findsOneWidget);

@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rieki/features/billing/billing_screen.dart' show ProductTile;
 import 'package:rieki/data/db.dart';
 import 'package:rieki/data/sample_data.dart';
 import 'package:rieki/data/store.dart';
@@ -47,8 +48,8 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 150));
     }
-    final dough = find.widgetWithText(ListTile, 'Bread dough');
-    expect(find.widgetWithText(ListTile, 'Bread loaf 400 g'), findsOneWidget);
+    final dough = find.widgetWithText(ProductTile, 'Bread dough');
+    expect(find.widgetWithText(ProductTile, 'Bread loaf 400 g'), findsOneWidget);
     expect(dough, findsNothing);
     await tester.enterText(find.byType(TextField).first, 'dough');
     await tester.pump(const Duration(milliseconds: 300));

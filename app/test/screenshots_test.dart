@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/drift.dart' show Value;
+import 'package:rieki/features/billing/billing_screen.dart' show ProductTile;
 import 'package:rieki/features/items/import_items_screen.dart';
 import 'package:rieki/features/purchase/purchase_screen.dart' show PurchaseEditor;
 import 'package:rieki/import/bill_to_draft.dart';
@@ -238,7 +239,7 @@ void main() {
     }
     await goTo(tester, 'Billing');
     for (var i = 0; i < 3; i++) {
-      await tester.tap(find.widgetWithText(ListTile, 'Bread loaf 400 g').first);
+      await tester.tap(find.widgetWithText(ProductTile, 'Bread loaf 400 g').first);
       await tester.pump(const Duration(milliseconds: 200));
     }
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/17_billing.png'));
@@ -492,11 +493,14 @@ void main() {
     await tester.tap(find.byType(NavigationDestination).at(1));
     await settleUi(8);
     for (var i = 0; i < 3; i++) {
-      await tester.tap(find.widgetWithText(ListTile, 'Bread loaf 400 g').first);
+      await tester.tap(find.widgetWithText(ProductTile, 'Bread loaf 400 g').first);
       await tester.pump(const Duration(milliseconds: 250));
     }
     await settleUi();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('store/2_billing.png'));
+    await tester.tap(find.text('Review bill'));
+    await settleUi();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('store/2b_review.png'));
     await teardown(tester, store);
 
     store = await demoDay();

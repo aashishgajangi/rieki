@@ -20,7 +20,9 @@ String payLabel(PayMode m) => switch (m) {
   PayMode.bank => 'Bank',
 };
 
-/// Fast POS billing.
+/// Fast POS billing: tap products, then one tap for how it was paid.
+/// Phone: products first, a bottom bar with the running total, then
+/// "Review bill". Wide screens: products and bill side by side.
 class BillingScreen extends StatefulWidget {
   /// When set, the screen edits this saved bill instead of making a new one.
   final int? editSaleId;
@@ -29,12 +31,107 @@ class BillingScreen extends StatefulWidget {
   State<BillingScreen> createState() => _BillingScreenState();
 }
 
+/// One product on the billing grid (public so tests can find it).
+class ProductTile extends StatelessWidget {
+  final String name;
+  final String price;
+  final String stock;
+  final bool noPrice;
+  final bool outOfStock;
+  final String? inBill;
+  final VoidCallback onTap;
+  const ProductTile({
+    super.key,
+    required this.name,
+    required this.price,
+    required this.stock,
+    required this.noPrice,
+    required this.outOfStock,
+    required this.inBill,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final cs = t.colorScheme;
+    final selected = inBill != null;
+    return Material(
+      color: selected ? cs.primaryContainer : cs.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(right: selected ? 26 : 0),
+                    child: Text(
+                      name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: selected ? cs.onPrimaryContainer : null,
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    price,
+                    style: t.textTheme.titleMedium?.merge(tabular).copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: noPrice ? cs.error : (selected ? cs.onPrimaryContainer : cs.primary),
+                    ),
+                  ),
+                  Text(
+                    stock,
+                    style: t.textTheme.bodySmall?.copyWith(
+                      color: outOfStock ? RiekiColors.loss : (selected ? cs.onPrimaryContainer : cs.onSurfaceVariant),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (selected)
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 26),
+                  height: 26,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: cs.primary, borderRadius: BorderRadius.circular(13)),
+                  child: Text(
+                    inBill!,
+                    style: t.textTheme.labelMedium?.copyWith(color: cs.onPrimary, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _BillingScreenState extends State<BillingScreen> {
   SaleDraft draft = SaleDraft();
-  bool paymentTouched = false;
 
-  /// "Paid in full" default: cash for new bills; an edited bill keeps its mode.
-  PayMode defaultMode = PayMode.cash;
+  /// One-tap payment: paid in full in [payMode], or all on credit when null.
+  /// [split] switches to typing amounts per mode (draft.paid).
+  PayMode? payMode = PayMode.cash;
+  bool split = false;
+
+  /// Phone only: showing the bill (review + payment) instead of products.
+  bool reviewing = false;
+
   bool _editLoaded = false;
   SaleRow? editing;
 
@@ -43,13 +140,16 @@ class _BillingScreenState extends State<BillingScreen> {
     _editLoaded = true;
     editing = store.sales.firstWhere((s) => s.id == widget.editSaleId);
     draft = store.salesSvc.draftFrom(widget.editSaleId!);
+    reviewing = true;
     final paid = sumOf(draft.paid.values);
-    if (draft.paid.length == 1 && paid == editing!.total) {
+    if (draft.paid.isEmpty) {
+      payMode = null;
+    } else if (draft.paid.length == 1 && paid == editing!.total) {
       // Paid in full: stay "paid in full" in the same mode as the total changes.
-      defaultMode = draft.paid.keys.single;
+      payMode = draft.paid.keys.single;
       draft.paid.clear();
     } else {
-      paymentTouched = true;
+      split = true;
     }
   }
 
@@ -59,8 +159,19 @@ class _BillingScreenState extends State<BillingScreen> {
   int gen = 0; // resets input fields after a bill is saved
   final _lineKeys = <SaleLineDraft, int>{};
   int _seed = 0;
+  final _search = TextEditingController();
 
   int _key(SaleLineDraft l) => _lineKeys.putIfAbsent(l, () => _seed++);
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  /// What is paid, by mode, for a bill of [total].
+  Map<PayMode, Rational> _paid(Rational total) =>
+      split ? draft.paid : (payMode == null ? {} : {payMode!: total});
 
   void _add(RiekiStore store, ItemRow item) {
     setState(() {
@@ -68,6 +179,7 @@ class _BillingScreenState extends State<BillingScreen> {
       final existing = draft.lines.where((l) => l.itemId == item.id && l.unit == item.stockUnit).firstOrNull;
       if (existing != null) {
         existing.qty += one;
+        gen++;
         return;
       }
       draft.lines.add(
@@ -83,6 +195,7 @@ class _BillingScreenState extends State<BillingScreen> {
   void _setCustomer(RiekiStore store, int? id) {
     setState(() {
       draft.customerId = id;
+      if (id == null && payMode == null && !split) payMode = PayMode.cash;
       final c = store.salesSvc.customer(id);
       if (c?.type == CustomerType.business) {
         // Business customers: pick a channel whose prices exclude GST (dealer).
@@ -103,6 +216,22 @@ class _BillingScreenState extends State<BillingScreen> {
     }
     draft.pricesIncludeTax = incl;
     gen++;
+  }
+
+  Future<void> _pickCustomer(RiekiStore store) async {
+    final picked = await showModalBottomSheet<int?>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (c) => _CustomerPicker(store: store, selected: draft.customerId),
+    );
+    if (!mounted || picked == null) return;
+    if (picked == _CustomerPicker.newCustomer) {
+      final id = await showEditor<int>(context, const CustomerEditor());
+      if (id != null) _setCustomer(store, id);
+    } else {
+      _setCustomer(store, picked == _CustomerPicker.walkIn ? null : picked);
+    }
   }
 
   Future<void> _saveEdit(RiekiStore store, SalePreview p) async {
@@ -135,11 +264,10 @@ class _BillingScreenState extends State<BillingScreen> {
       ),
     );
     if (ok != true || !mounted) return;
-    if (!paymentTouched) {
-      draft.paid
-        ..clear()
-        ..[defaultMode] = p.total;
-    }
+    final paid = Map.of(_paid(p.total));
+    draft.paid
+      ..clear()
+      ..addAll(paid);
     setState(() => posting = true);
     try {
       await store.salesSvc.edit(old.id, draft, reason: reason.text.trim());
@@ -165,7 +293,10 @@ class _BillingScreenState extends State<BillingScreen> {
 
   Future<void> _save(RiekiStore store, SalePreview p) async {
     if (editing != null) return _saveEdit(store, p);
-    if (!paymentTouched) draft.paid[PayMode.cash] = p.total;
+    final paid = Map.of(_paid(p.total));
+    draft.paid
+      ..clear()
+      ..addAll(paid);
     setState(() => posting = true);
     try {
       final id = await store.salesSvc.post(draft);
@@ -178,8 +309,12 @@ class _BillingScreenState extends State<BillingScreen> {
         draft = SaleDraft()
           ..channelId = draft.channelId
           ..pricesIncludeTax = draft.pricesIncludeTax;
-        paymentTouched = false;
+        payMode = PayMode.cash;
+        split = false;
+        reviewing = false;
         posting = false;
+        query = '';
+        _search.clear();
         gen++;
       });
       if (!mounted) return;
@@ -203,6 +338,8 @@ class _BillingScreenState extends State<BillingScreen> {
       setState(() {
         posting = false;
         error = _message(store, e);
+        // The bill stays as it was so nothing has to be entered again.
+        if (!split) draft.paid.clear();
       });
     }
   }
@@ -211,7 +348,7 @@ class _BillingScreenState extends State<BillingScreen> {
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
     _loadEdit(store);
-    final wide = MediaQuery.sizeOf(context).width >= 1000;
+    final wide = MediaQuery.sizeOf(context).width >= 900;
     SalePreview? p;
     String? previewError;
     if (draft.lines.isNotEmpty) {
@@ -225,42 +362,141 @@ class _BillingScreenState extends State<BillingScreen> {
         previewError = e is ArgumentError ? '${e.message}' : '$e';
       }
     }
-    final items = _itemsPanel(store, wide);
-    final cart = _cart(store, p, previewError);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(editing == null ? 'Billing' : 'Edit bill ${editing!.invoiceNo}'),
-        actions: [
-          if (editing == null) ...[
-            IconButton(
-              tooltip: 'How does this work?',
-              onPressed: () => showHelp(context, 'Billing', Help.billing),
-              icon: const Icon(Icons.help_outline),
-            ),
-            TextButton.icon(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SalesListScreen())),
-              icon: const Icon(Icons.receipt_long_outlined),
-              label: const Text('Bills'),
-            ),
+    final showBill = wide || reviewing;
+    final title = editing != null ? 'Edit bill ${editing!.invoiceNo}' : (!wide && reviewing ? 'Review bill' : 'Billing');
+    return PopScope(
+      canPop: wide || !reviewing || editing != null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => reviewing = false);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: !wide && reviewing && editing == null
+              ? IconButton(
+                  tooltip: 'Add more items',
+                  onPressed: () => setState(() => reviewing = false),
+                  icon: const Icon(Icons.arrow_back),
+                )
+              : null,
+          title: Text(title),
+          actions: [
+            if (editing == null) ...[
+              IconButton(
+                tooltip: 'How does this work?',
+                onPressed: () => showHelp(context, 'Billing', Help.billing),
+                icon: const Icon(Icons.help_outline),
+              ),
+              TextButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SalesListScreen())),
+                icon: const Icon(Icons.receipt_long_outlined),
+                label: const Text('Bills'),
+              ),
+            ],
+            const SizedBox(width: 8),
           ],
-          const SizedBox(width: 8),
-        ],
+        ),
+        body: wide
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _products(store, wide: true)),
+                  const VerticalDivider(width: 1),
+                  SizedBox(width: 460, child: _bill(store, p, previewError)),
+                ],
+              )
+            : (showBill ? _bill(store, p, previewError) : _products(store, wide: false)),
+        bottomNavigationBar: !wide && !reviewing && draft.lines.isNotEmpty ? _bottomBar(store, p, previewError) : null,
       ),
-      body: wide
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(width: 380, child: items),
-                const VerticalDivider(width: 1),
-                Expanded(child: cart),
-              ],
-            )
-          : ListView(padding: const EdgeInsets.only(bottom: 40), children: [items, cart]),
     );
   }
 
-  Widget _itemsPanel(RiekiStore store, bool wide) {
+  /// Phone: running total and the way to the bill.
+  Widget _bottomBar(RiekiStore store, SalePreview? p, String? previewError) {
     final t = Theme.of(context);
+    final count = draft.lines.length;
+    return SafeArea(
+      child: Material(
+        color: t.colorScheme.surfaceContainer,
+        shape: Border(top: BorderSide(color: t.colorScheme.outlineVariant)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('$count ${count == 1 ? 'item' : 'items'}', style: t.textTheme.bodySmall),
+                    Text(
+                      p == null ? '—' : inr(p.total),
+                      style: t.textTheme.headlineSmall?.merge(tabular).copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    if (previewError != null)
+                      Text(previewError, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.colorScheme.error)),
+                  ],
+                ),
+              ),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 52), padding: const EdgeInsets.symmetric(horizontal: 22)),
+                onPressed: () => setState(() => reviewing = true),
+                icon: const Icon(Icons.arrow_forward),
+                iconAlignment: IconAlignment.end,
+                label: const Text('Review bill'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Customer and channel in one compact row.
+  Widget _options(RiekiStore store) {
+    final svc = store.salesSvc;
+    final c = svc.customer(draft.customerId);
+    final ch = svc.channel(draft.channelId);
+    final owes = c == null ? zero : svc.outstanding(c.id);
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        ActionChip(
+          avatar: Icon(c == null ? Icons.person_outline : Icons.person),
+          label: Text(c?.name ?? 'Walk-in customer'),
+          onPressed: () => _pickCustomer(store),
+        ),
+        if (store.activeChannels.length > 1)
+          PopupMenuButton<int>(
+            tooltip: 'Sales channel',
+            onSelected: (id) => setState(() {
+              draft.channelId = id;
+              final sel = store.activeChannels.firstWhere((x) => x.id == id);
+              _setIncl(store, sel.pricesIncludeTax);
+            }),
+            itemBuilder: (_) => [
+              for (final x in store.activeChannels)
+                CheckedPopupMenuItem(
+                  value: x.id,
+                  checked: x.id == ch?.id,
+                  child: Text(x.commissionPct > zero ? '${x.name} · ${qtyText(x.commissionPct)}%' : x.name),
+                ),
+            ],
+            child: Chip(
+              avatar: const Icon(Icons.storefront_outlined),
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [Text(ch?.name ?? 'Channel'), const Icon(Icons.arrow_drop_down, size: 20)],
+              ),
+            ),
+          ),
+        if (owes > zero) Pill('Already owes ${inr(owes)}', color: RiekiColors.loss),
+      ],
+    );
+  }
+
+  Widget _products(RiekiStore store, {required bool wide}) {
     // Bought items only once they have a price; semi-finished goods (dough,
     // batter — used inside other recipes) only with a price or when searched.
     final sellable = store.activeItems
@@ -268,132 +504,166 @@ class _BillingScreenState extends State<BillingScreen> {
         .where((i) => i.salePrice != null || query.isNotEmpty || store.stockClassOfItem(i) != StockClass.semiFinished)
         .toList()
       ..sort((a, b) => a.name.compareTo(b.name));
-    final shown = sellable.where((i) => query.isEmpty || i.name.toLowerCase().contains(query.toLowerCase())).toList();
-    final list = [
-      for (final i in (wide ? shown : shown.take(query.isEmpty ? 6 : 12)))
-        ListTile(
-          dense: true,
-          onTap: () async {
-            // No price yet → set it right here instead of sending the user away.
-            if (i.salePrice == null) {
-              final ok = await showSetPrice(context, store, i);
-              if (ok != true || !mounted) return;
-              await Future<void>.delayed(const Duration(milliseconds: 50));
-              final fresh = store.item(i.id);
-              if (fresh != null && mounted) _add(store, fresh);
-              return;
-            }
-            _add(store, i);
-          },
-          title: Text(i.name),
-          subtitle: Text(
-            'stock ${qtyText(store.inventory.onHand('${i.id}'))} ${i.stockUnit}',
-            style: TextStyle(color: store.inventory.onHand('${i.id}') <= zero ? RiekiColors.loss : null),
-          ),
-          trailing: Text(
-            i.salePrice == null
-                ? 'set price'
-                : '${inr(store.salesSvc.defaultPrice(i, i.stockUnit, includeTax: draft.pricesIncludeTax)!)}/${i.stockUnit}',
-            style: tabular.copyWith(color: i.salePrice == null ? t.colorScheme.error : null),
+    final q = query.toLowerCase();
+    final shown = sellable.where((i) => q.isEmpty || i.name.toLowerCase().contains(q)).toList();
+    final qtyInBill = <int, Rational>{};
+    for (final l in draft.lines) {
+      qtyInBill[l.itemId!] = (qtyInBill[l.itemId!] ?? zero) + l.qty;
+    }
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          sliver: SliverList.list(
+            children: [
+              if (!wide) ...[_options(store), const SizedBox(height: 8)],
+              TextField(
+                controller: _search,
+                onChanged: (v) => setState(() => query = v),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: 'Search product',
+                  suffixIcon: query.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear',
+                          onPressed: () => setState(() {
+                            query = '';
+                            _search.clear();
+                          }),
+                          icon: const Icon(Icons.close),
+                        ),
+                ),
+              ),
+              if (error != null && !wide) ...[const SizedBox(height: 8), Banner2(error!)],
+            ],
           ),
         ),
-    ];
-    return Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            key: ValueKey('q$gen'),
-            onChanged: (v) => setState(() => query = v),
-            decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search product to add'),
-          ),
-          const SizedBox(height: 6),
-          if (wide) Expanded(child: ListView(children: list)) else ...list,
-          if (sellable.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(12),
+        if (sellable.isEmpty)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.all(20),
               child: Text('No products to sell yet. Set a selling price on items (Items → edit).'),
             ),
-        ],
-      ),
+          )
+        else if (shown.isEmpty)
+          SliverToBoxAdapter(
+            child: Padding(padding: const EdgeInsets.all(20), child: Text('No product matches "$query".')),
+          ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+          sliver: SliverGrid.builder(
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 200,
+              mainAxisExtent: 112,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+            ),
+            itemCount: shown.length,
+            itemBuilder: (context, n) {
+              final i = shown[n];
+              final onHand = store.inventory.onHand('${i.id}');
+              final inBill = qtyInBill[i.id];
+              final price = i.salePrice == null
+                  ? null
+                  : store.salesSvc.defaultPrice(i, i.stockUnit, includeTax: draft.pricesIncludeTax);
+              return ProductTile(
+                key: ValueKey('product-${i.id}'),
+                name: i.name,
+                price: price == null ? 'Set price' : '${inr(price)}/${i.stockUnit}',
+                noPrice: price == null,
+                stock: onHand <= zero ? 'Out of stock' : '${qtyText(onHand)} ${i.stockUnit} in stock',
+                outOfStock: onHand <= zero,
+                inBill: inBill == null ? null : qtyText(inBill),
+                onTap: () async {
+                  // No price yet → set it right here instead of sending the user away.
+                  if (i.salePrice == null) {
+                    final ok = await showSetPrice(context, store, i);
+                    if (ok != true || !mounted) return;
+                    await Future<void>.delayed(const Duration(milliseconds: 50));
+                    final fresh = store.item(i.id);
+                    if (fresh != null && mounted) _add(store, fresh);
+                    return;
+                  }
+                  _add(store, i);
+                },
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 
-  Widget _cart(RiekiStore store, SalePreview? p, String? previewError) {
+  Widget _bill(RiekiStore store, SalePreview? p, String? previewError) {
     final t = Theme.of(context);
     final svc = store.salesSvc;
     final total = p?.total;
-    final paid = paymentTouched ? sumOf(draft.paid.values) : (total ?? zero);
+    final paid = total == null ? zero : sumOf(_paid(total).values);
     final credit = total == null ? zero : total - paid;
-    final c = svc.customer(draft.customerId);
+    final wide = MediaQuery.sizeOf(context).width >= 900;
 
     Widget kv(String k, String v, {bool big = false, Color? color}) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         children: [
-          Expanded(child: Text(k, style: big ? t.textTheme.titleMedium : null)),
+          Expanded(child: Text(k, style: big ? t.textTheme.titleMedium : t.textTheme.bodyMedium)),
           Text(
             v,
-            style: (big ? t.textTheme.headlineSmall : t.textTheme.bodyLarge)?.merge(tabular).copyWith(color: color),
+            style: (big ? t.textTheme.headlineSmall : t.textTheme.bodyMedium)
+                ?.merge(tabular)
+                .copyWith(color: color, fontWeight: big ? FontWeight.w700 : null),
           ),
         ],
       ),
     );
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (error != null) ...[Banner2(error!), const SizedBox(height: 10)],
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              SizedBox(
-                width: 280,
-                child: DropdownButtonFormField<int?>(
-                  key: ValueKey('c$gen-${store.customers.length}'),
-                  initialValue: draft.customerId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Customer'),
-                  items: [
-                    const DropdownMenuItem(value: null, child: Text('Walk-in customer')),
-                    for (final cu in store.customers.where((x) => !x.archived))
-                      DropdownMenuItem(value: cu.id, child: Text(cu.name)),
-                  ],
-                  onChanged: (v) => _setCustomer(store, v),
-                ),
-              ),
-              TextButton.icon(
-                onPressed: () async {
-                  final id = await showEditor<int>(context, const CustomerEditor());
-                  if (id != null) _setCustomer(store, id);
-                },
-                icon: const Icon(Icons.person_add_alt),
-                label: const Text('New customer'),
-              ),
-              if (c != null && svc.outstanding(c.id) > zero)
-                Pill('Already owes ${inr(svc.outstanding(c.id))}', color: RiekiColors.loss),
-            ],
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      children: [
+        if (error != null) ...[Banner2(error!), const SizedBox(height: 10)],
+        _options(store),
+        const SizedBox(height: 12),
+        if (draft.lines.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 32),
+            child: Text(
+              'Tap a product to add it to the bill',
+              textAlign: TextAlign.center,
+              style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+            ),
           ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final ch in store.activeChannels)
-                ChoiceChip(
-                  label: Text(ch.commissionPct > zero ? '${ch.name} · ${qtyText(ch.commissionPct)}%' : ch.name),
-                  selected: svc.channel(draft.channelId)?.id == ch.id,
-                  onSelected: (_) => setState(() {
-                    draft.channelId = ch.id;
-                    _setIncl(store, ch.pricesIncludeTax);
-                  }),
-                ),
-            ],
+        for (final l in draft.lines) _lineRow(store, l, p),
+        if (!wide && editing == null && draft.lines.isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() => reviewing = false),
+              icon: const Icon(Icons.add_shopping_cart),
+              label: const Text('Add more items'),
+            ),
+          ),
+        if (previewError != null) Padding(padding: const EdgeInsets.only(top: 8), child: Banner2(previewError)),
+        if (p != null) ...[
+          const Divider(height: 24),
+          if (svc.chargesGst) ...[
+            kv('Taxable value', inr(p.invoice.taxable)),
+            if (p.invoice.igst > zero) kv('IGST', inr(p.invoice.igst)),
+            if (p.invoice.cgst > zero) kv('CGST + SGST', inr(p.invoice.cgst + p.invoice.sgst)),
+          ],
+          if (p.invoice.roundOff != zero) kv('Round off', inr(p.invoice.roundOff)),
+          const SizedBox(height: 4),
+          kv('Total', inr(p.total), big: true),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              '${p.commission > zero ? '${p.channelName} commission ${inr(p.commission)} · ' : ''}'
+              'Profit ${inr(p.profitAfterCommission)}'
+              '${p.profit.marginPct == null ? '' : ' (${fixed(p.profit.marginPct!, 1)}%)'}',
+              style: t.textTheme.bodySmall?.copyWith(
+                color: p.profit.grossProfit >= zero ? RiekiColors.profit : RiekiColors.loss,
+              ),
+            ),
           ),
           if (svc.chargesGst)
             SwitchListTile(
@@ -408,66 +678,57 @@ class _BillingScreenState extends State<BillingScreen> {
               padding: EdgeInsets.symmetric(vertical: 8),
               child: Pill('Bill of Supply — no GST (composition / unregistered business)'),
             ),
-          const Divider(),
-          if (draft.lines.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Text(
-                'Tap a product to add it to the bill',
-                textAlign: TextAlign.center,
-                style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
-              ),
-            ),
-          for (final (i, l) in draft.lines.indexed) _lineRow(store, l, p, i),
-          if (previewError != null) Padding(padding: const EdgeInsets.only(top: 8), child: Banner2(previewError)),
-          if (p != null) ...[
-            const Divider(height: 24),
-            kv('Taxable value', inr(p.invoice.taxable)),
-            if (p.invoice.igst > zero) kv('IGST', inr(p.invoice.igst)),
-            if (p.invoice.cgst > zero) ...[kv('CGST', inr(p.invoice.cgst)), kv('SGST', inr(p.invoice.sgst))],
-            if (p.invoice.roundOff != zero) kv('Round off', inr(p.invoice.roundOff)),
-            kv('Total', inr(p.total), big: true),
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                '${p.commission > zero ? '${p.channelName} commission ${inr(p.commission)} · ' : ''}'
-                'Profit ${inr(p.profitAfterCommission)}'
-                '${p.profit.marginPct == null ? '' : ' (${fixed(p.profit.marginPct!, 1)}% margin)'} · cost of goods ${inr(p.costOfGoods)}',
-                style: t.textTheme.bodySmall?.copyWith(
-                  color: p.profit.grossProfit >= zero ? RiekiColors.profit : RiekiColors.loss,
+          const Divider(height: 20),
+          Text('Paid by', style: t.textTheme.titleSmall),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final m in [PayMode.cash, PayMode.upi, PayMode.card])
+                ChoiceChip(
+                  label: Text(payLabel(m)),
+                  selected: !split && payMode == m,
+                  onSelected: (_) => setState(() {
+                    split = false;
+                    payMode = m;
+                  }),
                 ),
+              ChoiceChip(
+                label: const Text('Credit (udhaar)'),
+                selected: !split && payMode == null,
+                onSelected: (_) async {
+                  if (draft.customerId == null) {
+                    await _pickCustomer(store);
+                    if (draft.customerId == null) return;
+                  }
+                  setState(() {
+                    split = false;
+                    payMode = null;
+                  });
+                },
               ),
+            ],
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => setState(() {
+                if (split) {
+                  split = false;
+                  payMode ??= PayMode.cash;
+                } else {
+                  draft.paid
+                    ..clear()
+                    ..addAll(_paid(p.total));
+                  split = true;
+                }
+                gen++;
+              }),
+              child: Text(split ? 'Paid in one go' : 'Split or part payment'),
             ),
-            const Divider(height: 24),
-            Text('Payment', style: t.textTheme.titleSmall),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final m in [PayMode.cash, PayMode.upi, PayMode.card])
-                  ActionChip(
-                    label: Text('${payLabel(m)} full'),
-                    onPressed: () => setState(() {
-                      paymentTouched = true;
-                      draft.paid
-                        ..clear()
-                        ..[m] = p.total;
-                      gen++;
-                    }),
-                  ),
-                if (draft.customerId != null)
-                  ActionChip(
-                    label: const Text('All on credit'),
-                    onPressed: () => setState(() {
-                      paymentTouched = true;
-                      draft.paid.clear();
-                      gen++;
-                    }),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
+          ),
+          if (split)
             Wrap(
               spacing: 12,
               runSpacing: 8,
@@ -479,135 +740,264 @@ class _BillingScreenState extends State<BillingScreen> {
                       SizedBox(width: 44, child: Text(payLabel(m))),
                       DecimalField(
                         key: ValueKey('pay$m$gen'),
-                        value: paymentTouched ? (draft.paid[m] ?? zero) : (m == defaultMode ? p.total : zero),
+                        value: draft.paid[m] ?? zero,
                         prefix: '₹',
                         width: 120,
-                        onChanged: (v) => setState(() {
-                          if (!paymentTouched) {
-                            paymentTouched = true;
-                            draft.paid
-                              ..clear()
-                              ..[defaultMode] = p.total;
-                          }
-                          draft.paid[m] = v;
-                        }),
+                        onChanged: (v) => setState(() => draft.paid[m] = v),
                       ),
                     ],
                   ),
               ],
             ),
-            const SizedBox(height: 8),
-            if (credit > zero)
-              Pill(
-                draft.customerId == null
-                    ? 'Unpaid ${inr(credit)} — choose a customer to give credit'
-                    : 'On credit (udhaar): ${inr(credit)}',
-                color: RiekiColors.loss,
-              )
-            else if (credit < zero)
-              Pill('Change to return: ${inr(-credit)}', color: t.colorScheme.tertiary),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-              onPressed: posting || credit < zero ? null : () => _save(store, p),
-              icon: const Icon(Icons.check),
-              label: Text(editing == null ? 'Save bill ${inr(p.total)}' : 'Save changes ${inr(p.total)}'),
+          const SizedBox(height: 8),
+          if (credit > zero)
+            Pill(
+              draft.customerId == null
+                  ? 'Unpaid ${inr(credit)} — choose a customer to give credit'
+                  : 'On credit (udhaar): ${inr(credit)}',
+              color: RiekiColors.loss,
+            )
+          else if (credit < zero)
+            Pill('Change to return: ${inr(-credit)}', color: t.colorScheme.tertiary),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+            onPressed: posting || credit < zero ? null : () => _save(store, p),
+            icon: const Icon(Icons.check),
+            label: Text(
+              editing == null ? 'Save bill ${inr(p.total)}' : 'Save changes ${inr(p.total)}',
+              style: const TextStyle(fontSize: 17),
             ),
-            if (credit < zero)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  'Enter the bill amount as paid (not the cash handed over) to save.',
-                  style: t.textTheme.bodySmall,
+          ),
+          if (credit < zero)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('Enter the bill amount as paid (not the cash handed over) to save.', style: t.textTheme.bodySmall),
+            ),
+        ],
+      ],
+    );
+  }
+
+  /// One bill line: name and price (tap to change), − qty +, line total.
+  Widget _lineRow(RiekiStore store, SaleLineDraft l, SalePreview? p) {
+    final t = Theme.of(context);
+    final item = store.item(l.itemId!)!;
+    final idx = p?.lines.indexOf(l) ?? -1;
+    final il = idx >= 0 ? p!.invoice.lines[idx] : null;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => _editLine(store, l),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.name, style: t.textTheme.titleSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          l.price == null ? 'Tap to set price' : '${inr(l.price!)} / ${l.unit}',
+                          style: t.textTheme.bodySmall?.merge(tabular).copyWith(
+                            color: l.price == null ? t.colorScheme.error : t.colorScheme.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(Icons.edit_outlined, size: 13, color: t.colorScheme.primary),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-          ],
+            ),
+          ),
+          IconButton.filledTonal(
+            tooltip: l.qty > one ? 'One less' : 'Remove',
+            visualDensity: VisualDensity.compact,
+            onPressed: () => setState(() {
+              if (l.qty > one) {
+                l.qty -= one;
+              } else {
+                draft.lines.remove(l);
+              }
+              gen++;
+            }),
+            icon: Icon(l.qty > one ? Icons.remove : Icons.delete_outline, size: 18),
+          ),
+          InkWell(
+            onTap: () => _editLine(store, l),
+            child: SizedBox(
+              key: ValueKey('q${_key(l)}-$gen'),
+              width: 44,
+              child: Text(qtyText(l.qty), textAlign: TextAlign.center, style: t.textTheme.titleMedium?.merge(tabular)),
+            ),
+          ),
+          IconButton.filledTonal(
+            tooltip: 'One more',
+            visualDensity: VisualDensity.compact,
+            onPressed: () => setState(() {
+              l.qty += one;
+              gen++;
+            }),
+            icon: const Icon(Icons.add, size: 18),
+          ),
+          SizedBox(
+            width: 86,
+            child: Text(
+              il == null ? '' : inr(il.total),
+              textAlign: TextAlign.right,
+              style: t.textTheme.titleSmall?.merge(tabular),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _lineRow(RiekiStore store, SaleLineDraft l, SalePreview? p, int index) {
-    final t = Theme.of(context);
+  /// Change quantity, unit or price of a line, or remove it.
+  Future<void> _editLine(RiekiStore store, SaleLineDraft l) async {
     final item = store.item(l.itemId!)!;
     final units = store.converter(item.id).usableUnits().map((u) => u.code).toList();
-    final idx = p?.lines.indexOf(l) ?? -1;
-    final il = idx >= 0 ? p!.invoice.lines[idx] : null;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Wrap(
-          spacing: 10,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            SizedBox(width: 150, child: Text(item.name, style: t.textTheme.titleSmall)),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton.outlined(
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => setState(() {
-                    if (l.qty > one) {
-                      l.qty -= one;
-                    } else {
-                      draft.lines.remove(l);
-                    }
-                    gen++;
-                  }),
-                  icon: const Icon(Icons.remove, size: 16),
-                ),
-                DecimalField(
-                  key: ValueKey('q${_key(l)}-$gen'),
-                  value: l.qty,
-                  allowZero: false,
-                  width: 80,
-                  onChanged: (v) => setState(() => l.qty = v),
-                ),
-                IconButton.outlined(
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => setState(() {
-                    l.qty += one;
-                    gen++;
-                  }),
-                  icon: const Icon(Icons.add, size: 16),
-                ),
-                PopupMenuButton<String>(
-                  tooltip: 'Unit',
-                  onSelected: (u) => setState(() {
-                    l.unit = u;
-                    l.price = store.salesSvc.defaultPrice(item, u, includeTax: draft.pricesIncludeTax) ?? l.price;
-                    gen++;
-                  }),
-                  itemBuilder: (_) => [for (final u in units) PopupMenuItem(value: u, child: Text(u))],
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                    child: Text(
-                      l.unit,
-                      style: TextStyle(color: t.colorScheme.primary, fontWeight: FontWeight.w600),
-                    ),
+    var qty = l.qty;
+    var unit = l.unit;
+    Rational? price = l.price;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: Text(item.name),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const SizedBox(width: 70, child: Text('Quantity')),
+                  DecimalField(value: qty, allowZero: false, width: 110, onChanged: (v) => qty = v),
+                  const SizedBox(width: 8),
+                  if (units.length > 1)
+                    DropdownButton<String>(
+                      value: unit,
+                      items: [for (final u in units) DropdownMenuItem(value: u, child: Text(u))],
+                      onChanged: (u) => set(() {
+                        if (u == null) return;
+                        unit = u;
+                        price = store.salesSvc.defaultPrice(item, u, includeTax: draft.pricesIncludeTax) ?? price;
+                      }),
+                    )
+                  else
+                    Text(unit),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const SizedBox(width: 70, child: Text('Price')),
+                  DecimalField.optional(
+                    key: ValueKey('edit-price-$unit'),
+                    value: price,
+                    prefix: '₹',
+                    suffix: '/$unit',
+                    width: 150,
+                    onOptionalChanged: (v) => price = v,
                   ),
-                ),
-              ],
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton.icon(
+              onPressed: () => Navigator.pop(c, 'remove'),
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Remove'),
             ),
-            DecimalField.optional(
-              key: ValueKey('p${_key(l)}-$gen'),
-              value: l.price,
-              prefix: '₹',
-              suffix: '/${l.unit}',
-              hint: 'price',
-              width: 130,
-              onOptionalChanged: (v) => setState(() => l.price = v),
+            FilledButton(onPressed: () => Navigator.pop(c, 'ok'), child: const Text('Done')),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || result == null) return;
+    setState(() {
+      if (result == 'remove') {
+        draft.lines.remove(l);
+      } else {
+        l
+          ..qty = qty
+          ..unit = unit
+          ..price = price;
+      }
+      gen++;
+    });
+  }
+}
+
+/// Bottom sheet: search customers, walk-in, or add a new one.
+class _CustomerPicker extends StatefulWidget {
+  static const walkIn = -1;
+  static const newCustomer = -2;
+  final RiekiStore store;
+  final int? selected;
+  const _CustomerPicker({required this.store, required this.selected});
+  @override
+  State<_CustomerPicker> createState() => _CustomerPickerState();
+}
+
+class _CustomerPickerState extends State<_CustomerPicker> {
+  String q = '';
+  @override
+  Widget build(BuildContext context) {
+    final svc = widget.store.salesSvc;
+    final list = widget.store.customers
+        .where((c) => !c.archived && (q.isEmpty || c.name.toLowerCase().contains(q.toLowerCase()) || (c.phone).contains(q)))
+        .toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.7,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: TextField(
+                autofocus: false,
+                onChanged: (v) => setState(() => q = v),
+                decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search customer or phone'),
+              ),
             ),
-            if (il != null) Text(inr(il.total), style: t.textTheme.titleSmall?.merge(tabular)),
-            IconButton(
-              tooltip: 'Remove',
-              onPressed: () => setState(() {
-                draft.lines.remove(l);
-                gen++;
-              }),
-              icon: const Icon(Icons.close, size: 18),
+            ListTile(
+              leading: const Icon(Icons.person_add_alt),
+              title: const Text('New customer'),
+              onTap: () => Navigator.pop(context, _CustomerPicker.newCustomer),
+            ),
+            ListTile(
+              leading: const Icon(Icons.person_outline),
+              title: const Text('Walk-in customer'),
+              selected: widget.selected == null,
+              onTap: () => Navigator.pop(context, _CustomerPicker.walkIn),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: ListView(
+                children: [
+                  for (final c in list)
+                    ListTile(
+                      leading: const Icon(Icons.person),
+                      title: Text(c.name),
+                      subtitle: svc.outstanding(c.id) > zero
+                          ? Text('Owes ${inr(svc.outstanding(c.id))}', style: const TextStyle(color: RiekiColors.loss))
+                          : (c.phone.isEmpty ? null : Text(c.phone)),
+                      selected: widget.selected == c.id,
+                      onTap: () => Navigator.pop(context, c.id),
+                    ),
+                ],
+              ),
             ),
           ],
         ),
