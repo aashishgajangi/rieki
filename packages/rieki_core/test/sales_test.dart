@@ -62,4 +62,22 @@ void main() {
     expect(() => share(di(2), di(2), d('66.66')), throwsArgumentError); // only 1 left
     expect(fixed(share(di(3), zero, zero), 2), '100.00');
   });
+
+  test('per-device series never clash and stay within 16 characters', () {
+    final d = DateTime(2026, 11, 9);
+    expect(seriesPrefix('INV', ''), 'INV');
+    expect(seriesPrefix('INV', 'A'), 'INV-A');
+    expect(seriesPrefix('CN', 'B'), 'CN-B');
+    final main = invoiceNumber(seriesPrefix('INV', ''), d, 1);
+    final helper = invoiceNumber(seriesPrefix('INV', 'A'), d, 1);
+    expect(main, 'INV/26-27/0001');
+    expect(helper, 'INV-A/26-27/0001');
+    expect(helper.length, lessThanOrEqualTo(16));
+    // Each series counts on its own: helper bills don't move main's number.
+    expect(nextInvoiceSeq([main, helper, 'INV-A/26-27/0002'], 'INV', d), 2);
+    expect(nextInvoiceSeq([main, helper, 'INV-A/26-27/0002'], 'INV-A', d), 3);
+    expect(() => seriesPrefix('INV', 'AB'), throwsArgumentError);
+    expect(() => seriesPrefix('INV', 'a'), throwsArgumentError);
+    expect(isDeviceCode('Z'), isTrue);
+  });
 }

@@ -65,7 +65,8 @@ class ReturnsService {
   final RiekiStore store;
   ReturnsService(this.db, this.store);
 
-  static const prefix = 'CN';
+  /// This device's series: 'CN' on main, 'CN-A' on helper A.
+  String get prefix => seriesPrefix('CN', store.seriesCode);
 
   List<CreditNoteLineRow> returnedLines(int saleLineId) =>
       store.creditNoteLines.where((l) => l.saleLineId == saleLineId).toList();

@@ -51,7 +51,8 @@ class PurchaseReturnsService {
   final RiekiStore store;
   PurchaseReturnsService(this.db, this.store);
 
-  static const prefix = 'DN';
+  /// This device's series: 'DN' on main, 'DN-A' on helper A.
+  String get prefix => seriesPrefix('DN', store.seriesCode);
 
   List<DebitNoteLineRow> returnedLines(int billLineId) =>
       store.debitNoteLines.where((l) => l.billLineId == billLineId).toList();

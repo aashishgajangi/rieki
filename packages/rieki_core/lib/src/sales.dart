@@ -15,6 +15,19 @@ String financialYear(DateTime d) {
 String invoiceNumber(String prefix, DateTime date, int seq) =>
     '$prefix/${financialYear(date)}/${seq.toString().padLeft(4, '0')}';
 
+/// Series for a document type on one device (Wi-Fi sync, schema v17).
+/// The main device uses the base (`INV`); each helper adds its letter
+/// (`INV-A`), so devices never issue the same number while offline.
+/// One letter keeps `INV-A/26-27/0001` within GST's 16-character limit.
+String seriesPrefix(String base, String deviceCode) {
+  if (deviceCode.isEmpty) return base;
+  if (!isDeviceCode(deviceCode)) throw ArgumentError('Device code must be one letter A–Z: $deviceCode');
+  return '$base-$deviceCode';
+}
+
+/// A helper device's series letter: exactly one of A–Z.
+bool isDeviceCode(String code) => RegExp(r'^[A-Z]$').hasMatch(code);
+
 /// Next sequence number given numbers already used in the same series
 /// (cancelled invoices keep their number, so they still count).
 int nextInvoiceSeq(Iterable<String> usedNumbers, String prefix, DateTime date) {

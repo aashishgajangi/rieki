@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
@@ -517,8 +518,44 @@ class ItemAliases extends Table {
   DateTimeColumn get updatedAt => dateTime()();
 }
 
+/// Wi-Fi sync role of this installation (schema v17, docs/07-sync-design.md).
+enum DeviceRole { main, helper }
+
+/// This installation's identity for Wi-Fi sync (schema v17). Always one
+/// row, id 1. It belongs to the device, not the book: a helper keeps it when
+/// it takes in the main device's book.
+@DataClassName('DeviceRow')
+class ThisDevice extends Table {
+  IntColumn get id => integer()();
+  TextColumn get deviceId => text()();
+  TextColumn get name => text().withDefault(const Constant(''))();
+  TextColumn get role => textEnum<DeviceRole>().withDefault(Constant(DeviceRole.main.name))();
+
+  /// '' on the main device; one letter A–Z on a helper (INV-A/…).
+  TextColumn get seriesCode => text().withDefault(const Constant(''))();
+
+  /// Shared by all devices paired into one business; null until paired.
+  TextColumn get pairingId => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// What a helper recorded, waiting to be sent to the main device (v17).
+/// `payload` is the original draft as JSON; `docNo` the number it got here.
+@DataClassName('OutboxRow')
+class Outbox extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  TextColumn get kind => text()();
+  TextColumn get payload => text()();
+  TextColumn get docNo => text().withDefault(const Constant(''))();
+}
+
 @DriftDatabase(
   tables: [
+    ThisDevice,
+    Outbox,
     Businesses,
     Items,
     ItemConversions,
@@ -594,7 +631,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 17;
 
   /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
   /// add a column only if it is not there yet.
@@ -620,6 +657,15 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
+      }
+      if (from < 17) {
+        for (final TableInfo t in [thisDevice, outbox]) {
+          final exists = await customSelect(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+            variables: [Variable.withString(t.actualTableName)],
+          ).get();
+          if (exists.isEmpty) await m.createTable(t);
+        }
       }
       if (from < 16) {
         await _addColumnIfMissing(m, items, items.stockClass);
@@ -702,6 +748,7 @@ class AppDatabase extends _$AppDatabase {
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
+      await ensureDevice();
       // Default channels the owner can rename, change or switch off.
       if ((await select(salesChannels).get()).isEmpty) {
         for (final (i, (name, incl)) in const [
@@ -716,6 +763,19 @@ class AppDatabase extends _$AppDatabase {
       }
     },
   );
+
+  // ---------- this device (Wi-Fi sync) ----------
+  /// Creates this installation's row on first open: a random id, main role.
+  Future<DeviceRow> ensureDevice() async {
+    final row = await (select(thisDevice)..where((d) => d.id.equals(1))).getSingleOrNull();
+    if (row != null) return row;
+    final r = Random.secure();
+    final id = List.generate(16, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+    await into(thisDevice).insert(ThisDeviceCompanion.insert(id: const Value(1), deviceId: id));
+    return (select(thisDevice)..where((d) => d.id.equals(1))).getSingle();
+  }
+
+  Stream<DeviceRow?> watchDevice() => (select(thisDevice)..where((d) => d.id.equals(1))).watchSingleOrNull();
 
   // ---------- business ----------
   Stream<BusinessRow?> watchBusiness() => (select(businesses)..where((b) => b.id.equals(1))).watchSingleOrNull();

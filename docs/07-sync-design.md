@@ -37,11 +37,28 @@ give wrong costs. So:
   "sync by file" — a helper exports its outbox as a file, sends it on
   WhatsApp/pen drive, main opens it (no internet in Rieki itself).
 
+## Switching the main device (owner, 2026-11-09)
+
+Settings → Devices → "Make this device main" on the new device, while the
+current main is on the same Wi-Fi:
+1. Current main first takes in any outbox the new device has.
+2. It sends the complete book to the new device and marks itself helper.
+3. Only when the new device confirms the book is stored does it become
+   main (a two-step handover, so there are never two mains or none).
+4. Other helpers learn the new main on their next sync: paired devices find
+   each other on the local Wi-Fi by a local broadcast that carries only the
+   business's pairing id (no names or data), so nobody re-scans a QR.
+Bill series stay with each device (the phone keeps `A/`, PC keeps `INV/`).
+If the old main is lost or broken: restore its latest backup on the new
+device and make it main (helpers then re-pair; any outbox they hold is kept).
+
 ## Numbering
 
 Each device has its own invoice series so numbers never clash offline:
-main `INV/26-27/0001`, helper 1 `A/26-27/0001`, helper 2 `B/26-27/0001`
-(prefix editable). GST allows multiple series.
+main `INV/26-27/0001`, helper A `INV-A/26-27/0001`, helper B
+`INV-B/26-27/0001`; credit/debit notes the same (`CN-A/…`, `DN-A/…`). One
+letter A–Z per helper keeps numbers within GST's 16 characters. GST allows
+multiple series. (Built in step 1: `seriesPrefix` in rieki_core.)
 
 ## Stock while offline
 
@@ -69,7 +86,9 @@ list is the device count for the licence.
 
 ## Steps
 
-1. Database: device id, per-device series, outbox table (schema v17).
+1. ✅ Database: device id, per-device series, outbox table (schema v17),
+   2026-11-09. Note for step 3: restoring a backup brings the other
+   device's `this_device` row — keep the local row on restore.
 2. Outbox recording for every posting screen; replay on main (tests: a
    helper's day replayed on main gives exactly the same book).
 3. Sync server/client with TLS + LAN-only guard; QR pairing.

@@ -74,7 +74,8 @@ class SalesService {
   final RiekiStore store;
   SalesService(this.db, this.store);
 
-  static const prefix = 'INV';
+  /// This device's series: 'INV' on main, 'INV-A' on helper A.
+  String get prefix => seriesPrefix('INV', store.seriesCode);
 
   /// Only regular GST businesses charge GST; others issue a Bill of Supply.
   bool get chargesGst => store.business?.gstScheme == GstScheme.regular;

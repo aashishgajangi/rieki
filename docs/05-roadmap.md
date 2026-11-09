@@ -165,7 +165,7 @@ orders → one bill screen with a **channel** field; tracks credit (udhaar).
 - [ ] Play signing key + App Bundle
 - [x] rieki.app site live (2026-11-09): home, pricing, download, privacy, terms, support — static Astro on the VPS, tool/deploy_website.sh
 - [ ] Play listing → closed beta (10–20 businesses)
-- [ ] Same Wi-Fi sync (per-device invoice series first)
+- [ ] Same Wi-Fi sync — docs/07-sync-design.md (step 1 done 2026-11-09: device id, outbox, per-device series)
 - [ ] Pro ₹1,999/yr: offline licence + Play Billing
 - [ ] Microsoft Store (MSIX), Linux .deb
 

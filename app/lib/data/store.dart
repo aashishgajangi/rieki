@@ -21,6 +21,12 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
   final _subs = <StreamSubscription>[];
 
   BusinessRow? business;
+
+  /// This installation (Wi-Fi sync); null only before the first load.
+  DeviceRow? device;
+
+  /// '' on the main device, one letter on a helper (bills INV-A/…).
+  String get seriesCode => device?.seriesCode ?? '';
   List<ItemRow> items = [];
   List<ConversionRow> conversions = [];
   List<SupplierRow> suppliers = [];
@@ -51,7 +57,7 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
   List<RevisionRow> revisionsOf(String kind, int docId) =>
       revisions.where((r) => r.kind == kind && r.docId == docId).toList();
 
-  bool get ready => _loaded.length == 26;
+  bool get ready => _loaded.length == _subs.length;
 
   late final stock = StockService(db, this);
   late final production = ProductionService(db, this);
@@ -84,6 +90,7 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
     }
 
     on('b', db.watchBusiness(), (v) => business = v);
+    on('dev', db.watchDevice(), (v) => device = v);
     on('i', db.watchItems(includeArchived: true), (v) => items = v);
     on('c', db.watchConversions(), (v) => conversions = v);
     on('s', db.watchSuppliers(), (v) => suppliers = v);
