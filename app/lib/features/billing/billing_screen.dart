@@ -9,6 +9,7 @@ import '../../widgets/common.dart';
 import '../../widgets/help_texts.dart';
 import '../../widgets/decimal_field.dart';
 import '../items/set_price_dialog.dart';
+import '../production/production_screen.dart' show RunEditor;
 import 'customers_screen.dart' show CustomerEditor;
 import 'invoice_pdf.dart';
 import 'sales_list.dart';
@@ -160,6 +161,89 @@ class _BillingScreenState extends State<BillingScreen> {
   final _lineKeys = <SaleLineDraft, int>{};
   int _seed = 0;
   final _search = TextEditingController();
+
+  /// Item that is short of stock in the current bill, if any.
+  int? _short;
+
+  /// Stock ran out while billing: add what is on the shelf now (a stock
+  /// count at the item's cost), without leaving the bill.
+  Future<void> _addStock(RiekiStore store, int itemId) async {
+    final item = store.item(itemId)!;
+    final have = store.inventory.onHand('$itemId');
+    final need = draft.lines.where((l) => l.itemId == itemId).fold(zero, (a, l) => a + l.qty);
+    var qty = need > have ? need : have;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Stock of ${item.name}'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Rieki shows ${qtyText(have)} ${item.stockUnit}. How many do you have on the shelf now?'),
+            const SizedBox(height: 12),
+            DecimalField(value: qty, allowZero: false, width: 140, suffix: item.stockUnit, onChanged: (v) => qty = v),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Save stock')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await store.stock.recordCount(itemId, qty, note: 'Stock count from billing');
+      if (mounted) setState(() => error = null);
+    } on MissingCost {
+      if (mounted) {
+        setState(() => error = '${item.name} has no cost yet. Open Items → ${item.name} and enter its cost (or a recipe), then add stock.');
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = '$e');
+    }
+  }
+
+  /// Short-stock message with the ways out, right where the problem is.
+  Widget _shortStock(RiekiStore store, String message) {
+    final id = _short;
+    final f = id == null ? null : store.formulaForItem(id);
+    return Card(
+      color: Theme.of(context).colorScheme.errorContainer,
+      margin: const EdgeInsets.only(top: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(message, style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer)),
+            if (id != null) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (f != null)
+                    FilledButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(fullscreenDialog: true, builder: (_) => RunEditor(formulaId: f.id)),
+                      ),
+                      icon: const Icon(Icons.precision_manufacturing_outlined),
+                      label: const Text('Record batch'),
+                    ),
+                  OutlinedButton.icon(
+                    onPressed: () => _addStock(store, id),
+                    icon: const Icon(Icons.inventory_2_outlined),
+                    label: const Text('Add stock'),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 
   int _key(SaleLineDraft l) => _lineKeys.putIfAbsent(l, () => _seed++);
 
@@ -351,10 +435,12 @@ class _BillingScreenState extends State<BillingScreen> {
     final wide = MediaQuery.sizeOf(context).width >= 900;
     SalePreview? p;
     String? previewError;
+    _short = null;
     if (draft.lines.isNotEmpty) {
       try {
         p = store.salesSvc.preview(draft);
       } on InsufficientStock catch (e) {
+        _short = int.tryParse(e.itemId);
         previewError =
             'Only ${qtyText(e.available)} ${store.item(int.parse(e.itemId))?.stockUnit} '
             '${store.nameOf(e.itemId)} in stock.';
@@ -643,7 +729,7 @@ class _BillingScreenState extends State<BillingScreen> {
               label: const Text('Add more items'),
             ),
           ),
-        if (previewError != null) Padding(padding: const EdgeInsets.only(top: 8), child: Banner2(previewError)),
+        if (previewError != null) _shortStock(store, previewError),
         if (p != null) ...[
           const Divider(height: 24),
           if (svc.chargesGst) ...[

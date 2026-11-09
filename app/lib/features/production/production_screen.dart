@@ -119,13 +119,15 @@ class ProductionScreen extends StatelessWidget {
 
 /// Record a production batch: planned vs actual, live cost.
 class RunEditor extends StatefulWidget {
-  const RunEditor({super.key});
+  /// Opens with this recipe already chosen (e.g. from billing when stock ran out).
+  final int? formulaId;
+  const RunEditor({super.key, this.formulaId});
   @override
   State<RunEditor> createState() => _RunEditorState();
 }
 
 class _RunEditorState extends State<RunEditor> {
-  RunDraft? draft;
+  late RunDraft? draft = widget.formulaId == null ? null : RunDraft(widget.formulaId!);
   String? error;
   bool posting = false;
   int fieldGen = 0; // resets input fields when the recipe or batches change

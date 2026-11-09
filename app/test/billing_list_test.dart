@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -54,6 +54,52 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'dough');
     await tester.pump(const Duration(milliseconds: 300));
     expect(dough, findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    store.dispose();
+    await tester.pump(Duration.zero);
+  });
+
+  testWidgets('out of stock while billing: Add stock right there, then save', (tester) async {
+    tester.view.physicalSize = const Size(400, 860);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(_loadRoboto);
+    final db = AppDatabase(NativeDatabase.memory());
+    final store = RiekiStore(db);
+    await tester.pumpWidget(RiekiApp(store: store));
+    loadSampleBakery(db).then(
+      (_) => db.saveBusiness(
+        BusinessesCompanion.insert(name: 'Sai Bakers', type: BusinessType.manufacturer, gstScheme: GstScheme.regular, stateCode: '27', packId: 'food'),
+      ),
+    );
+    Future<void> flush([int n = 6]) async {
+      for (var i = 0; i < n; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await flush(12);
+    final bread = store.items.firstWhere((i) => i.name == 'Bread loaf 400 g');
+    (db.update(db.items)..where((i) => i.id.equals(bread.id))).write(ItemsCompanion(salePrice: Value(di(40))));
+    await flush();
+    await tester.tap(find.byType(NavigationDestination).at(1));
+    await flush();
+    await tester.tap(find.widgetWithText(ProductTile, 'Bread loaf 400 g'));
+    await tester.pump();
+    await tester.tap(find.text('Review bill'));
+    await flush();
+    expect(find.textContaining('in stock'), findsWidgets);
+    expect(find.text('Record batch'), findsOneWidget); // bread has a recipe
+    await tester.tap(find.text('Add stock'));
+    await flush();
+    await tester.enterText(find.byType(TextField).last, '5');
+    await tester.tap(find.text('Save stock'));
+    await flush(10);
+    expect(store.inventory.onHand('${bread.id}'), di(5));
+    expect(find.text('Add stock'), findsNothing);
+    expect(find.textContaining('Save bill'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     store.dispose();

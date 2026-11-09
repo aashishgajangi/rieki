@@ -42,6 +42,9 @@ class _ItemEditorState extends State<ItemEditor> {
   late Rational? salePrice = widget.item?.salePrice;
   late Rational? minStock = widget.item?.minStock;
   late StockClass? stockClass = widget.item?.stockClass;
+
+  /// New bought items: what is on the shelf today (recorded as opening stock).
+  Rational? stockNow;
   late final List<_ConvDraft> convs = [
     for (final c in store.conversions.where((c) => c.itemId == widget.item?.id))
       _ConvDraft(c.fromQty, c.fromUnit, c.toQty, c.toUnit),
@@ -86,7 +89,12 @@ class _ItemEditorState extends State<ItemEditor> {
         return;
       }
     }
-    await store.db.saveItem(
+    final opening = widget.item == null && _buys && stockNow != null && stockNow! > zero ? stockNow : null;
+    if (opening != null && stdCost == null) {
+      setState(() => error = 'Enter the cost per $stockUnit so the stock you have now has a value');
+      return;
+    }
+    final id = await store.db.saveItem(
       ItemsCompanion(
         id: widget.item == null ? const Value.absent() : Value(widget.item!.id),
         name: Value(name.text.trim()),
@@ -116,6 +124,13 @@ class _ItemEditorState extends State<ItemEditor> {
           ),
       ],
     );
+    if (opening != null) {
+      // Wait until the live store has the new item, then count its stock.
+      for (var i = 0; i < 50 && store.item(id) == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+      }
+      await store.stock.recordCount(id, opening, note: 'Opening stock');
+    }
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -252,6 +267,23 @@ class _ItemEditorState extends State<ItemEditor> {
                 DecimalField.optional(value: stdCost, prefix: '₹', width: 130, onOptionalChanged: (v) => stdCost = v),
               ],
             ),
+          if (widget.item == null && _buys) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: Text('Stock you have now (optional)', style: t.textTheme.bodyMedium),
+                ),
+                DecimalField.optional(
+                  value: stockNow,
+                  suffix: stockUnit,
+                  hint: '0',
+                  width: 130,
+                  onOptionalChanged: (v) => stockNow = v,
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 12),
           Row(
             children: [
