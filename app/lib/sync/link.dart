@@ -1,0 +1,422 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:drift/drift.dart' show Value;
+
+import '../data/backup_service.dart';
+import '../data/db.dart';
+import '../data/store.dart';
+import 'lan.dart';
+import 'seal.dart';
+
+/// The Wi-Fi link between a business's devices (docs/07-sync-design.md).
+/// Plain HTTP on the local network only, every body sealed with AES-GCM:
+/// the one-time pairing secret from the QR code while pairing, then each
+/// device's own key. The main device serves; helpers ask.
+const syncPort = 47321;
+const discoveryPort = 47322;
+
+class SyncLinkError implements Exception {
+  final String message;
+  SyncLinkError(this.message);
+  @override
+  String toString() => message;
+}
+
+String _b64(List<int> b) => base64Encode(b);
+Uint8List _unb64(String s) => base64Decode(s);
+
+/// What the QR code on the main device carries.
+class PairingOffer {
+  final String address; // "192.168.1.5:47321"
+  final String id; // business pairing id
+  final Uint8List secret; // one-time, valid for [validFor]
+  final String business;
+  final DateTime made = DateTime.now();
+  static const validFor = Duration(minutes: 10);
+  PairingOffer(this.address, this.id, this.secret, this.business);
+
+  bool get expired => DateTime.now().difference(made) > validFor;
+
+  String encode() => jsonEncode({'rieki': 1, 'a': address, 'p': id, 's': _b64(secret), 'n': business});
+
+  static PairingOffer? decode(String text) {
+    try {
+      final j = jsonDecode(text.trim()) as Map<String, Object?>;
+      if (j['rieki'] != 1) return null;
+      final a = j['a'] as String;
+      if (parseLocal(a) == null) return null;
+      return PairingOffer(a, j['p'] as String, _unb64(j['s'] as String), j['n'] as String? ?? '');
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+String _hex(List<int> b) => b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+
+// ======================================================================
+// Main device
+// ======================================================================
+
+/// Runs on the main device while Rieki is open there.
+class SyncServer {
+  /// The live store (it is replaced when a book is restored).
+  final RiekiStore Function() store;
+
+  /// Called after this device handed the main book to another device.
+  final void Function(String newMainAddress) onBecameHelper;
+
+  SyncServer({required this.store, required this.onBecameHelper});
+
+  HttpServer? _http;
+  RawDatagramSocket? _udp;
+  PairingOffer? offer;
+  String? _handoverTo;
+  Timer? _handoverTimer;
+  Future<void> _queue = Future.value();
+  int get port => _http?.port ?? 0;
+  bool get running => _http != null;
+
+  /// Set while another device is taking over as main: nothing may be
+  /// recorded here until it finishes or is called off.
+  bool get handingOver => _handoverTo != null;
+
+  Future<void> start({int port = syncPort}) async {
+    if (_http != null) return;
+    try {
+      _http = await HttpServer.bind(InternetAddress.anyIPv4, port);
+    } on SocketException {
+      _http = await HttpServer.bind(InternetAddress.anyIPv4, 0); // port taken: any free one
+    }
+    _http!.listen((req) => _queue = _queue.then((_) => _handle(req)).catchError((_) {}));
+    try {
+      _udp = await RawDatagramSocket.bind(InternetAddress.anyIPv4, discoveryPort, reuseAddress: true);
+      _udp!.listen((e) {
+        if (e != RawSocketEvent.read) return;
+        final d = _udp!.receive();
+        if (d == null || !isLocalAddress(d.address)) return;
+        final msg = utf8.decode(d.data, allowMalformed: true);
+        final pid = store().device?.pairingId;
+        if (pid != null && msg == 'RIEKI?$pid') {
+          _udp!.send(utf8.encode('RIEKI!$pid:${_http!.port}'), d.address, d.port);
+        }
+      });
+    } catch (_) {
+      // Discovery is a convenience; the saved address still works.
+    }
+  }
+
+  Future<void> stop() async {
+    _handoverTimer?.cancel();
+    _handoverTo = null;
+    await _http?.close(force: true);
+    _http = null;
+    _udp?.close();
+    _udp = null;
+  }
+
+  /// Makes a fresh one-time QR offer (also starts the server).
+  Future<PairingOffer> newOffer() async {
+    await start();
+    final s = store();
+    var pid = s.device!.pairingId;
+    if (pid == null) {
+      pid = _hex(randomBytes(8));
+      await s.db.update(s.db.thisDevice).write(ThisDeviceCompanion(pairingId: Value(pid)));
+    }
+    final ips = await localAddresses();
+    if (ips.isEmpty) throw SyncLinkError('This device is not on a Wi-Fi network.');
+    return offer = PairingOffer('${ips.first.address}:$port', pid, randomBytes(32), s.business?.name ?? '');
+  }
+
+  Future<void> _handle(HttpRequest req) async {
+    final res = req.response;
+    try {
+      final from = req.connectionInfo?.remoteAddress;
+      if (from == null || !isLocalAddress(from)) {
+        res.statusCode = HttpStatus.forbidden;
+        return;
+      }
+      if (req.method != 'POST') {
+        res.statusCode = HttpStatus.methodNotAllowed;
+        return;
+      }
+      final body = await req.fold<List<int>>(<int>[], (a, b) => a..addAll(b));
+      final path = req.uri.path;
+      if (path == '/pair') {
+        return await _pair(req, res, body);
+      }
+      final dev = req.headers.value('x-device') ?? '';
+      final s = store();
+      final row = await (s.db.select(s.db.pairedDevices)..where((d) => d.deviceId.equals(dev))).getSingleOrNull();
+      if (row == null) {
+        res.statusCode = HttpStatus.unauthorized; // unpaired or unknown
+        return;
+      }
+      final key = _unb64(row.key);
+      final msg = jsonDecode(utf8.decode(unseal(key, body, path))) as Map<String, Object?>;
+      final reply = await _route(path, row, msg, from);
+      res.headers.contentType = ContentType.binary;
+      res.add(seal(key, utf8.encode(jsonEncode(reply)), '$path:reply'));
+    } on SealError {
+      res.statusCode = HttpStatus.unauthorized;
+    } catch (e) {
+      res.statusCode = HttpStatus.internalServerError;
+      res.write('$e');
+    } finally {
+      await res.close();
+    }
+  }
+
+  Future<void> _pair(HttpRequest req, HttpResponse res, List<int> body) async {
+    final o = offer;
+    if (o == null || o.expired || req.headers.value('x-pair') != o.id) {
+      res.statusCode = HttpStatus.gone; // ask the main device for a new QR code
+      return;
+    }
+    final msg = jsonDecode(utf8.decode(unseal(o.secret, body, 'pair'))) as Map<String, Object?>;
+    offer = null; // one use only
+    final s = store();
+    final me = s.device!;
+    final devices = await s.db.select(s.db.pairedDevices).get();
+    // The main device lists itself too, so a later main knows it.
+    if (!devices.any((d) => d.deviceId == me.deviceId)) {
+      await s.db.into(s.db.pairedDevices).insert(
+        PairedDevicesCompanion.insert(
+          deviceId: me.deviceId,
+          name: me.name.isEmpty ? 'Main device' : me.name,
+          seriesCode: me.seriesCode,
+          key: _b64(randomBytes(32)),
+        ),
+      );
+    }
+    final deviceId = msg['deviceId'] as String;
+    final existing = devices.where((d) => d.deviceId == deviceId).firstOrNull;
+    final used = {me.seriesCode, for (final d in devices) d.seriesCode};
+    final series = existing?.seriesCode ??
+        'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').firstWhere((c) => !used.contains(c), orElse: () => '');
+    if (series.isEmpty) throw SyncLinkError('No bill series letters left');
+    final key = existing?.key ?? _b64(randomBytes(32));
+    await s.db.into(s.db.pairedDevices).insertOnConflictUpdate(
+      PairedDevicesCompanion.insert(
+        deviceId: deviceId,
+        name: msg['name'] as String? ?? 'Phone',
+        seriesCode: series,
+        key: key,
+      ),
+    );
+    res.headers.contentType = ContentType.binary;
+    res.add(
+      seal(
+        o.secret,
+        utf8.encode(jsonEncode({'series': series, 'key': key, 'pairingId': o.id, 'business': o.business})),
+        'pair:reply',
+      ),
+    );
+  }
+
+  Future<Map<String, Object?>> _route(String path, PairedDeviceRow from, Map<String, Object?> msg, InternetAddress ip) async {
+    final s = store();
+    final me = s.device!;
+    if (me.role != DeviceRole.main) {
+      // A repeated confirmation (the first reply was lost): already done.
+      if (path == '/handover/confirm' && me.mainAddress == '${ip.address}:${msg['port']}') return {'ok': true};
+      return {'notMain': true, 'mainAddress': me.mainAddress};
+    }
+    switch (path) {
+      case '/sync' || '/handover':
+        if (_handoverTo != null && _handoverTo != from.deviceId) {
+          return {'busy': 'Another device is taking over as main. Try again in a minute.'};
+        }
+        final rows = [
+          for (final o in (msg['outbox'] as List).cast<Map<String, Object?>>())
+            OutboxRow(
+              id: o['id'] as int,
+              uid: o['uid'] as String,
+              createdAt: DateTime.parse(o['at'] as String),
+              kind: o['kind'] as String,
+              payload: o['payload'] as String,
+              docNo: o['docNo'] as String? ?? '',
+            ),
+        ];
+        final result = await s.sync.replay(from.deviceId, rows);
+        await (s.db.update(s.db.pairedDevices)..where((d) => d.deviceId.equals(from.deviceId))).write(
+          PairedDevicesCompanion(lastSync: Value(DateTime.now())),
+        );
+        if (path == '/handover') {
+          // Stop recording here until the other device confirms (or 2 min pass).
+          _handoverTo = from.deviceId;
+          s.sync.paused = true;
+          _handoverTimer?.cancel();
+          _handoverTimer = Timer(const Duration(minutes: 2), () {
+            _handoverTo = null;
+            store().sync.paused = false;
+          });
+        }
+        final book = await _book(s);
+        return {
+          'applied': result.applied,
+          'problems': result.problems,
+          'book': _b64(gzip.encode(book)),
+          'mainName': me.name,
+        };
+      case '/handover/confirm':
+        if (_handoverTo != from.deviceId) return {'ok': false};
+        _handoverTimer?.cancel();
+        final address = '${ip.address}:${msg['port']}';
+        await s.db.update(s.db.thisDevice).write(
+          ThisDeviceCompanion(role: const Value(DeviceRole.helper), mainAddress: Value(address)),
+        );
+        _handoverTo = null;
+        s.sync.paused = false;
+        // After this reply has gone out.
+        Timer(const Duration(milliseconds: 400), () => onBecameHelper(address));
+        return {'ok': true};
+      default:
+        throw SyncLinkError('Unknown request $path');
+    }
+  }
+
+  static Future<List<int>> _book(RiekiStore s) async {
+    final f = File('${Directory.systemTemp.path}/rieki-book-${DateTime.now().microsecondsSinceEpoch}.sqlite');
+    await BackupService(s.db).snapshotTo(f);
+    final bytes = await f.readAsBytes();
+    await f.delete();
+    return bytes;
+  }
+}
+
+// ======================================================================
+// Helper device
+// ======================================================================
+
+class PairReply {
+  final String series, key, pairingId, business;
+  PairReply(this.series, this.key, this.pairingId, this.business);
+}
+
+class SyncReply {
+  final int applied;
+  final List<String> problems;
+  final List<int> book;
+  SyncReply(this.applied, this.problems, this.book);
+}
+
+/// The main device moved; [address] is where it is now (may be empty).
+class NotMain implements Exception {
+  final String address;
+  NotMain(this.address);
+}
+
+class SyncClient {
+  static HttpClient _client() => HttpClient()
+    ..connectionTimeout = const Duration(seconds: 5)
+    ..findProxy = (_) => 'DIRECT'; // never through a proxy
+
+  static Future<List<int>> _post(String address, String path, Map<String, String> headers, List<int> body) async {
+    final target = parseLocal(address);
+    if (target == null) throw SyncLinkError('$address is not on the local network');
+    final (ip, port) = target;
+    final c = _client();
+    try {
+      final req = await c.postUrl(Uri(scheme: 'http', host: ip.address, port: port, path: path));
+      headers.forEach(req.headers.set);
+      req.headers.contentType = ContentType.binary;
+      req.add(body);
+      final res = await req.close().timeout(const Duration(minutes: 3));
+      final bytes = await res.fold<List<int>>(<int>[], (a, b) => a..addAll(b));
+      if (res.statusCode == HttpStatus.gone) {
+        throw SyncLinkError('This pairing code has expired or was used. Show a new QR code on the main device.');
+      }
+      if (res.statusCode == HttpStatus.unauthorized) {
+        throw SyncLinkError('The main device does not know this device any more. Pair it again.');
+      }
+      if (res.statusCode != HttpStatus.ok) throw SyncLinkError('The main device said: ${utf8.decode(bytes, allowMalformed: true)}');
+      return bytes;
+    } on SocketException {
+      throw SyncLinkError('Could not reach the main device. Is Rieki open on it, on the same Wi-Fi?');
+    } on TimeoutException {
+      throw SyncLinkError('The main device did not answer in time.');
+    } finally {
+      c.close(force: true);
+    }
+  }
+
+  static Future<PairReply> pair(PairingOffer o, {required String deviceId, required String name}) async {
+    final body = seal(o.secret, utf8.encode(jsonEncode({'deviceId': deviceId, 'name': name})), 'pair');
+    final bytes = await _post(o.address, '/pair', {'x-pair': o.id}, body);
+    final j = jsonDecode(utf8.decode(unseal(o.secret, bytes, 'pair:reply'))) as Map<String, Object?>;
+    return PairReply(j['series'] as String, j['key'] as String, j['pairingId'] as String, j['business'] as String? ?? '');
+  }
+
+  static Future<Map<String, Object?>> call(
+    String address,
+    String path, {
+    required String deviceId,
+    required String key,
+    required Map<String, Object?> body,
+  }) async {
+    if (parseLocal(address) == null) throw SyncLinkError('$address is not on the local network');
+    final k = _unb64(key);
+    final bytes = await _post(address, path, {'x-device': deviceId}, seal(k, utf8.encode(jsonEncode(body)), path));
+    final j = jsonDecode(utf8.decode(unseal(k, bytes, '$path:reply'))) as Map<String, Object?>;
+    if (j['notMain'] == true) throw NotMain(j['mainAddress'] as String? ?? '');
+    if (j['busy'] != null) throw SyncLinkError(j['busy'] as String);
+    return j;
+  }
+
+  /// Sends the outbox; gets back what was taken in and the main book.
+  static Future<SyncReply> sync(
+    String address, {
+    required String deviceId,
+    required String key,
+    required List<OutboxRow> outbox,
+    bool handover = false,
+  }) async {
+    final j = await call(
+      address,
+      handover ? '/handover' : '/sync',
+      deviceId: deviceId,
+      key: key,
+      body: {
+        'outbox': [
+          for (final o in outbox)
+            {'id': o.id, 'uid': o.uid, 'at': o.createdAt.toIso8601String(), 'kind': o.kind, 'payload': o.payload, 'docNo': o.docNo},
+        ],
+      },
+    );
+    return SyncReply(
+      j['applied'] as int,
+      (j['problems'] as List).cast<String>(),
+      gzip.decode(_unb64(j['book'] as String)),
+    );
+  }
+
+  /// Asks the local network where this business's main device is now.
+  static Future<String?> discover(String pairingId, {Duration wait = const Duration(seconds: 2)}) async {
+    RawDatagramSocket? s;
+    try {
+      s = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
+      s.broadcastEnabled = true;
+      final done = Completer<String?>();
+      s.listen((e) {
+        if (e != RawSocketEvent.read) return;
+        final d = s!.receive();
+        if (d == null || !isLocalAddress(d.address)) return;
+        final msg = utf8.decode(d.data, allowMalformed: true);
+        if (msg.startsWith('RIEKI!$pairingId:') && !done.isCompleted) {
+          done.complete('${d.address.address}:${msg.substring('RIEKI!$pairingId:'.length)}');
+        }
+      });
+      s.send(utf8.encode('RIEKI?$pairingId'), InternetAddress('255.255.255.255'), discoveryPort);
+      return await done.future.timeout(wait, onTimeout: () => null);
+    } catch (_) {
+      return null;
+    } finally {
+      s?.close();
+    }
+  }
+}

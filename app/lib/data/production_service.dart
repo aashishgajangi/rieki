@@ -4,6 +4,7 @@ import 'package:rieki_core/rieki_core.dart';
 import 'db.dart';
 import 'stock_service.dart';
 import 'store.dart';
+import 'sync_service.dart';
 
 /// Production runs (docs R6). The preview and the real posting run the very
 /// same simulation; posting then writes its result in one transaction.
@@ -248,6 +249,12 @@ class ProductionService {
 
   /// Posts the run (and its sub-recipe runs). Returns the run id.
   Future<int> post(RunDraft d) => db.transaction(() async {
+    final id = await _post(d);
+    await store.sync.record('run', {'runId': id, 'draft': runDraftToJson(d)});
+    return id;
+  });
+
+  Future<int> _post(RunDraft d) => db.transaction(() async {
     final lots = await db.select(db.lots).get();
     final moves = await db.select(db.stockMovements).get();
     final inv = Inventory.replay(lots.map(toLotInfo), moves.map(toMovement));
@@ -329,6 +336,11 @@ class ProductionService {
   /// Reverses a run and the sub-recipe runs made for it. Only possible while
   /// its output batch is unused. Nothing is written if it fails.
   Future<void> reverse(int runId) => db.transaction(() async {
+    await _reverse(runId);
+    await store.sync.record('run_reverse', {'runId': runId});
+  });
+
+  Future<void> _reverse(int runId) => db.transaction(() async {
     final lots = await db.select(db.lots).get();
     final moves = await db.select(db.stockMovements).get();
     final inv = Inventory.replay(lots.map(toLotInfo), moves.map(toMovement));

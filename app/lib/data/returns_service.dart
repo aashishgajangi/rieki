@@ -5,6 +5,7 @@ import 'db.dart';
 import 'stock_service.dart';
 import 'sales_service.dart';
 import 'store.dart';
+import 'sync_service.dart';
 
 /// Sales returns → GST credit notes (docs R13).
 
@@ -134,10 +135,18 @@ class ReturnsService {
       invoiceNumber(prefix, date, nextInvoiceSeq(store.creditNotes.map((c) => c.noteNo), prefix, date));
 
   /// Saves the credit note, puts good items back into stock. Returns its id.
-  Future<int> post(ReturnDraft d) => db.transaction(() async {
+  /// [number]: the main device keeps the number a helper already issued.
+  Future<int> post(ReturnDraft d, {String? number}) => db.transaction(() async {
+    final id = await _post(d, number: number);
+    final no = (await (db.select(db.creditNotes)..where((c) => c.id.equals(id))).getSingle()).noteNo;
+    await store.sync.record('return', {'no': no, 'draft': returnDraftToJson(d)}, docNo: no);
+    return id;
+  });
+
+  Future<int> _post(ReturnDraft d, {String? number}) => db.transaction(() async {
     final p = preview(d);
     final used = (await db.select(db.creditNotes).get()).map((c) => c.noteNo);
-    final no = invoiceNumber(prefix, d.date, nextInvoiceSeq(used, prefix, d.date));
+    final no = number ?? invoiceNumber(prefix, d.date, nextInvoiceSeq(used, prefix, d.date));
     final lots = await db.select(db.lots).get();
     final moves = await db.select(db.stockMovements).get();
     final inv = Inventory.replay(lots.map(toLotInfo), moves.map(toMovement));

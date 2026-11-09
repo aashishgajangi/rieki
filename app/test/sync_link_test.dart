@@ -1,0 +1,189 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rieki/data/db.dart';
+import 'package:rieki/data/sales_service.dart';
+import 'package:rieki/data/store.dart';
+import 'package:rieki/data/sync_service.dart';
+import 'package:rieki/sync/lan.dart';
+import 'package:rieki/sync/link.dart';
+import 'package:rieki/sync/seal.dart';
+import 'package:rieki/sync/sync_controller.dart';
+import 'package:rieki_core/rieki_core.dart';
+
+// Wi-Fi sync step 3 (docs/07-sync-design.md): local network only, sealed
+// messages, pairing by QR, sync, and handing over the main book — over real
+// sockets on this machine.
+Future<void> settle([int ms = 60]) => Future<void>.delayed(Duration(milliseconds: ms));
+
+/// One "device": a database file, its live store, and its sync controller.
+class Device {
+  final String path;
+  late AppDatabase db;
+  late RiekiStore store;
+  late SyncController ctl;
+  Device(this.path);
+
+  Future<void> open() async {
+    db = AppDatabase(NativeDatabase(File(path)));
+    store = RiekiStore(db);
+    while (!store.ready || store.device == null) {
+      await settle(20);
+    }
+  }
+
+  Future<void> start() async {
+    await open();
+    ctl = SyncController(store: () => store, swapBook: _swap, auto: false);
+    await ctl.attach();
+  }
+
+  Future<void> _swap(File book, DeviceRow me) async {
+    await SyncService.stampDevice(book, me);
+    store.dispose();
+    await db.close();
+    await book.copy(path);
+    await book.delete();
+    await open();
+  }
+
+  Future<void> close() async {
+    ctl.dispose();
+    store.dispose();
+    await db.close();
+  }
+}
+
+SaleDraft cashBill(int item, int qty) => SaleDraft()
+  ..date = DateTime(2026, 11, 9, 11)
+  ..lines.add(SaleLineDraft()
+    ..itemId = item
+    ..qty = di(qty)
+    ..unit = 'pcs'
+    ..price = di(15)
+    ..gstRate = di(5))
+  ..paid[PayMode.cash] = di(15 * qty);
+
+void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+
+  test('only local addresses, never names or public ones', () {
+    for (final ok in ['192.168.1.5:47321', '10.0.0.2:1', '172.20.1.1:80', '127.0.0.1:47321', '[fe80::1]:47321']) {
+      expect(parseLocal(ok), isNotNull, reason: ok);
+    }
+    for (final bad in ['8.8.8.8:47321', '172.32.0.1:80', 'example.com:80', 'rieki.app:443', '192.168.1.5', '[2001:db8::1]:80']) {
+      expect(parseLocal(bad), isNull, reason: bad);
+    }
+  });
+
+  test('a public address is refused before any connection', () async {
+    await expectLater(
+      SyncClient.call('8.8.8.8:47321', '/sync', deviceId: 'x', key: 'AAAA', body: {}),
+      throwsA(isA<SyncLinkError>()),
+    );
+  });
+
+  test('sealed messages open only with the right key and label', () {
+    final k = randomBytes(32);
+    final m = seal(k, 'bill INV-A/26-27/0001'.codeUnits, '/sync');
+    expect(String.fromCharCodes(unseal(k, m, '/sync')), 'bill INV-A/26-27/0001');
+    expect(() => unseal(randomBytes(32), m, '/sync'), throwsA(isA<SealError>()));
+    expect(() => unseal(k, m, '/handover'), throwsA(isA<SealError>()));
+    final tampered = [...m]..[20] ^= 1;
+    expect(() => unseal(k, tampered, '/sync'), throwsA(isA<SealError>()));
+  });
+
+  test('pair by QR, sync over Wi-Fi, then hand over the main book', () async {
+    final dir = Directory.systemTemp.createTempSync('rieki_link');
+    final pc = Device('${dir.path}/pc.sqlite');
+    final phone = Device('${dir.path}/phone.sqlite');
+
+    // The shop PC: main book with a business, an item and stock.
+    await pc.start();
+    await pc.db.saveBusiness(
+      BusinessesCompanion.insert(name: 'Sai Bakers', type: BusinessType.manufacturer, gstScheme: GstScheme.regular, stateCode: '27', packId: 'food'),
+    );
+    final ladoo = await pc.db.saveItem(
+      ItemsCompanion.insert(
+        name: 'Ladoo',
+        kind: ItemKind.purchased,
+        stockUnit: 'pcs',
+        tracking: Tracking.batch,
+        gstRate: di(5),
+        standardCost: Value(di(10)),
+        salePrice: Value(di(15)),
+      ),
+      const [],
+    );
+    await settle();
+    await pc.store.stock.recordCount(ladoo, di(50));
+    await settle();
+
+    // A new phone joins with the QR code (address made loopback for the test).
+    await phone.start();
+    final offer = await pc.ctl.newOffer();
+    final qr = PairingOffer.decode(offer.encode())!;
+    final local = PairingOffer('127.0.0.1:${pc.ctl.server.port}', qr.id, qr.secret, qr.business);
+    await phone.ctl.join(local, name: 'Counter phone', safetyCopy: false);
+    await settle();
+    expect(phone.store.business?.name, 'Sai Bakers');
+    expect(phone.store.device!.role, DeviceRole.helper);
+    expect(phone.store.device!.seriesCode, 'A');
+    expect(phone.store.inventory.onHand('$ladoo'), di(50));
+
+    // The same QR code can't be used twice.
+    await expectLater(
+      SyncClient.pair(local, deviceId: 'someone-else', name: 'x'),
+      throwsA(isA<SyncLinkError>()),
+    );
+
+    // Phone bills; sync sends it to the PC and brings the book back.
+    await phone.store.salesSvc.post(cashBill(ladoo, 3));
+    await phone.ctl.syncNow();
+    await settle();
+    expect(phone.ctl.lastError, isNull);
+    expect(pc.store.sales.single.invoiceNo, 'INV-A/26-27/0001');
+    expect(phone.store.sales.single.invoiceNo, 'INV-A/26-27/0001');
+    expect(await phone.store.sync.pending(), isEmpty);
+    expect(phone.store.inventory.onHand('$ladoo'), di(47));
+    expect(pc.store.inventory.onHand('$ladoo'), di(47));
+
+    // PC bills too; the phone sees it after the next sync.
+    await pc.store.salesSvc.post(cashBill(ladoo, 2));
+    await phone.ctl.syncNow();
+    await settle();
+    expect(phone.store.sales.map((s) => s.invoiceNo).toSet(), {'INV-A/26-27/0001', 'INV/26-27/0001'});
+
+    // The phone becomes the main device.
+    await phone.store.salesSvc.post(cashBill(ladoo, 1));
+    await phone.ctl.makeThisMain();
+    await settle(200);
+    expect(phone.store.device!.role, DeviceRole.main);
+    expect(phone.store.device!.seriesCode, 'A'); // keeps its own series
+    expect(pc.store.device!.role, DeviceRole.helper);
+    expect(pc.store.device!.mainAddress, '127.0.0.1:${phone.ctl.server.port}');
+    expect(phone.ctl.lastProblems, isEmpty);
+    expect(phone.store.sales.map((s) => s.invoiceNo).toSet(), hasLength(3));
+
+    // The PC, now a helper, still bills in INV/ and syncs to the phone.
+    await pc.store.salesSvc.post(cashBill(ladoo, 4));
+    expect((await pc.store.sync.pending()).single.docNo, 'INV/26-27/0002');
+    await pc.ctl.syncNow();
+    await settle();
+    expect(pc.ctl.lastError, isNull);
+    expect(phone.store.sales.map((s) => s.invoiceNo), contains('INV/26-27/0002'));
+    expect(phone.store.inventory.onHand('$ladoo'), di(40));
+    expect(pc.store.inventory.onHand('$ladoo'), di(40));
+
+    // Unpaired devices are turned away.
+    await phone.ctl.unpair(pc.store.device!.deviceId);
+    await pc.ctl.syncNow(quiet: true);
+    expect(pc.ctl.lastError, contains('Pair it again'));
+
+    await pc.close();
+    await phone.close();
+    dir.deleteSync(recursive: true);
+  });
+}

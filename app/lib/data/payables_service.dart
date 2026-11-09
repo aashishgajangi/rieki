@@ -3,6 +3,7 @@ import 'package:rieki_core/rieki_core.dart';
 
 import 'db.dart';
 import 'store.dart';
+import 'sync_service.dart';
 
 /// What the business owes suppliers (docs R16).
 class PayablesService {
@@ -32,6 +33,23 @@ class PayablesService {
 
   Future<int> pay(int supplierId, Rational amount, PayMode mode, {String note = '', DateTime? date, int? billId}) {
     if (amount <= zero) throw ArgumentError('Amount must be above zero');
+    final at = date ?? DateTime.now();
+    return db.transaction(() async {
+      final id = await _pay(supplierId, amount, mode, note: note, date: at, billId: billId);
+      await store.sync.record('supplier_pay', {
+        'payId': id,
+        'supplierId': supplierId,
+        'amount': rs(amount),
+        'mode': mode.name,
+        'note': note,
+        'date': at.toIso8601String(),
+        'billId': billId,
+      });
+      return id;
+    });
+  }
+
+  Future<int> _pay(int supplierId, Rational amount, PayMode mode, {String note = '', DateTime? date, int? billId}) {
     return db
         .into(db.supplierPayments)
         .insert(
@@ -47,7 +65,10 @@ class PayablesService {
   }
 
   /// Payments are never deleted — a mistaken one is marked cancelled.
-  Future<void> cancelPayment(int paymentId) => (db.update(
-    db.supplierPayments,
-  )..where((p) => p.id.equals(paymentId))).write(const SupplierPaymentsCompanion(cancelled: Value(true)));
+  Future<void> cancelPayment(int paymentId) => db.transaction(() async {
+    await (db.update(
+      db.supplierPayments,
+    )..where((p) => p.id.equals(paymentId))).write(const SupplierPaymentsCompanion(cancelled: Value(true)));
+    await store.sync.record('supplier_pay_cancel', {'payId': paymentId});
+  });
 }

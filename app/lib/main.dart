@@ -6,6 +6,7 @@ import 'import/ocr.dart';
 
 import 'data/backup_service.dart';
 import 'data/sync_service.dart';
+import 'sync/sync_controller.dart';
 import 'data/db.dart';
 import 'data/store.dart';
 import 'features/setup/setup_wizard.dart';
@@ -31,9 +32,13 @@ class AppHost extends StatefulWidget {
 class AppHostState extends State<AppHost> {
   RiekiStore store = RiekiStore(AppDatabase());
 
+  /// Wi-Fi sync between this business's devices.
+  late final SyncController sync = SyncController(store: () => store, swapBook: takeBook);
+
   @override
   void initState() {
     super.initState();
+    sync.attach();
     // Daily automatic copy on the device (keeps 7). Never blocks the UI.
     Future<void>.delayed(const Duration(seconds: 5), () async {
       try {
@@ -57,6 +62,25 @@ class AppHostState extends State<AppHost> {
     }
     await BackupService.replaceDatabaseFile(file);
     setState(() => store = RiekiStore(AppDatabase()));
+    await sync.attach();
+  }
+
+  /// Sync: replace the open book with [book] (the main device's), keeping
+  /// this device's identity [me]. No safety copy — the main holds the book.
+  Future<void> takeBook(File book, DeviceRow me) async {
+    await SyncService.stampDevice(book, me);
+    final old = store;
+    old.dispose();
+    await old.db.close();
+    await BackupService.replaceDatabaseFile(book);
+    await book.delete();
+    if (mounted) setState(() => store = RiekiStore(AppDatabase()));
+  }
+
+  @override
+  void dispose() {
+    sync.dispose();
+    super.dispose();
   }
 
   @override

@@ -6,6 +6,7 @@ import 'package:rieki_core/rieki_core.dart';
 
 import 'db.dart';
 import 'store.dart';
+import 'sync_service.dart';
 
 /// All stock changes go through here. Each operation:
 ///   1. rebuilds the ledger from the database (the source of truth),
@@ -192,14 +193,30 @@ class StockService {
   }
 
   /// Posts a purchase bill: creates one lot per line at landed cost.
-  Future<int> postPurchase(PurchaseDraft d) => db.transaction(() => _post(d));
+  Future<int> postPurchase(PurchaseDraft d) => db.transaction(() async {
+    final id = await _post(d);
+    await store.sync.record(
+      'purchase',
+      {'billId': id, 'draft': purchaseDraftToJson(d)},
+      docNo: d.billNo,
+      lines: ('purchase_bill_lines', 'bill_id', id),
+    );
+    return id;
+  });
 
   /// Edits a saved bill in place (docs R19): same bill id. Its stock receipts
   /// are reversed (only if none of that stock has been used yet) and the new
   /// lines are received into new batches; the bill's own payments are
   /// replaced by [d.paid]; the old bill goes to the edit history.
-  Future<void> editPurchase(int billId, PurchaseDraft d, {String reason = ''}) =>
-      db.transaction(() => _post(d, replaceId: billId, reason: reason));
+  Future<void> editPurchase(int billId, PurchaseDraft d, {String reason = ''}) => db.transaction(() async {
+    await _post(d, replaceId: billId, reason: reason);
+    await store.sync.record(
+      'purchase_edit',
+      {'billId': billId, 'draft': purchaseDraftToJson(d), 'reason': reason},
+      docNo: d.billNo,
+      lines: ('purchase_bill_lines', 'bill_id', billId),
+    );
+  });
 
   /// Receipts of a bill still in effect (not reversed by a reversal or edit).
   static List<StockMovement> activeReceipts(Inventory inv, int billId) {
@@ -463,6 +480,11 @@ class StockService {
   /// Reverses a whole bill. Fails (nothing written) if any of its stock has
   /// already been used — reverse those uses first.
   Future<void> reversePurchase(int billId, {String note = ''}) => db.transaction(() async {
+    await _reversePurchase(billId, note: note);
+    await store.sync.record('purchase_reverse', {'billId': billId, 'note': note});
+  });
+
+  Future<void> _reversePurchase(int billId, {String note = ''}) => db.transaction(() async {
     final bill = await (db.select(db.purchaseBills)..where((b) => b.id.equals(billId))).getSingle();
     if (bill.reversed) throw ArgumentError('This bill is already reversed');
     if ((await (db.select(db.debitNotes)..where((n) => n.billId.equals(billId))).get()).isNotEmpty) {
@@ -494,6 +516,12 @@ class StockService {
   /// Shortage → adjustment out (FEFO/FIFO lots). Excess → adjustment in at
   /// the current planning cost.
   Future<Rational> recordCount(int itemId, Rational countedQty, {String note = ''}) => db.transaction(() async {
+    final diff = await _recordCount(itemId, countedQty, note: note);
+    if (diff != zero) await store.sync.record('count', {'itemId': itemId, 'qty': rs(countedQty), 'note': note});
+    return diff;
+  });
+
+  Future<Rational> _recordCount(int itemId, Rational countedQty, {String note = ''}) => db.transaction(() async {
     final inv = await _loadInventory();
     final id = '$itemId';
     final diff = countedQty - inv.onHand(id);
@@ -534,6 +562,12 @@ class StockService {
 
   /// Write off wastage / expired stock, optionally from a specific lot.
   Future<Rational> writeOff(int itemId, Rational qty, {String? lotId, String note = ''}) => db.transaction(() async {
+    final v = await _writeOff(itemId, qty, lotId: lotId, note: note);
+    await store.sync.record('write_off', {'itemId': itemId, 'qty': rs(qty), 'lotId': lotId, 'note': note});
+    return v;
+  });
+
+  Future<Rational> _writeOff(int itemId, Rational qty, {String? lotId, String note = ''}) => db.transaction(() async {
     final inv = await _loadInventory();
     final r = inv.issue(
       itemId: '$itemId',
@@ -550,6 +584,12 @@ class StockService {
   /// Stock already on the shelf when starting with Rieki (docs R14).
   /// Not a purchase and never profit: movement type "opening".
   Future<void> postOpeningStock(List<OpeningLine> lines, {DateTime? date}) => db.transaction(() async {
+    final at = date ?? DateTime.now();
+    await _postOpeningStock(lines, date: at);
+    await store.sync.record('opening', {'date': at.toIso8601String(), 'lines': [for (final l in lines) openingLineToJson(l)]});
+  });
+
+  Future<void> _postOpeningStock(List<OpeningLine> lines, {DateTime? date}) => db.transaction(() async {
     final at = date ?? DateTime.now();
     final valid = lines.where((l) => l.qty > zero).toList();
     if (valid.isEmpty) throw ArgumentError('Enter a quantity for at least one item');

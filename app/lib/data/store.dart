@@ -60,6 +60,9 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
 
   bool get ready => _loaded.length == _subs.length;
 
+  /// Goes up on every refresh from the database (sync waits on it).
+  int version = 0;
+
   late final stock = StockService(db, this);
   late final production = ProductionService(db, this);
   late final salesSvc = SalesService(db, this);
@@ -82,6 +85,7 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
       _subs.add(
         s.listen((v) {
           apply(v);
+          version++;
           _loaded.add(key);
           _itemById = null;
           _inventory = null;

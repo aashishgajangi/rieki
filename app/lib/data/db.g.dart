@@ -72,6 +72,18 @@ class $ThisDeviceTable extends ThisDevice
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _mainAddressMeta = const VerificationMeta(
+    'mainAddress',
+  );
+  @override
+  late final GeneratedColumn<String> mainAddress = GeneratedColumn<String>(
+    'main_address',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -80,6 +92,7 @@ class $ThisDeviceTable extends ThisDevice
     role,
     seriesCode,
     pairingId,
+    mainAddress,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -122,6 +135,15 @@ class $ThisDeviceTable extends ThisDevice
         pairingId.isAcceptableOrUnknown(data['pairing_id']!, _pairingIdMeta),
       );
     }
+    if (data.containsKey('main_address')) {
+      context.handle(
+        _mainAddressMeta,
+        mainAddress.isAcceptableOrUnknown(
+          data['main_address']!,
+          _mainAddressMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -157,6 +179,10 @@ class $ThisDeviceTable extends ThisDevice
         DriftSqlType.string,
         data['${effectivePrefix}pairing_id'],
       ),
+      mainAddress: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}main_address'],
+      )!,
     );
   }
 
@@ -180,6 +206,10 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
 
   /// Shared by all devices paired into one business; null until paired.
   final String? pairingId;
+
+  /// Helper only: where the main device was last found, "192.168.1.5:47321"
+  /// (schema v19). Always a local-network address.
+  final String mainAddress;
   const DeviceRow({
     required this.id,
     required this.deviceId,
@@ -187,6 +217,7 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
     required this.role,
     required this.seriesCode,
     this.pairingId,
+    required this.mainAddress,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -203,6 +234,7 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
     if (!nullToAbsent || pairingId != null) {
       map['pairing_id'] = Variable<String>(pairingId);
     }
+    map['main_address'] = Variable<String>(mainAddress);
     return map;
   }
 
@@ -216,6 +248,7 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
       pairingId: pairingId == null && nullToAbsent
           ? const Value.absent()
           : Value(pairingId),
+      mainAddress: Value(mainAddress),
     );
   }
 
@@ -233,6 +266,7 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
       ),
       seriesCode: serializer.fromJson<String>(json['seriesCode']),
       pairingId: serializer.fromJson<String?>(json['pairingId']),
+      mainAddress: serializer.fromJson<String>(json['mainAddress']),
     );
   }
   @override
@@ -247,6 +281,7 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
       ),
       'seriesCode': serializer.toJson<String>(seriesCode),
       'pairingId': serializer.toJson<String?>(pairingId),
+      'mainAddress': serializer.toJson<String>(mainAddress),
     };
   }
 
@@ -257,6 +292,7 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
     DeviceRole? role,
     String? seriesCode,
     Value<String?> pairingId = const Value.absent(),
+    String? mainAddress,
   }) => DeviceRow(
     id: id ?? this.id,
     deviceId: deviceId ?? this.deviceId,
@@ -264,6 +300,7 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
     role: role ?? this.role,
     seriesCode: seriesCode ?? this.seriesCode,
     pairingId: pairingId.present ? pairingId.value : this.pairingId,
+    mainAddress: mainAddress ?? this.mainAddress,
   );
   DeviceRow copyWithCompanion(ThisDeviceCompanion data) {
     return DeviceRow(
@@ -275,6 +312,9 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
           ? data.seriesCode.value
           : this.seriesCode,
       pairingId: data.pairingId.present ? data.pairingId.value : this.pairingId,
+      mainAddress: data.mainAddress.present
+          ? data.mainAddress.value
+          : this.mainAddress,
     );
   }
 
@@ -286,14 +326,15 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
           ..write('name: $name, ')
           ..write('role: $role, ')
           ..write('seriesCode: $seriesCode, ')
-          ..write('pairingId: $pairingId')
+          ..write('pairingId: $pairingId, ')
+          ..write('mainAddress: $mainAddress')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode =>
-      Object.hash(id, deviceId, name, role, seriesCode, pairingId);
+      Object.hash(id, deviceId, name, role, seriesCode, pairingId, mainAddress);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -303,7 +344,8 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
           other.name == this.name &&
           other.role == this.role &&
           other.seriesCode == this.seriesCode &&
-          other.pairingId == this.pairingId);
+          other.pairingId == this.pairingId &&
+          other.mainAddress == this.mainAddress);
 }
 
 class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
@@ -313,6 +355,7 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
   final Value<DeviceRole> role;
   final Value<String> seriesCode;
   final Value<String?> pairingId;
+  final Value<String> mainAddress;
   const ThisDeviceCompanion({
     this.id = const Value.absent(),
     this.deviceId = const Value.absent(),
@@ -320,6 +363,7 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
     this.role = const Value.absent(),
     this.seriesCode = const Value.absent(),
     this.pairingId = const Value.absent(),
+    this.mainAddress = const Value.absent(),
   });
   ThisDeviceCompanion.insert({
     this.id = const Value.absent(),
@@ -328,6 +372,7 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
     this.role = const Value.absent(),
     this.seriesCode = const Value.absent(),
     this.pairingId = const Value.absent(),
+    this.mainAddress = const Value.absent(),
   }) : deviceId = Value(deviceId);
   static Insertable<DeviceRow> custom({
     Expression<int>? id,
@@ -336,6 +381,7 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
     Expression<String>? role,
     Expression<String>? seriesCode,
     Expression<String>? pairingId,
+    Expression<String>? mainAddress,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -344,6 +390,7 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
       if (role != null) 'role': role,
       if (seriesCode != null) 'series_code': seriesCode,
       if (pairingId != null) 'pairing_id': pairingId,
+      if (mainAddress != null) 'main_address': mainAddress,
     });
   }
 
@@ -354,6 +401,7 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
     Value<DeviceRole>? role,
     Value<String>? seriesCode,
     Value<String?>? pairingId,
+    Value<String>? mainAddress,
   }) {
     return ThisDeviceCompanion(
       id: id ?? this.id,
@@ -362,6 +410,7 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
       role: role ?? this.role,
       seriesCode: seriesCode ?? this.seriesCode,
       pairingId: pairingId ?? this.pairingId,
+      mainAddress: mainAddress ?? this.mainAddress,
     );
   }
 
@@ -388,6 +437,9 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
     if (pairingId.present) {
       map['pairing_id'] = Variable<String>(pairingId.value);
     }
+    if (mainAddress.present) {
+      map['main_address'] = Variable<String>(mainAddress.value);
+    }
     return map;
   }
 
@@ -399,7 +451,8 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
           ..write('name: $name, ')
           ..write('role: $role, ')
           ..write('seriesCode: $seriesCode, ')
-          ..write('pairingId: $pairingId')
+          ..write('pairingId: $pairingId, ')
+          ..write('mainAddress: $mainAddress')
           ..write(')'))
         .toString();
   }
@@ -422,6 +475,16 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxRow> {
     defaultConstraints: GeneratedColumn.constraintIsAlways(
       'PRIMARY KEY AUTOINCREMENT',
     ),
+  );
+  static const VerificationMeta _uidMeta = const VerificationMeta('uid');
+  @override
+  late final GeneratedColumn<String> uid = GeneratedColumn<String>(
+    'uid',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const CustomExpression('(lower(hex(randomblob(12))))'),
   );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
@@ -466,7 +529,14 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxRow> {
     defaultValue: const Constant(''),
   );
   @override
-  List<GeneratedColumn> get $columns => [id, createdAt, kind, payload, docNo];
+  List<GeneratedColumn> get $columns => [
+    id,
+    uid,
+    createdAt,
+    kind,
+    payload,
+    docNo,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -481,6 +551,12 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxRow> {
     final data = instance.toColumns(true);
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('uid')) {
+      context.handle(
+        _uidMeta,
+        uid.isAcceptableOrUnknown(data['uid']!, _uidMeta),
+      );
     }
     if (data.containsKey('created_at')) {
       context.handle(
@@ -523,6 +599,10 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxRow> {
         DriftSqlType.int,
         data['${effectivePrefix}id'],
       )!,
+      uid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}uid'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -550,12 +630,18 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxRow> {
 
 class OutboxRow extends DataClass implements Insertable<OutboxRow> {
   final int id;
+
+  /// Random, never repeats (schema v20): the main device's "already taken
+  /// in" key. Row ids restart when a helper takes in a new book, so they
+  /// can't be the key.
+  final String uid;
   final DateTime createdAt;
   final String kind;
   final String payload;
   final String docNo;
   const OutboxRow({
     required this.id,
+    required this.uid,
     required this.createdAt,
     required this.kind,
     required this.payload,
@@ -565,6 +651,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
+    map['uid'] = Variable<String>(uid);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['kind'] = Variable<String>(kind);
     map['payload'] = Variable<String>(payload);
@@ -575,6 +662,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
   OutboxCompanion toCompanion(bool nullToAbsent) {
     return OutboxCompanion(
       id: Value(id),
+      uid: Value(uid),
       createdAt: Value(createdAt),
       kind: Value(kind),
       payload: Value(payload),
@@ -589,6 +677,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return OutboxRow(
       id: serializer.fromJson<int>(json['id']),
+      uid: serializer.fromJson<String>(json['uid']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       kind: serializer.fromJson<String>(json['kind']),
       payload: serializer.fromJson<String>(json['payload']),
@@ -600,6 +689,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
+      'uid': serializer.toJson<String>(uid),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'kind': serializer.toJson<String>(kind),
       'payload': serializer.toJson<String>(payload),
@@ -609,12 +699,14 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
 
   OutboxRow copyWith({
     int? id,
+    String? uid,
     DateTime? createdAt,
     String? kind,
     String? payload,
     String? docNo,
   }) => OutboxRow(
     id: id ?? this.id,
+    uid: uid ?? this.uid,
     createdAt: createdAt ?? this.createdAt,
     kind: kind ?? this.kind,
     payload: payload ?? this.payload,
@@ -623,6 +715,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
   OutboxRow copyWithCompanion(OutboxCompanion data) {
     return OutboxRow(
       id: data.id.present ? data.id.value : this.id,
+      uid: data.uid.present ? data.uid.value : this.uid,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       kind: data.kind.present ? data.kind.value : this.kind,
       payload: data.payload.present ? data.payload.value : this.payload,
@@ -634,6 +727,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
   String toString() {
     return (StringBuffer('OutboxRow(')
           ..write('id: $id, ')
+          ..write('uid: $uid, ')
           ..write('createdAt: $createdAt, ')
           ..write('kind: $kind, ')
           ..write('payload: $payload, ')
@@ -643,12 +737,13 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
   }
 
   @override
-  int get hashCode => Object.hash(id, createdAt, kind, payload, docNo);
+  int get hashCode => Object.hash(id, uid, createdAt, kind, payload, docNo);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is OutboxRow &&
           other.id == this.id &&
+          other.uid == this.uid &&
           other.createdAt == this.createdAt &&
           other.kind == this.kind &&
           other.payload == this.payload &&
@@ -657,12 +752,14 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
 
 class OutboxCompanion extends UpdateCompanion<OutboxRow> {
   final Value<int> id;
+  final Value<String> uid;
   final Value<DateTime> createdAt;
   final Value<String> kind;
   final Value<String> payload;
   final Value<String> docNo;
   const OutboxCompanion({
     this.id = const Value.absent(),
+    this.uid = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.kind = const Value.absent(),
     this.payload = const Value.absent(),
@@ -670,6 +767,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
   });
   OutboxCompanion.insert({
     this.id = const Value.absent(),
+    this.uid = const Value.absent(),
     this.createdAt = const Value.absent(),
     required String kind,
     required String payload,
@@ -678,6 +776,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
        payload = Value(payload);
   static Insertable<OutboxRow> custom({
     Expression<int>? id,
+    Expression<String>? uid,
     Expression<DateTime>? createdAt,
     Expression<String>? kind,
     Expression<String>? payload,
@@ -685,6 +784,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
+      if (uid != null) 'uid': uid,
       if (createdAt != null) 'created_at': createdAt,
       if (kind != null) 'kind': kind,
       if (payload != null) 'payload': payload,
@@ -694,6 +794,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
 
   OutboxCompanion copyWith({
     Value<int>? id,
+    Value<String>? uid,
     Value<DateTime>? createdAt,
     Value<String>? kind,
     Value<String>? payload,
@@ -701,6 +802,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
   }) {
     return OutboxCompanion(
       id: id ?? this.id,
+      uid: uid ?? this.uid,
       createdAt: createdAt ?? this.createdAt,
       kind: kind ?? this.kind,
       payload: payload ?? this.payload,
@@ -713,6 +815,9 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
     final map = <String, Expression>{};
     if (id.present) {
       map['id'] = Variable<int>(id.value);
+    }
+    if (uid.present) {
+      map['uid'] = Variable<String>(uid.value);
     }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
@@ -733,6 +838,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
   String toString() {
     return (StringBuffer('OutboxCompanion(')
           ..write('id: $id, ')
+          ..write('uid: $uid, ')
           ..write('createdAt: $createdAt, ')
           ..write('kind: $kind, ')
           ..write('payload: $payload, ')
@@ -1126,6 +1232,418 @@ class SyncLogCompanion extends UpdateCompanion<SyncLogRow> {
           ..write('payload: $payload, ')
           ..write('error: $error, ')
           ..write('at: $at, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PairedDevicesTable extends PairedDevices
+    with TableInfo<$PairedDevicesTable, PairedDeviceRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PairedDevicesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _deviceIdMeta = const VerificationMeta(
+    'deviceId',
+  );
+  @override
+  late final GeneratedColumn<String> deviceId = GeneratedColumn<String>(
+    'device_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _seriesCodeMeta = const VerificationMeta(
+    'seriesCode',
+  );
+  @override
+  late final GeneratedColumn<String> seriesCode = GeneratedColumn<String>(
+    'series_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lastSyncMeta = const VerificationMeta(
+    'lastSync',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastSync = GeneratedColumn<DateTime>(
+    'last_sync',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _addedAtMeta = const VerificationMeta(
+    'addedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> addedAt = GeneratedColumn<DateTime>(
+    'added_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    deviceId,
+    name,
+    seriesCode,
+    key,
+    lastSync,
+    addedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'paired_devices';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PairedDeviceRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('device_id')) {
+      context.handle(
+        _deviceIdMeta,
+        deviceId.isAcceptableOrUnknown(data['device_id']!, _deviceIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_deviceIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('series_code')) {
+      context.handle(
+        _seriesCodeMeta,
+        seriesCode.isAcceptableOrUnknown(data['series_code']!, _seriesCodeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_seriesCodeMeta);
+    }
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('last_sync')) {
+      context.handle(
+        _lastSyncMeta,
+        lastSync.isAcceptableOrUnknown(data['last_sync']!, _lastSyncMeta),
+      );
+    }
+    if (data.containsKey('added_at')) {
+      context.handle(
+        _addedAtMeta,
+        addedAt.isAcceptableOrUnknown(data['added_at']!, _addedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {deviceId};
+  @override
+  PairedDeviceRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PairedDeviceRow(
+      deviceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}device_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      seriesCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}series_code'],
+      )!,
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      lastSync: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_sync'],
+      ),
+      addedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}added_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PairedDevicesTable createAlias(String alias) {
+    return $PairedDevicesTable(attachedDatabase, alias);
+  }
+}
+
+class PairedDeviceRow extends DataClass implements Insertable<PairedDeviceRow> {
+  final String deviceId;
+  final String name;
+  final String seriesCode;
+  final String key;
+  final DateTime? lastSync;
+  final DateTime addedAt;
+  const PairedDeviceRow({
+    required this.deviceId,
+    required this.name,
+    required this.seriesCode,
+    required this.key,
+    this.lastSync,
+    required this.addedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['device_id'] = Variable<String>(deviceId);
+    map['name'] = Variable<String>(name);
+    map['series_code'] = Variable<String>(seriesCode);
+    map['key'] = Variable<String>(key);
+    if (!nullToAbsent || lastSync != null) {
+      map['last_sync'] = Variable<DateTime>(lastSync);
+    }
+    map['added_at'] = Variable<DateTime>(addedAt);
+    return map;
+  }
+
+  PairedDevicesCompanion toCompanion(bool nullToAbsent) {
+    return PairedDevicesCompanion(
+      deviceId: Value(deviceId),
+      name: Value(name),
+      seriesCode: Value(seriesCode),
+      key: Value(key),
+      lastSync: lastSync == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSync),
+      addedAt: Value(addedAt),
+    );
+  }
+
+  factory PairedDeviceRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PairedDeviceRow(
+      deviceId: serializer.fromJson<String>(json['deviceId']),
+      name: serializer.fromJson<String>(json['name']),
+      seriesCode: serializer.fromJson<String>(json['seriesCode']),
+      key: serializer.fromJson<String>(json['key']),
+      lastSync: serializer.fromJson<DateTime?>(json['lastSync']),
+      addedAt: serializer.fromJson<DateTime>(json['addedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'deviceId': serializer.toJson<String>(deviceId),
+      'name': serializer.toJson<String>(name),
+      'seriesCode': serializer.toJson<String>(seriesCode),
+      'key': serializer.toJson<String>(key),
+      'lastSync': serializer.toJson<DateTime?>(lastSync),
+      'addedAt': serializer.toJson<DateTime>(addedAt),
+    };
+  }
+
+  PairedDeviceRow copyWith({
+    String? deviceId,
+    String? name,
+    String? seriesCode,
+    String? key,
+    Value<DateTime?> lastSync = const Value.absent(),
+    DateTime? addedAt,
+  }) => PairedDeviceRow(
+    deviceId: deviceId ?? this.deviceId,
+    name: name ?? this.name,
+    seriesCode: seriesCode ?? this.seriesCode,
+    key: key ?? this.key,
+    lastSync: lastSync.present ? lastSync.value : this.lastSync,
+    addedAt: addedAt ?? this.addedAt,
+  );
+  PairedDeviceRow copyWithCompanion(PairedDevicesCompanion data) {
+    return PairedDeviceRow(
+      deviceId: data.deviceId.present ? data.deviceId.value : this.deviceId,
+      name: data.name.present ? data.name.value : this.name,
+      seriesCode: data.seriesCode.present
+          ? data.seriesCode.value
+          : this.seriesCode,
+      key: data.key.present ? data.key.value : this.key,
+      lastSync: data.lastSync.present ? data.lastSync.value : this.lastSync,
+      addedAt: data.addedAt.present ? data.addedAt.value : this.addedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PairedDeviceRow(')
+          ..write('deviceId: $deviceId, ')
+          ..write('name: $name, ')
+          ..write('seriesCode: $seriesCode, ')
+          ..write('key: $key, ')
+          ..write('lastSync: $lastSync, ')
+          ..write('addedAt: $addedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(deviceId, name, seriesCode, key, lastSync, addedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PairedDeviceRow &&
+          other.deviceId == this.deviceId &&
+          other.name == this.name &&
+          other.seriesCode == this.seriesCode &&
+          other.key == this.key &&
+          other.lastSync == this.lastSync &&
+          other.addedAt == this.addedAt);
+}
+
+class PairedDevicesCompanion extends UpdateCompanion<PairedDeviceRow> {
+  final Value<String> deviceId;
+  final Value<String> name;
+  final Value<String> seriesCode;
+  final Value<String> key;
+  final Value<DateTime?> lastSync;
+  final Value<DateTime> addedAt;
+  final Value<int> rowid;
+  const PairedDevicesCompanion({
+    this.deviceId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.seriesCode = const Value.absent(),
+    this.key = const Value.absent(),
+    this.lastSync = const Value.absent(),
+    this.addedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PairedDevicesCompanion.insert({
+    required String deviceId,
+    required String name,
+    required String seriesCode,
+    required String key,
+    this.lastSync = const Value.absent(),
+    this.addedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : deviceId = Value(deviceId),
+       name = Value(name),
+       seriesCode = Value(seriesCode),
+       key = Value(key);
+  static Insertable<PairedDeviceRow> custom({
+    Expression<String>? deviceId,
+    Expression<String>? name,
+    Expression<String>? seriesCode,
+    Expression<String>? key,
+    Expression<DateTime>? lastSync,
+    Expression<DateTime>? addedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (deviceId != null) 'device_id': deviceId,
+      if (name != null) 'name': name,
+      if (seriesCode != null) 'series_code': seriesCode,
+      if (key != null) 'key': key,
+      if (lastSync != null) 'last_sync': lastSync,
+      if (addedAt != null) 'added_at': addedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PairedDevicesCompanion copyWith({
+    Value<String>? deviceId,
+    Value<String>? name,
+    Value<String>? seriesCode,
+    Value<String>? key,
+    Value<DateTime?>? lastSync,
+    Value<DateTime>? addedAt,
+    Value<int>? rowid,
+  }) {
+    return PairedDevicesCompanion(
+      deviceId: deviceId ?? this.deviceId,
+      name: name ?? this.name,
+      seriesCode: seriesCode ?? this.seriesCode,
+      key: key ?? this.key,
+      lastSync: lastSync ?? this.lastSync,
+      addedAt: addedAt ?? this.addedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (deviceId.present) {
+      map['device_id'] = Variable<String>(deviceId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (seriesCode.present) {
+      map['series_code'] = Variable<String>(seriesCode.value);
+    }
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (lastSync.present) {
+      map['last_sync'] = Variable<DateTime>(lastSync.value);
+    }
+    if (addedAt.present) {
+      map['added_at'] = Variable<DateTime>(addedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PairedDevicesCompanion(')
+          ..write('deviceId: $deviceId, ')
+          ..write('name: $name, ')
+          ..write('seriesCode: $seriesCode, ')
+          ..write('key: $key, ')
+          ..write('lastSync: $lastSync, ')
+          ..write('addedAt: $addedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -18068,6 +18586,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ThisDeviceTable thisDevice = $ThisDeviceTable(this);
   late final $OutboxTable outbox = $OutboxTable(this);
   late final $SyncLogTable syncLog = $SyncLogTable(this);
+  late final $PairedDevicesTable pairedDevices = $PairedDevicesTable(this);
   late final $BusinessesTable businesses = $BusinessesTable(this);
   late final $ItemsTable items = $ItemsTable(this);
   late final $ItemConversionsTable itemConversions = $ItemConversionsTable(
@@ -18114,6 +18633,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     thisDevice,
     outbox,
     syncLog,
+    pairedDevices,
     businesses,
     items,
     itemConversions,
@@ -18189,6 +18709,7 @@ typedef $$ThisDeviceTableCreateCompanionBuilder = ThisDeviceCompanion Function({
   Value<DeviceRole> role,
   Value<String> seriesCode,
   Value<String?> pairingId,
+  Value<String> mainAddress,
 });
 typedef $$ThisDeviceTableUpdateCompanionBuilder = ThisDeviceCompanion Function({
   Value<int> id,
@@ -18197,6 +18718,7 @@ typedef $$ThisDeviceTableUpdateCompanionBuilder = ThisDeviceCompanion Function({
   Value<DeviceRole> role,
   Value<String> seriesCode,
   Value<String?> pairingId,
+  Value<String> mainAddress,
 });
 
 class $$ThisDeviceTableFilterComposer
@@ -18236,6 +18758,11 @@ class $$ThisDeviceTableFilterComposer
 
   ColumnFilters<String> get pairingId => $composableBuilder(
     column: $table.pairingId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mainAddress => $composableBuilder(
+    column: $table.mainAddress,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -18278,6 +18805,11 @@ class $$ThisDeviceTableOrderingComposer
     column: $table.pairingId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get mainAddress => $composableBuilder(
+    column: $table.mainAddress,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ThisDeviceTableAnnotationComposer
@@ -18308,6 +18840,11 @@ class $$ThisDeviceTableAnnotationComposer
 
   GeneratedColumn<String> get pairingId =>
       $composableBuilder(column: $table.pairingId, builder: (column) => column);
+
+  GeneratedColumn<String> get mainAddress => $composableBuilder(
+    column: $table.mainAddress,
+    builder: (column) => column,
+  );
 }
 
 class $$ThisDeviceTableTableManager
@@ -18347,6 +18884,7 @@ class $$ThisDeviceTableTableManager
                 Value<DeviceRole> role = const Value.absent(),
                 Value<String> seriesCode = const Value.absent(),
                 Value<String?> pairingId = const Value.absent(),
+                Value<String> mainAddress = const Value.absent(),
               }) => ThisDeviceCompanion(
                 id: id,
                 deviceId: deviceId,
@@ -18354,6 +18892,7 @@ class $$ThisDeviceTableTableManager
                 role: role,
                 seriesCode: seriesCode,
                 pairingId: pairingId,
+                mainAddress: mainAddress,
               ),
           createCompanionCallback:
               ({
@@ -18363,6 +18902,7 @@ class $$ThisDeviceTableTableManager
                 Value<DeviceRole> role = const Value.absent(),
                 Value<String> seriesCode = const Value.absent(),
                 Value<String?> pairingId = const Value.absent(),
+                Value<String> mainAddress = const Value.absent(),
               }) => ThisDeviceCompanion.insert(
                 id: id,
                 deviceId: deviceId,
@@ -18370,6 +18910,7 @@ class $$ThisDeviceTableTableManager
                 role: role,
                 seriesCode: seriesCode,
                 pairingId: pairingId,
+                mainAddress: mainAddress,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -18404,6 +18945,7 @@ typedef $$ThisDeviceTableProcessedTableManager =
     >;
 typedef $$OutboxTableCreateCompanionBuilder = OutboxCompanion Function({
   Value<int> id,
+  Value<String> uid,
   Value<DateTime> createdAt,
   required String kind,
   required String payload,
@@ -18411,6 +18953,7 @@ typedef $$OutboxTableCreateCompanionBuilder = OutboxCompanion Function({
 });
 typedef $$OutboxTableUpdateCompanionBuilder = OutboxCompanion Function({
   Value<int> id,
+  Value<String> uid,
   Value<DateTime> createdAt,
   Value<String> kind,
   Value<String> payload,
@@ -18428,6 +18971,11 @@ class $$OutboxTableFilterComposer
   });
   ColumnFilters<int> get id => $composableBuilder(
     column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get uid => $composableBuilder(
+    column: $table.uid,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -18466,6 +19014,11 @@ class $$OutboxTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get uid => $composableBuilder(
+    column: $table.uid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -18498,6 +19051,9 @@ class $$OutboxTableAnnotationComposer
   });
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get uid =>
+      $composableBuilder(column: $table.uid, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -18541,12 +19097,14 @@ class $$OutboxTableTableManager
           updateCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
+                Value<String> uid = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<String> kind = const Value.absent(),
                 Value<String> payload = const Value.absent(),
                 Value<String> docNo = const Value.absent(),
               }) => OutboxCompanion(
                 id: id,
+                uid: uid,
                 createdAt: createdAt,
                 kind: kind,
                 payload: payload,
@@ -18555,12 +19113,14 @@ class $$OutboxTableTableManager
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
+                Value<String> uid = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 required String kind,
                 required String payload,
                 Value<String> docNo = const Value.absent(),
               }) => OutboxCompanion.insert(
                 id: id,
+                uid: uid,
                 createdAt: createdAt,
                 kind: kind,
                 payload: payload,
@@ -18818,6 +19378,236 @@ typedef $$SyncLogTableProcessedTableManager =
       $$SyncLogTableUpdateCompanionBuilder,
       (SyncLogRow, BaseReferences<_$AppDatabase, $SyncLogTable, SyncLogRow>),
       SyncLogRow,
+      PrefetchHooks Function()
+    >;
+typedef $$PairedDevicesTableCreateCompanionBuilder =
+    PairedDevicesCompanion Function({
+      required String deviceId,
+      required String name,
+      required String seriesCode,
+      required String key,
+      Value<DateTime?> lastSync,
+      Value<DateTime> addedAt,
+      Value<int> rowid,
+    });
+typedef $$PairedDevicesTableUpdateCompanionBuilder =
+    PairedDevicesCompanion Function({
+      Value<String> deviceId,
+      Value<String> name,
+      Value<String> seriesCode,
+      Value<String> key,
+      Value<DateTime?> lastSync,
+      Value<DateTime> addedAt,
+      Value<int> rowid,
+    });
+
+class $$PairedDevicesTableFilterComposer
+    extends Composer<_$AppDatabase, $PairedDevicesTable> {
+  $$PairedDevicesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get seriesCode => $composableBuilder(
+    column: $table.seriesCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastSync => $composableBuilder(
+    column: $table.lastSync,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PairedDevicesTableOrderingComposer
+    extends Composer<_$AppDatabase, $PairedDevicesTable> {
+  $$PairedDevicesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get seriesCode => $composableBuilder(
+    column: $table.seriesCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastSync => $composableBuilder(
+    column: $table.lastSync,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PairedDevicesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PairedDevicesTable> {
+  $$PairedDevicesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get deviceId =>
+      $composableBuilder(column: $table.deviceId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get seriesCode => $composableBuilder(
+    column: $table.seriesCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastSync =>
+      $composableBuilder(column: $table.lastSync, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get addedAt =>
+      $composableBuilder(column: $table.addedAt, builder: (column) => column);
+}
+
+class $$PairedDevicesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PairedDevicesTable,
+          PairedDeviceRow,
+          $$PairedDevicesTableFilterComposer,
+          $$PairedDevicesTableOrderingComposer,
+          $$PairedDevicesTableAnnotationComposer,
+          $$PairedDevicesTableCreateCompanionBuilder,
+          $$PairedDevicesTableUpdateCompanionBuilder,
+          (
+            PairedDeviceRow,
+            BaseReferences<_$AppDatabase, $PairedDevicesTable, PairedDeviceRow>,
+          ),
+          PairedDeviceRow,
+          PrefetchHooks Function()
+        > {
+  $$PairedDevicesTableTableManager(_$AppDatabase db, $PairedDevicesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PairedDevicesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PairedDevicesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PairedDevicesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> deviceId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> seriesCode = const Value.absent(),
+                Value<String> key = const Value.absent(),
+                Value<DateTime?> lastSync = const Value.absent(),
+                Value<DateTime> addedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PairedDevicesCompanion(
+                deviceId: deviceId,
+                name: name,
+                seriesCode: seriesCode,
+                key: key,
+                lastSync: lastSync,
+                addedAt: addedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String deviceId,
+                required String name,
+                required String seriesCode,
+                required String key,
+                Value<DateTime?> lastSync = const Value.absent(),
+                Value<DateTime> addedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PairedDevicesCompanion.insert(
+                deviceId: deviceId,
+                name: name,
+                seriesCode: seriesCode,
+                key: key,
+                lastSync: lastSync,
+                addedAt: addedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PairedDevicesTable, PairedDeviceRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PairedDevicesTable,
+                    PairedDeviceRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PairedDevicesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PairedDevicesTable,
+      PairedDeviceRow,
+      $$PairedDevicesTableFilterComposer,
+      $$PairedDevicesTableOrderingComposer,
+      $$PairedDevicesTableAnnotationComposer,
+      $$PairedDevicesTableCreateCompanionBuilder,
+      $$PairedDevicesTableUpdateCompanionBuilder,
+      (
+        PairedDeviceRow,
+        BaseReferences<_$AppDatabase, $PairedDevicesTable, PairedDeviceRow>,
+      ),
+      PairedDeviceRow,
       PrefetchHooks Function()
     >;
 typedef $$BusinessesTableCreateCompanionBuilder = BusinessesCompanion Function({
@@ -33657,6 +34447,8 @@ class $AppDatabaseManager {
       $$OutboxTableTableManager(_db, _db.outbox);
   $$SyncLogTableTableManager get syncLog =>
       $$SyncLogTableTableManager(_db, _db.syncLog);
+  $$PairedDevicesTableTableManager get pairedDevices =>
+      $$PairedDevicesTableTableManager(_db, _db.pairedDevices);
   $$BusinessesTableTableManager get businesses =>
       $$BusinessesTableTableManager(_db, _db.businesses);
   $$ItemsTableTableManager get items =>

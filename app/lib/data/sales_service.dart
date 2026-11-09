@@ -192,7 +192,7 @@ class SalesService {
       await _insertMovement(m);
     }
     await _insertPayments(saleId, d, paidModes);
-    await store.sync.record('sale', {'no': no, 'draft': saleDraftToJson(d)}, docNo: no);
+    await store.sync.record('sale', {'no': no, 'saleId': saleId, 'draft': saleDraftToJson(d)}, docNo: no, lines: ('sale_lines', 'sale_id', saleId));
     return saleId;
   });
 
@@ -381,8 +381,9 @@ class SalesService {
     await _insertPayments(saleId, d, paidModes);
     await store.sync.record(
       'sale_edit',
-      {'no': sale.invoiceNo, 'draft': saleDraftToJson(d), 'reason': reason},
+      {'no': sale.invoiceNo, 'saleId': saleId, 'draft': saleDraftToJson(d), 'reason': reason},
       docNo: sale.invoiceNo,
+      lines: ('sale_lines', 'sale_id', saleId),
     );
   });
 
@@ -463,11 +464,11 @@ class SalesService {
     });
   }
 
-  /// Adds or updates a customer (a helper also records it for the main device).
+  /// Adds or updates a customer (on a helper, the database notes the change
+  /// for the main device by itself — see AppDatabase.syncTriggers).
   Future<int> saveCustomer(CustomersCompanion c, {int? id}) => db.transaction(() async {
     final saved = id ?? await db.into(db.customers).insert(c);
     if (id != null) await (db.update(db.customers)..where((x) => x.id.equals(id))).write(c);
-    await store.sync.record('customer', {'id': saved, 'isNew': id == null, ...customerToJson(c)});
     return saved;
   });
 

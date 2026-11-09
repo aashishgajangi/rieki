@@ -5,7 +5,11 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rieki/data/backup_service.dart';
 import 'package:rieki/data/db.dart';
+import 'package:rieki/data/production_service.dart';
+import 'package:rieki/data/purchase_returns_service.dart';
+import 'package:rieki/data/returns_service.dart';
 import 'package:rieki/data/sales_service.dart';
+import 'package:rieki/data/stock_service.dart';
 import 'package:rieki/data/store.dart';
 import 'package:rieki/data/sync_service.dart';
 import 'package:rieki_core/rieki_core.dart';
@@ -119,8 +123,8 @@ void main() {
     await h.cancel(s4, reason: 'customer left');
     await settle();
 
-    final outbox = await helper.sync.pending();
-    expect(outbox.map((o) => o.kind), ['sale', 'customer', 'sale', 'payment', 'sale', 'sale_edit', 'sale', 'sale_cancel']);
+    final outbox = await helper.sync.prepare();
+    expect(outbox.map((o) => o.kind), ['sale', 'row', 'sale', 'payment', 'sale', 'sale_edit', 'sale', 'sale_cancel']);
     expect(outbox.first.docNo, 'INV-A/26-27/0001');
 
     final res = await main.sync.replay(helper.device!.deviceId, outbox);
@@ -158,10 +162,10 @@ void main() {
     await main.salesSvc.post(bill(ladoo, 90)..paid[PayMode.cash] = di(1350));
     await helper.salesSvc.post(bill(ladoo, 20)..paid[PayMode.cash] = di(300));
     await settle();
-    final res = await main.sync.replay(helper.device!.deviceId, await helper.sync.pending());
+    final res = await main.sync.replay(helper.device!.deviceId, await helper.sync.prepare());
     expect(res.applied, 0);
     expect(res.problems.single, contains('INV-A/26-27/0001'));
-    expect((await main.sync.problems()).single.error, contains('not enough stock'));
+    expect((await main.sync.problems()).single.error, contains('not enough Ladoo in stock'));
 
     // Owner counts the shelf on main, then retries.
     await main.stock.recordCount(ladoo, di(30));
@@ -177,5 +181,107 @@ void main() {
   test('the main device keeps nothing in an outbox', () async {
     await main.salesSvc.post(bill(ladoo, 1)..paid[PayMode.cash] = di(15));
     expect(await main.sync.pending(), isEmpty);
+  });
+
+  test('everything else: items, supplier, purchase, recipe, batch, return, counts, expenses', () async {
+    final hdb = helperDb;
+    // New things made on the helper.
+    final kaju = await hdb.saveItem(
+      ItemsCompanion.insert(name: 'Kaju', kind: ItemKind.purchased, stockUnit: 'kg', tracking: Tracking.batch, gstRate: di(5)),
+      const [],
+    );
+    final katli = await hdb.saveItem(
+      ItemsCompanion.insert(
+        name: 'Kaju katli',
+        kind: ItemKind.manufactured,
+        stockUnit: 'pcs',
+        tracking: Tracking.batch,
+        gstRate: di(5),
+        salePrice: Value(di(30)),
+      ),
+      const [],
+    );
+    final arihant = await hdb.saveSupplier(SuppliersCompanion.insert(name: 'Arihant Dryfruits'));
+    final f = await hdb.createFormula(katli, di(20), 'pcs');
+    await hdb.addFormulaLine(f, kaju, d('0.5'), 'kg');
+    await settle(150);
+
+    final h = helper;
+    final pd = PurchaseDraft()
+      ..supplierId = arihant
+      ..billNo = 'AR/77'
+      ..date = DateTime(2026, 11, 9, 9)
+      ..paid = {};
+    pd.lines.first
+      ..itemId = kaju
+      ..qty = di(2)
+      ..unit = 'kg'
+      ..rate = di(800)
+      ..gstRate = di(5);
+    final bill = await h.stock.postPurchase(pd);
+    await settle();
+    await h.payables.pay(arihant, di(500), PayMode.upi, date: DateTime(2026, 11, 9, 10), billId: bill);
+    await h.production.post(RunDraft(f)..date = DateTime(2026, 11, 9, 10));
+    await settle();
+    final sale = await h.salesSvc.post(
+      SaleDraft()
+        ..date = DateTime(2026, 11, 9, 12)
+        ..lines.add(SaleLineDraft()
+          ..itemId = katli
+          ..qty = di(3)
+          ..unit = 'pcs'
+          ..price = di(30)
+          ..gstRate = di(5))
+        ..paid[PayMode.cash] = di(90),
+    );
+    await settle();
+    final saleLine = h.saleLines.firstWhere((l) => l.saleId == sale);
+    await h.returns.post(ReturnDraft(sale)
+      ..date = DateTime(2026, 11, 9, 13)
+      ..lines[saleLine.id] = (ReturnLineDraft(saleLine.id)..qty = one));
+    final billLine = h.purchaseLines.firstWhere((l) => l.billId == bill);
+    await h.purchaseReturns.post(PurchaseReturnDraft(bill)
+      ..date = DateTime(2026, 11, 9, 14)
+      ..lines[billLine.id] = (PurchaseReturnLineDraft(billLine.id)..qty = d('0.5')));
+    await h.stock.recordCount(ladoo, di(95), note: 'evening count');
+    await h.stock.writeOff(ladoo, one, note: 'broken');
+    await hdb.into(hdb.expenses).insert(
+      ExpensesCompanion.insert(date: DateTime(2026, 11, 9), kind: ExpenseKind.expense, category: 'Gas', amount: di(900), mode: PayMode.cash),
+    );
+    await (hdb.update(hdb.customers)..where((c) => c.id.equals(shree))).write(const CustomersCompanion(phone: Value('022 555')));
+    await settle(150);
+
+    // Meanwhile main adds its own item, so ids differ between the devices.
+    await mainDb.saveItem(
+      ItemsCompanion.insert(name: 'Pista', kind: ItemKind.purchased, stockUnit: 'kg', tracking: Tracking.batch, gstRate: di(5)),
+      const [],
+    );
+    await settle();
+
+    final res = await main.sync.replay(helper.device!.deviceId, await helper.sync.prepare());
+    expect(res.problems, isEmpty);
+    await settle(200);
+
+    int mainId(String name) => main.items.firstWhere((i) => i.name == name).id;
+    // Every item's stock is the same on both devices.
+    for (final name in ['Ladoo', 'Kaju', 'Kaju katli']) {
+      final hi = h.items.firstWhere((i) => i.name == name).id;
+      expect(main.inventory.onHand('${mainId(name)}'), h.inventory.onHand('$hi'), reason: name);
+      expect(main.inventory.onHandValue('${mainId(name)}'), h.inventory.onHandValue('$hi'), reason: '$name value');
+    }
+    expect(main.items.any((i) => i.name == 'Pista'), isTrue);
+    // Recipe arrived pointing at main's items.
+    final mf = main.formulaForItem(mainId('Kaju katli'))!;
+    expect(main.formulaLines.where((l) => l.formulaId == mf.id).single.itemId, mainId('Kaju'));
+    // Same documents and numbers.
+    expect(main.sales.map((x) => '${x.invoiceNo} ${x.total}').toSet(), h.sales.map((x) => '${x.invoiceNo} ${x.total}').toSet());
+    expect(main.creditNotes.map((x) => '${x.noteNo} ${x.total}'), h.creditNotes.map((x) => '${x.noteNo} ${x.total}'));
+    expect(main.creditNotes.single.noteNo, 'CN-A/26-27/0001');
+    expect(main.debitNotes.map((x) => '${x.noteNo} ${x.total}'), h.debitNotes.map((x) => '${x.noteNo} ${x.total}'));
+    // Supplier dues, expenses and the customer change.
+    final mainArihant = main.suppliers.firstWhere((x) => x.name == 'Arihant Dryfruits').id;
+    expect(main.payables.outstanding(mainArihant), h.payables.outstanding(arihant));
+    expect(main.expenses.single.amount, di(900));
+    expect(main.customers.firstWhere((c) => c.id == shree).phone, '022 555');
   });
 }

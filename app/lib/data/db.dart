@@ -537,6 +537,10 @@ class ThisDevice extends Table {
   /// Shared by all devices paired into one business; null until paired.
   TextColumn get pairingId => text().nullable()();
 
+  /// Helper only: where the main device was last found, "192.168.1.5:47321"
+  /// (schema v19). Always a local-network address.
+  TextColumn get mainAddress => text().withDefault(const Constant(''))();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -546,6 +550,11 @@ class ThisDevice extends Table {
 @DataClassName('OutboxRow')
 class Outbox extends Table {
   IntColumn get id => integer().autoIncrement()();
+
+  /// Random, never repeats (schema v20): the main device's "already taken
+  /// in" key. Row ids restart when a helper takes in a new book, so they
+  /// can't be the key.
+  TextColumn get uid => text().withDefault(const CustomExpression('(lower(hex(randomblob(12))))'))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   TextColumn get kind => text()();
   TextColumn get payload => text()();
@@ -568,11 +577,28 @@ class SyncLog extends Table {
   Set<Column> get primaryKey => {key};
 }
 
+/// Every device of this business, the main one included (schema v19). Kept
+/// in the book, so whichever device becomes main knows all the others.
+/// `key` is the device's own secret (base64) for its encrypted messages.
+@DataClassName('PairedDeviceRow')
+class PairedDevices extends Table {
+  TextColumn get deviceId => text()();
+  TextColumn get name => text()();
+  TextColumn get seriesCode => text()();
+  TextColumn get key => text()();
+  DateTimeColumn get lastSync => dateTime().nullable()();
+  DateTimeColumn get addedAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {deviceId};
+}
+
 @DriftDatabase(
   tables: [
     ThisDevice,
     Outbox,
     SyncLog,
+    PairedDevices,
     Businesses,
     Items,
     ItemConversions,
@@ -648,7 +674,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 18;
+  int get schemaVersion => 20;
 
   /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
   /// add a column only if it is not there yet.
@@ -675,14 +701,21 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
       }
-      if (from < 18) {
-        for (final TableInfo t in [thisDevice, outbox, syncLog]) {
+      if (from < 20) {
+        // The outbox gained a random uid (a column with a non-constant
+        // default can't be added): rebuild it. Before v20 no helper existed.
+        final cols = await customSelect("SELECT name FROM pragma_table_info('outbox')").get();
+        if (cols.isNotEmpty && !cols.any((c) => c.read<String>('name') == 'uid')) {
+          await customStatement('DROP TABLE outbox');
+        }
+        for (final TableInfo t in [thisDevice, outbox, syncLog, pairedDevices]) {
           final exists = await customSelect(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
             variables: [Variable.withString(t.actualTableName)],
           ).get();
           if (exists.isEmpty) await m.createTable(t);
         }
+        await _addColumnIfMissing(m, thisDevice, thisDevice.mainAddress);
       }
       if (from < 16) {
         await _addColumnIfMissing(m, items, items.stockClass);
@@ -765,7 +798,8 @@ class AppDatabase extends _$AppDatabase {
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
-      await ensureDevice();
+      final me = await ensureDevice();
+      await syncTriggers(helper: me.role == DeviceRole.helper);
       // Default channels the owner can rename, change or switch off.
       if ((await select(salesChannels).get()).isEmpty) {
         for (final (i, (name, incl)) in const [
@@ -790,6 +824,41 @@ class AppDatabase extends _$AppDatabase {
     final id = List.generate(16, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
     await into(thisDevice).insert(ThisDeviceCompanion.insert(id: const Value(1), deviceId: id));
     return (select(thisDevice)..where((d) => d.id.equals(1))).getSingle();
+  }
+
+  /// Tables whose rows a helper sends as they are (items, recipes, people,
+  /// settings, expenses). Stock, bills and payments travel as the original
+  /// entries instead (docs/07-sync-design.md), so they are not listed here.
+  static const syncedTables = [
+    'businesses',
+    'items',
+    'item_conversions',
+    'suppliers',
+    'customers',
+    'formulas',
+    'formula_lines',
+    'formula_direct_costs',
+    'item_aliases',
+    'sales_channels',
+    'expenses',
+  ];
+
+  /// On a helper, every change to [syncedTables] is noted in the outbox by
+  /// SQLite itself, so no screen can forget to. The main device has none.
+  Future<void> syncTriggers({required bool helper}) async {
+    for (final t in syncedTables) {
+      for (final (op, event, ref) in const [('insert', 'INSERT', 'NEW'), ('update', 'UPDATE', 'NEW'), ('delete', 'DELETE', 'OLD')]) {
+        final name = 'rk_sync_${t}_$op';
+        if (!helper) {
+          await customStatement('DROP TRIGGER IF EXISTS $name');
+          continue;
+        }
+        await customStatement(
+          'CREATE TRIGGER IF NOT EXISTS $name AFTER $event ON $t BEGIN '
+          "INSERT INTO outbox (kind, payload) VALUES ('row', json_object('t', '$t', 'op', '$op', 'id', $ref.id)); END",
+        );
+      }
+    }
   }
 
   Stream<DeviceRow?> watchDevice() => (select(thisDevice)..where((d) => d.id.equals(1))).watchSingleOrNull();

@@ -4,6 +4,7 @@ import 'package:rieki_core/rieki_core.dart';
 import 'db.dart';
 import 'stock_service.dart';
 import 'store.dart';
+import 'sync_service.dart';
 
 /// Purchase returns → debit notes to the supplier (docs R15).
 
@@ -125,9 +126,17 @@ class PurchaseReturnsService {
   Rational lossOf(PurchaseReturnPreview p) => maxR(zero, p.stockValue - p.recovered((l) => _gstInCost(p.bill, l)));
 
   /// Saves the debit note and takes the goods out of stock. Returns its id.
-  Future<int> post(PurchaseReturnDraft d) => db.transaction(() async {
+  /// [number]: the main device keeps the number a helper already issued.
+  Future<int> post(PurchaseReturnDraft d, {String? number}) => db.transaction(() async {
+    final id = await _post(d, number: number);
+    final no = (await (db.select(db.debitNotes)..where((n) => n.id.equals(id))).getSingle()).noteNo;
+    await store.sync.record('purchase_return', {'no': no, 'draft': purchaseReturnDraftToJson(d)}, docNo: no);
+    return id;
+  });
+
+  Future<int> _post(PurchaseReturnDraft d, {String? number}) => db.transaction(() async {
     final used = (await db.select(db.debitNotes).get()).map((n) => n.noteNo);
-    final no = invoiceNumber(prefix, d.date, nextInvoiceSeq(used, prefix, d.date));
+    final no = number ?? invoiceNumber(prefix, d.date, nextInvoiceSeq(used, prefix, d.date));
     final lots = await db.select(db.lots).get();
     final moves = await db.select(db.stockMovements).get();
     final inv = Inventory.replay(lots.map(toLotInfo), moves.map(toMovement));
