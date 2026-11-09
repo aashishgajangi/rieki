@@ -1,0 +1,62 @@
+# Wi-Fi sync — design (draft for owner approval, 2026-11-09)
+
+Goal: a business uses Rieki on up to 3 devices (e.g. shop PC + 2 phones).
+Each device works fully offline; when they are on the same Wi-Fi they bring
+each other up to date. No server, no internet (see 06-strategy.md, "Wi-Fi
+sync and the internet permission").
+
+## Model: one main book, helper devices
+
+Stock is costed FIFO from lots, so every movement must be posted in one
+order on one book. Merging two independently-posted books row by row would
+give wrong costs. So:
+
+- **Main device** (usually the shop PC) holds the book of record.
+- **Helpers** (phones) keep a full copy and work offline as normal.
+- What a helper records (sale bills, purchases, payments, production,
+  expenses, returns, item/recipe/price edits) is also kept in an **outbox**
+  as the original draft — the same draft objects the screens already post.
+- **On sync:** helper sends its outbox → main posts each draft through the
+  normal services (same checks, same costing) → main sends back a copy of
+  the updated book → helper replaces its copy and clears the outbox.
+- Anything main cannot post (e.g. an item deleted on main meanwhile) comes
+  back as a clear message on the helper; nothing is lost silently.
+
+## Numbering
+
+Each device has its own invoice series so numbers never clash offline:
+main `INV/26-27/0001`, helper 1 `A/26-27/0001`, helper 2 `B/26-27/0001`
+(prefix editable). GST allows multiple series.
+
+## Stock while offline
+
+A helper's stock figures are provisional until it syncs. If two devices
+sold the same last packets, main posts both and flags the shortfall on the
+stock screen (same as an over-sale today).
+
+## Pairing and security
+
+- On main: Settings → Devices → "Add a device" shows a **QR code**
+  (local address, port, one-time pairing code, certificate fingerprint).
+- Phone scans it (camera already used for bills). No typing IPs.
+- All traffic is TLS with the main device's own certificate, pinned by the
+  fingerprint from the QR; each paired device gets its own key. Unpairing
+  on main cuts a device off.
+- **LAN only, enforced in code:** connect/accept only private addresses
+  (10/8, 172.16/12, 192.168/16, 169.254/16, fc00::/7, fe80::/10); no DNS;
+  server refuses any other peer. Tests prove a public address is refused.
+- Windows will show a firewall prompt once on main ("Private networks").
+
+## Licence hook
+
+Free = 1 device, so pairing needs Pro (or the 14-day trial). The pairing
+list is the device count for the licence.
+
+## Steps
+
+1. Database: device id, per-device series, outbox table (schema v17).
+2. Outbox recording for every posting screen; replay on main (tests: a
+   helper's day replayed on main gives exactly the same book).
+3. Sync server/client with TLS + LAN-only guard; QR pairing.
+4. Settings → Devices screen; sync status ("Last synced 10:42").
+5. Test on PC + Pixel 6a + Pixel 10 Pro (real Wi-Fi), then Pro gating.
