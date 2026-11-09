@@ -1,5 +1,10 @@
 # Google Play — Rieki listing and form answers
 
+> **Pending (sync release):** the PRIVATE BY DESIGN line below is the new
+> text for the release that adds Wi-Fi sync. Play still shows the old line
+> ("does not even have permission to use the internet") — push the new one
+> with that release, after the owner's "yes, push it". Same change on rieki.app.
+
 Files in this folder: `icon-512.png`, `feature-graphic.png` (1024×500),
 `screenshots/` (6 framed 1080×1920, demo data; regenerate: `python3 -I branding/play/make_art.py` after the "play store" screenshot test). Upload bundle:
 `app/build/app/outputs/bundle/release/app-release.aab` (build with
@@ -22,7 +27,7 @@ Files in this folder: `icon-512.png`, `feature-graphic.png` (1024×500),
 > Rieki is costing, purchases, stock, production and GST billing for small food businesses — bakeries, sweet shops, snack and namkeen makers, dry-fruit packers, cloud kitchens and small traders.
 >
 > PRIVATE BY DESIGN
-> • Works fully offline. Rieki does not even have permission to use the internet.
+> • Works fully offline. Rieki talks only to your own phones and computers on your Wi-Fi (to keep them in sync) — never the internet.
 > • No account, no sign-up. Your recipes, costs and customers stay on your phone.
 > • No ads, no tracking, no data collection.
 >

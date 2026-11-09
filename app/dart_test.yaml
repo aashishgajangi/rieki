@@ -1,3 +1,5 @@
 tags:
   screenshots:
     skip: "Run with --tags screenshots --update-goldens"
+  live:
+    skip: "Real Wi-Fi test with a phone: tool/sync_live_test.sh"

@@ -88,17 +88,39 @@ list is the device count for the licence.
 
 ## Steps
 
-1. ✅ Database: device id, per-device series, outbox table (schema v17),
-   2026-11-09. Note for step 3: restoring a backup brings the other
-   device's `this_device` row — keep the local row on restore.
-2. Outbox recording + replay on main.
-   ✅ 2a (2026-11-09): bills, bill edits, cancellations, money received,
-   customers (helper's new customers get main's ids during replay); each
-   record applied once (sync_log key device:outbox id); problems kept with
-   the reason and retried; backups restore with this device's identity.
-   Test: app/test/sync_replay_test.dart.
-   2b: purchases, production, expenses, returns, stock counts/write-offs,
-   supplier payments, items/recipes/prices.
-3. Sync server/client with TLS + LAN-only guard; QR pairing.
-4. Settings → Devices screen; sync status ("Last synced 10:42").
-5. Test on PC + Pixel 6a + Pixel 10 Pro (real Wi-Fi), then Pro gating.
+1. ✅ Database: device id, per-device series, outbox (schema v17–v20).
+2. ✅ Outbox + replay on main (2026-11-09). Bills, edits, cancels, money
+   received, purchases (post/edit/reverse), batches (post/reverse), returns,
+   supplier returns, counts, write-offs, opening stock, supplier payments
+   travel as the original entries. Items, recipes, suppliers, customers,
+   channels, settings and expenses travel as rows, noted by helper-only
+   SQLite triggers; helper ids are mapped to main's while replaying. Each
+   entry is applied once (random uid). Problems are kept with the reason
+   and can be retried or left out.
+   Tests: app/test/sync_replay_test.dart.
+3. ✅ Link (app/lib/sync): HTTP on the local network only (lan.dart: private
+   and link-local addresses, no DNS, no proxy), bodies sealed with AES-256-GCM
+   (one-time QR secret for pairing, then a key per device), UDP discovery of
+   the main, two-step hand-over, saving paused during a sync.
+   Tests: app/test/sync_link_test.dart (real sockets on one machine).
+4. ✅ Settings → Devices & sync; "Join a business" in the setup wizard;
+   home banner for entries that need attention.
+5. ✅ Real Wi-Fi: tool/sync_live_test.sh — PC as main, Pixel 6a joins, bills,
+   syncs, takes over as main, PC bills as helper (passed 2026-11-09).
+
+## Before releasing sync (owner approval needed)
+
+- The release app now declares INTERNET (local sync only). Change the Play
+  listing ("does not even have permission to use the internet" → "talks
+  only to your own devices on your Wi-Fi — never the internet") and the
+  same lines on rieki.app (index, privacy page, FAQ) in the same release.
+  branding/play/LISTING.md has the new text; push via the Play API only
+  after "yes, push it".
+- Data safety stays "No data collected / shared" (nothing leaves the
+  business's own devices).
+- Windows will ask once to allow Rieki on private networks.
+
+## Later
+
+- Sync by file for a second location (outbox as a file over WhatsApp/pen drive).
+- Pro gating: pairing needs Pro or the 14-day trial.
