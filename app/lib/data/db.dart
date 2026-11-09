@@ -552,10 +552,27 @@ class Outbox extends Table {
   TextColumn get docNo => text().withDefault(const Constant(''))();
 }
 
+/// On the main device: every helper record taken in, by key
+/// "deviceId:outboxId" (schema v18). `error` set = could not be applied yet;
+/// `payload` is kept so it can be retried after the cause is fixed.
+@DataClassName('SyncLogRow')
+class SyncLog extends Table {
+  TextColumn get key => text()();
+  TextColumn get kind => text()();
+  TextColumn get docNo => text().withDefault(const Constant(''))();
+  TextColumn get payload => text()();
+  TextColumn get error => text().nullable()();
+  DateTimeColumn get at => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}
+
 @DriftDatabase(
   tables: [
     ThisDevice,
     Outbox,
+    SyncLog,
     Businesses,
     Items,
     ItemConversions,
@@ -631,7 +648,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 17;
+  int get schemaVersion => 18;
 
   /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
   /// add a column only if it is not there yet.
@@ -658,8 +675,8 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
       }
-      if (from < 17) {
-        for (final TableInfo t in [thisDevice, outbox]) {
+      if (from < 18) {
+        for (final TableInfo t in [thisDevice, outbox, syncLog]) {
           final exists = await customSelect(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
             variables: [Variable.withString(t.actualTableName)],

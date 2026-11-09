@@ -124,7 +124,6 @@ class _CustomerEditorState extends State<CustomerEditor> {
   Future<void> _save() async {
     if (name.text.trim().isEmpty) return setState(() => error = 'Name is required');
     if (gstinError != null) return setState(() => error = 'Fix the GSTIN or leave it empty');
-    final db = AppScope.read(context).db;
     final g = gstin.text.trim().toUpperCase();
     final comp = CustomersCompanion(
       name: Value(name.text.trim()),
@@ -135,13 +134,7 @@ class _CustomerEditorState extends State<CustomerEditor> {
       type: Value(g.isNotEmpty ? CustomerType.business : type),
       openingDue: Value(openingDue),
     );
-    int id;
-    if (c == null) {
-      id = await db.into(db.customers).insert(comp);
-    } else {
-      id = c!.id;
-      await (db.update(db.customers)..where((x) => x.id.equals(id))).write(comp);
-    }
+    final id = await AppScope.read(context).salesSvc.saveCustomer(comp, id: c?.id);
     if (mounted) Navigator.of(context).pop(id);
   }
 

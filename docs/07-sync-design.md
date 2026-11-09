@@ -63,8 +63,10 @@ multiple series. (Built in step 1: `seriesPrefix` in rieki_core.)
 ## Stock while offline
 
 A helper's stock figures are provisional until it syncs. If two devices
-sold the same last packets, main posts both and flags the shortfall on the
-stock screen (same as an over-sale today).
+sold the same last packets, main cannot take in the second bill (stock never
+goes below zero). It is kept on main under "Needs attention" with the reason
+and the full bill; the owner counts the shelf / records the batch, then taps
+"Try again" — the bill keeps the number the customer already has.
 
 ## Pairing and security
 
@@ -89,8 +91,14 @@ list is the device count for the licence.
 1. ✅ Database: device id, per-device series, outbox table (schema v17),
    2026-11-09. Note for step 3: restoring a backup brings the other
    device's `this_device` row — keep the local row on restore.
-2. Outbox recording for every posting screen; replay on main (tests: a
-   helper's day replayed on main gives exactly the same book).
+2. Outbox recording + replay on main.
+   ✅ 2a (2026-11-09): bills, bill edits, cancellations, money received,
+   customers (helper's new customers get main's ids during replay); each
+   record applied once (sync_log key device:outbox id); problems kept with
+   the reason and retried; backups restore with this device's identity.
+   Test: app/test/sync_replay_test.dart.
+   2b: purchases, production, expenses, returns, stock counts/write-offs,
+   supplier payments, items/recipes/prices.
 3. Sync server/client with TLS + LAN-only guard; QR pairing.
 4. Settings → Devices screen; sync status ("Last synced 10:42").
 5. Test on PC + Pixel 6a + Pixel 10 Pro (real Wi-Fi), then Pro gating.

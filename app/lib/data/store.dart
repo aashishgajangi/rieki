@@ -11,6 +11,7 @@ import 'payables_service.dart';
 import 'purchase_returns_service.dart';
 import 'returns_service.dart';
 import 'sales_service.dart';
+import 'sync_service.dart';
 import 'stock_service.dart';
 
 /// Live, in-memory snapshot of the database. Every table is watched; any
@@ -62,6 +63,7 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
   late final stock = StockService(db, this);
   late final production = ProductionService(db, this);
   late final salesSvc = SalesService(db, this);
+  late final sync = SyncService(db, this);
   late final reports = ReportsService(this);
   late final returns = ReturnsService(db, this);
   late final purchaseReturns = PurchaseReturnsService(db, this);

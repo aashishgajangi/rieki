@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'import/ocr.dart';
 
 import 'data/backup_service.dart';
+import 'data/sync_service.dart';
 import 'data/db.dart';
 import 'data/store.dart';
 import 'features/setup/setup_wizard.dart';
@@ -45,9 +46,16 @@ class AppHostState extends State<AppHost> {
   Future<void> restoreFrom(File backup) async {
     final old = store;
     await BackupService(old.db).safetyCopy();
+    final me = old.device;
     old.dispose();
     await old.db.close();
-    await BackupService.replaceDatabaseFile(backup);
+    // The restored book keeps this device's own identity (id, role, series).
+    var file = backup;
+    if (me != null) {
+      file = await backup.copy('${Directory.systemTemp.path}/rieki-restore-${DateTime.now().millisecondsSinceEpoch}.rieki');
+      await SyncService.stampDevice(file, me, forHelper: false);
+    }
+    await BackupService.replaceDatabaseFile(file);
     setState(() => store = RiekiStore(AppDatabase()));
   }
 

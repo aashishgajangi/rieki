@@ -6,6 +6,7 @@ import 'package:rieki_core/rieki_core.dart';
 import 'db.dart';
 import 'stock_service.dart';
 import 'store.dart';
+import 'sync_service.dart';
 
 /// Sales / billing (docs R9, R11). Preview and posting share one simulation.
 
@@ -150,12 +151,15 @@ class SalesService {
 
   /// Posts the bill: invoice number, stock out at FEFO cost, payments.
   /// Returns the sale id.
-  Future<int> post(SaleDraft d) => db.transaction(() async {
+  /// [number] is used when the main device takes in a helper's bill: it keeps
+  /// the number the helper already gave the customer.
+  Future<int> post(SaleDraft d, {String? number}) => db.transaction(() async {
     final lots = await db.select(db.lots).get();
     final moves = await db.select(db.stockMovements).get();
     final inv = Inventory.replay(lots.map(toLotInfo), moves.map(toMovement));
     final used = (await db.select(db.sales).get()).map((s) => s.invoiceNo);
-    final no = invoiceNumber(prefix, d.date, nextInvoiceSeq(used, prefix, d.date));
+    final no = number ?? invoiceNumber(prefix, d.date, nextInvoiceSeq(used, prefix, d.date));
+    if (number != null && used.contains(number)) throw ArgumentError('Bill $number is already in the book');
     final p = _simulate(inv, d, ref: 'SL:$no');
     final paidModes = _paidModes(d, p);
     final c = customer(d.customerId);
@@ -188,6 +192,7 @@ class SalesService {
       await _insertMovement(m);
     }
     await _insertPayments(saleId, d, paidModes);
+    await store.sync.record('sale', {'no': no, 'draft': saleDraftToJson(d)}, docNo: no);
     return saleId;
   });
 
@@ -374,6 +379,11 @@ class SalesService {
       db.payments,
     )..where((x) => x.saleId.equals(saleId))).write(const PaymentsCompanion(cancelled: Value(true)));
     await _insertPayments(saleId, d, paidModes);
+    await store.sync.record(
+      'sale_edit',
+      {'no': sale.invoiceNo, 'draft': saleDraftToJson(d), 'reason': reason},
+      docNo: sale.invoiceNo,
+    );
   });
 
   /// A draft filled from a saved bill, for the edit screen.
@@ -424,23 +434,42 @@ class SalesService {
     await (db.update(
       db.payments,
     )..where((p) => p.saleId.equals(saleId))).write(const PaymentsCompanion(cancelled: Value(true)));
+    await store.sync.record('sale_cancel', {'no': sale.invoiceNo, 'reason': reason}, docNo: sale.invoiceNo);
   });
 
   /// Money received from a customer against dues.
   Future<void> receivePayment(int customerId, Rational amount, PayMode mode, {String note = '', DateTime? date}) {
     if (amount <= zero) throw ArgumentError('Amount must be above zero');
-    return db
-        .into(db.payments)
-        .insert(
-          PaymentsCompanion.insert(
-            date: date ?? DateTime.now(),
-            customerId: Value(customerId),
-            amount: amount,
-            mode: mode,
-            note: Value(note),
-          ),
-        );
+    final at = date ?? DateTime.now();
+    return db.transaction(() async {
+      await db
+          .into(db.payments)
+          .insert(
+            PaymentsCompanion.insert(
+              date: at,
+              customerId: Value(customerId),
+              amount: amount,
+              mode: mode,
+              note: Value(note),
+            ),
+          );
+      await store.sync.record('payment', {
+        'customerId': customerId,
+        'amount': rs(amount),
+        'mode': mode.name,
+        'note': note,
+        'date': at.toIso8601String(),
+      });
+    });
   }
+
+  /// Adds or updates a customer (a helper also records it for the main device).
+  Future<int> saveCustomer(CustomersCompanion c, {int? id}) => db.transaction(() async {
+    final saved = id ?? await db.into(db.customers).insert(c);
+    if (id != null) await (db.update(db.customers)..where((x) => x.id.equals(id))).write(c);
+    await store.sync.record('customer', {'id': saved, 'isNew': id == null, ...customerToJson(c)});
+    return saved;
+  });
 
   /// Total billed − total received (positive = customer owes you).
   Rational outstanding(int customerId) {
