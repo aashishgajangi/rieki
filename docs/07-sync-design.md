@@ -1,4 +1,4 @@
-# Wi-Fi sync — design (draft for owner approval, 2026-11-09)
+# Wi-Fi sync — design (agreed with owner, 2026-11-09)
 
 Goal: a business uses Rieki on up to 3 devices (e.g. shop PC + 2 phones).
 Each device works fully offline; when they are on the same Wi-Fi they bring
@@ -11,7 +11,9 @@ Stock is costed FIFO from lots, so every movement must be posted in one
 order on one book. Merging two independently-posted books row by row would
 give wrong costs. So:
 
-- **Main device** (usually the shop PC) holds the book of record.
+- **Main device** holds the book of record. The owner **chooses** which
+  device is main when setting up (PC or phone) and can move it later.
+  Shops with only phones: one phone is main, the others are helpers.
 - **Helpers** (phones) keep a full copy and work offline as normal.
 - What a helper records (sale bills, purchases, payments, production,
   expenses, returns, item/recipe/price edits) is also kept in an **outbox**
@@ -21,6 +23,19 @@ give wrong costs. So:
   the updated book → helper replaces its copy and clears the outbox.
 - Anything main cannot post (e.g. an item deleted on main meanwhile) comes
   back as a clear message on the helper; nothing is lost silently.
+
+## Owner's answers (2026-11-09)
+
+- Mixed PCs and phones; **billing on every device**.
+- Phone-only shops are common: the main phone must hold everything.
+- A helper can be **away for days** (market visit, stall, second outlet):
+  it keeps working offline and catches up when it is back on the main
+  device's Wi-Fi. Its outbox keeps everything until then.
+- **Second location** (e.g. shop + factory) with no shared Wi-Fi: live sync
+  is not possible without internet. For now each location is its **own
+  book with its own Pro** (owner: a second purchase is fine). Later option:
+  "sync by file" — a helper exports its outbox as a file, sends it on
+  WhatsApp/pen drive, main opens it (no internet in Rieki itself).
 
 ## Numbering
 
