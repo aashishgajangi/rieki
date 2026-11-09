@@ -1,17 +1,18 @@
 ---
 import Base from '../layouts/Base.astro'
-import { EMAIL } from '../consts'
+import { EMAIL, PLAY_URL } from '../consts'
 const platforms = [
-  ['Android', 'Phones and tablets. Coming to Google Play.', 'Join the beta by email and we will add you as a tester.'],
+  ['Android', 'Phones and tablets, Android 7 and newer.', 'Available now on Google Play (India).'],
   ['Windows', 'Windows 10 and 11.', 'Coming soon to the Microsoft Store.'],
   ['Linux', 'Ubuntu, Debian and similar.', 'Coming soon as a download from this site.'],
 ]
 ---
-<Base title="Download" description="Get Rieki for Android, Windows and Linux. Free, works offline, no account needed. Join the beta.">
+<Base title="Download" description="Get Rieki free on Google Play. Works offline, no account needed. Windows and Linux coming soon.">
   <section class="mx-auto max-w-5xl px-4 pb-6 pt-14 sm:px-6">
     <h1 class="text-4xl font-semibold text-forest-deep sm:text-5xl">Get Rieki</h1>
-    <p class="mt-4 max-w-2xl text-lg text-muted">Rieki is in beta with real food businesses. Email us to join — it is free, and you can keep using it after the beta.</p>
-    <a href={`mailto:${EMAIL}?subject=Rieki%20beta&body=Business%20name%3A%0AWhat%20you%20make%3A%0AGmail%20address%20for%20Google%20Play%3A`} class="mt-7 inline-block rounded-full bg-forest px-6 py-3 font-semibold text-white hover:bg-forest-deep">Join the beta — {EMAIL}</a>
+    <p class="mt-4 max-w-2xl text-lg text-muted">Rieki is free on Google Play for Android phones and tablets. No account, no sign-up — install it and start.</p>
+    <a href={PLAY_URL} rel="noopener" class="mt-7 inline-block rounded-full bg-forest px-6 py-3 font-semibold text-white hover:bg-forest-deep">Get it on Google Play</a>
+    <p class="mt-3 text-sm text-muted">Questions? Email <a href={`mailto:${EMAIL}`} class="font-medium text-forest underline underline-offset-4">{EMAIL}</a></p>
   </section>
   <section class="mx-auto grid max-w-5xl gap-6 px-4 py-10 sm:px-6 md:grid-cols-3">
     {platforms.map(([n, d, s]) => (

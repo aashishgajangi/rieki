@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro'
-import { SITE, NAME, PRO_PRICE, EMAIL } from '../consts'
+import { SITE, NAME, PRO_PRICE, EMAIL, PLAY_URL } from '../consts'
 
 const features = [
   {
@@ -39,7 +39,7 @@ const faqs = [
   ['Is my data really not uploaded anywhere?', 'Yes. Rieki stores everything on your own device and has no server to send it to. You make backups yourself, as files you keep where you choose.'],
   ['Which businesses is Rieki for?', 'Small food makers — bakeries, sweet shops, snack and namkeen makers, dry-fruit packers, cloud kitchens — and small traders who buy, make or repack, and sell.'],
   ['Does it work for GST?', 'Yes. GST rates, HSN codes, CGST + SGST within the state and IGST across states. Always have your accountant check your returns.'],
-  ['What does it cost?', `Rieki is free for one device. Rieki Pro (${PRO_PRICE} a year) will add more devices, phone-to-computer sync, reading bills from photos and PDFs, and accountant exports. During the beta, everything is free.`],
+  ['What does it cost?', `Rieki is free for one device. Rieki Pro (${PRO_PRICE} a year) will add more devices, phone-to-computer sync, reading bills from photos and PDFs, and accountant exports. Until Pro launches, everything is free.`],
 ]
 
 const app = {
@@ -48,7 +48,8 @@ const app = {
   name: NAME,
   url: SITE,
   applicationCategory: 'BusinessApplication',
-  operatingSystem: 'Android, Windows, Linux',
+  operatingSystem: 'Android',
+  downloadUrl: 'https://play.google.com/store/apps/details?id=com.gajangi.rieki',
   description: 'Offline recipe costing, purchases, stock, production and GST billing for small food businesses in India. No internet, no account, no tracking.',
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
 }
@@ -78,10 +79,10 @@ const faqLd = {
         <strong class="font-semibold text-ink">no internet, no account and nothing sent anywhere.</strong>
       </p>
       <div class="flex flex-wrap items-center gap-3">
-        <a href="/download" class="rounded-full bg-forest px-6 py-3 text-base font-semibold text-white hover:bg-forest-deep">Get Rieki — free</a>
+        <a href={PLAY_URL} rel="noopener" class="rounded-full bg-forest px-6 py-3 text-base font-semibold text-white hover:bg-forest-deep">Get it on Google Play — free</a>
         <a href="/privacy" class="rounded-full border border-forest/30 px-6 py-3 text-base font-semibold text-forest hover:bg-cream">How your data stays private</a>
       </div>
-      <p class="text-sm text-muted">Android · Windows · Linux &nbsp;·&nbsp; Made in India for GST</p>
+      <p class="text-sm text-muted">On Google Play now &nbsp;·&nbsp; Windows &amp; Linux soon &nbsp;·&nbsp; Made in India for GST</p>
     </div>
     <div class="mx-auto w-full max-w-[320px]">
       <div class="rounded-[2.2rem] border-[10px] border-ink bg-ink shadow-[0_30px_60px_-20px_rgba(20,61,49,.45)]">
@@ -155,11 +156,11 @@ const faqLd = {
       <div>
         <h2 id="price-h" class="text-3xl font-semibold text-forest-deep">Free for one device</h2>
         <p class="mt-3 text-lg leading-relaxed text-muted">Costing, purchases, stock, production, billing and reports — free, for good. Rieki Pro adds more devices and time-savers for {PRO_PRICE} a year.</p>
-        <p class="mt-3 font-medium text-forest">During the beta, everything is free.</p>
+        <p class="mt-3 font-medium text-forest">Until Pro launches, everything is free.</p>
       </div>
       <div class="flex flex-col justify-center gap-3 md:items-end">
         <a href="/pricing" class="rounded-full bg-forest px-6 py-3 text-center font-semibold text-white hover:bg-forest-deep">See pricing</a>
-        <a href={`mailto:${EMAIL}?subject=Rieki%20beta`} class="text-center font-semibold text-forest underline underline-offset-4">Join the beta</a>
+        <a href={PLAY_URL} rel="noopener" class="text-center font-semibold text-forest underline underline-offset-4">Get it on Google Play</a>
       </div>
     </div>
   </section>

@@ -6,6 +6,7 @@ export const TAGLINE = 'Costing, purchases and billing for small food businesses
 // TODO(owner): confirm the exact legal name as shown on Google Play.
 export const BRAND = 'Gajangi Technologies'
 export const LEGAL = 'Gajangi Technologies'
+export const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.gajangi.rieki'
 export const EMAIL = 'support@rieki.app'
 export const COMPANY_SITE = 'https://www.gajangi.com'
 export const PRO_PRICE = '₹1,999'
