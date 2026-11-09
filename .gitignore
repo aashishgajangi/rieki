@@ -6,3 +6,4 @@ build/
 app/test/local/
 app/integration_test/local/
 packages/rieki_core/test/local/
+app/test/store/
