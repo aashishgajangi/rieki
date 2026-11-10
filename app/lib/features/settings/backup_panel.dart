@@ -138,7 +138,7 @@ class _BackupPanelState extends State<BackupPanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Your data lives only on this device. Share a backup to WhatsApp, Google Drive or email '
+          'Your data lives on your own devices only. Share a backup to WhatsApp, Google Drive or email '
           'so a lost or reset phone never loses your business records.',
           style: t.textTheme.bodySmall,
         ),

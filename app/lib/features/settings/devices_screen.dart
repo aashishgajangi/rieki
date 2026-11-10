@@ -343,7 +343,9 @@ class _HelperPanel extends StatelessWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        sync.busy ? 'Syncing…' : 'Last synced ${_ago(sync.lastSync)}',
+                        sync.busy
+                            ? 'Syncing…'
+                            : (sync.lastError != null ? 'Not synced' : 'Last synced ${_ago(sync.lastSync)}'),
                         style: t.textTheme.titleMedium,
                       ),
                     ),

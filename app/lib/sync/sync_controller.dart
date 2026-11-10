@@ -35,8 +35,10 @@ class SyncController extends ChangeNotifier {
   bool get isHelper => me?.role == DeviceRole.helper;
   bool get paired => me?.pairingId != null;
 
-  /// Call when the app starts and after the book was swapped.
-  Future<void> attach() async {
+  /// Call when the app starts and after the book was swapped. [syncFirst]:
+  /// a helper syncs right away — not after a swap, which *was* a sync
+  /// (doing so looped: sync → swap → attach → sync…, the screen kept reloading).
+  Future<void> attach({bool syncFirst = true}) async {
     final s = store();
     while (!s.ready || s.device == null) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -47,7 +49,7 @@ class SyncController extends ChangeNotifier {
       await server.stop();
       if (auto) {
         _timer = Timer.periodic(every, (_) => syncNow(quiet: true));
-        unawaited(syncNow(quiet: true));
+        if (syncFirst) unawaited(syncNow(quiet: true));
       }
     } else if (paired) {
       await server.start();
@@ -138,7 +140,7 @@ class SyncController extends ChangeNotifier {
       if (!swapped) s.sync.paused = false;
       busy = false;
       notifyListeners();
-      if (swapped) unawaited(attach());
+      if (swapped) unawaited(attach(syncFirst: false));
     }
   }
 
@@ -188,6 +190,9 @@ class SyncController extends ChangeNotifier {
     );
     await s.db.syncTriggers(helper: false);
     await s.db.delete(s.db.outbox).go();
+    // On its own now: forget the other devices (they were the old main's).
+    await (s.db.delete(s.db.pairedDevices)..where((d) => d.deviceId.isNotValue(s.device!.deviceId))).go();
+    lastError = null;
     notifyListeners();
   }
 
