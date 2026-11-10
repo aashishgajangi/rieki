@@ -206,3 +206,13 @@ same release that ships sync.
   `app/lib/pro/licence.dart`.
 - TODO before selling: verify Play purchase signatures with the app's
   licensing key (Play Console → Monetization setup) once it exists.
+
+## Plans (decided 2026-11-10)
+
+- Rieki Pro subscription `rieki_pro` has two base plans: **yearly ₹1,999**
+  (offer `free-trial-14`) and **monthly ₹249** (≈33% dearer over a year).
+- Adding a plan never changes existing subscribers. A later price rise keeps
+  current subscribers on their price (Play legacy price cohort).
+- App 1.1.1+ shows both plans by base-plan id; 1.1.0 picks the first trial
+  offer, so the monthly plan is activated only after 1.1.1 is live.
+- Google may take ₹1–2 to verify UPI/card when a trial starts; it is reversed.

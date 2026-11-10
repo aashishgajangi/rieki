@@ -23,8 +23,15 @@ class PlayBilling extends ChangeNotifier {
   bool busy = false;
   String? error;
 
-  /// The offer to show: the free-trial offer if Play has one, else the plan.
-  ProductDetails? product;
+  /// What to show per plan ('yearly', 'monthly'): the free-trial offer if
+  /// Play has one for that plan, else the plan itself. Unknown plans are
+  /// ignored, so a plan added in Play Console never confuses older screens.
+  final Map<String, ProductDetails> plans = {};
+
+  static const planOrder = ['yearly', 'monthly'];
+
+  /// The plan shown first (yearly), for older code paths.
+  ProductDetails? get product => plans['yearly'] ?? plans.values.firstOrNull;
 
   static bool get supported => Platform.isAndroid;
 
@@ -39,14 +46,26 @@ class PlayBilling extends ChangeNotifier {
         notifyListeners();
       });
       final r = await iap.queryProductDetails({productId});
-      final all = r.productDetails;
-      product = all.where(_isOffer).firstOrNull ?? all.firstOrNull;
-      if (product == null) error = 'Rieki Pro is not available in Google Play yet.';
+      plans.clear();
+      for (final d in r.productDetails) {
+        final plan = basePlanOf(d);
+        if (plan == null || !planOrder.contains(plan)) continue;
+        // Prefer the trial offer for each plan.
+        if (!plans.containsKey(plan) || (_isOffer(d) && !_isOffer(plans[plan]!))) plans[plan] = d;
+      }
+      if (plans.isEmpty) error = 'Rieki Pro can only be bought in Rieki installed from Google Play.';
       await iap.restorePurchases();
     } catch (e) {
       error = '$e';
     }
     notifyListeners();
+  }
+
+  static String? basePlanOf(ProductDetails d) {
+    if (d is! GooglePlayProductDetails) return null;
+    final i = d.subscriptionIndex;
+    final offers = d.productDetails.subscriptionOfferDetails;
+    return i == null || offers == null ? null : offers[i].basePlanId;
   }
 
   static bool _isOffer(ProductDetails d) {
@@ -56,9 +75,13 @@ class PlayBilling extends ChangeNotifier {
     return i != null && offers != null && offers[i].offerId != null;
   }
 
-  Future<void> buy() async {
-    if (product == null) {
-      error ??= 'Rieki Pro is not available in Google Play yet.';
+  /// True if this plan's offer starts with free days.
+  static bool hasTrial(ProductDetails d) => _isOffer(d);
+
+  Future<void> buy([String plan = 'yearly']) async {
+    final p = plans[plan];
+    if (p == null) {
+      error ??= 'Rieki Pro can only be bought in Rieki installed from Google Play.';
       notifyListeners();
       return;
     }
@@ -66,7 +89,7 @@ class PlayBilling extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
-      await InAppPurchase.instance.buyNonConsumable(purchaseParam: PurchaseParam(productDetails: product!));
+      await InAppPurchase.instance.buyNonConsumable(purchaseParam: PurchaseParam(productDetails: p));
     } catch (e) {
       busy = false;
       error = '$e';

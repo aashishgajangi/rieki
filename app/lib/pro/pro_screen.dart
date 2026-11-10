@@ -152,22 +152,43 @@ class _ProScreenState extends State<ProScreen> {
             ListenableBuilder(
               listenable: play,
               builder: (context, _) {
-                final p = play.product;
                 final playActive = s.isPro && s.source == 'play';
+                Widget plan(String id, String per, String? note) {
+                  final p = play.plans[id];
+                  if (p == null) return const SizedBox.shrink();
+                  final yearly = id == 'yearly';
+                  final trial = PlayBilling.hasTrial(p) ? ' · 14 days free' : '';
+                  final label = '${p.price} $per$trial';
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: yearly
+                        ? FilledButton(
+                            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(60)),
+                            onPressed: playActive || play.busy ? null : () => play.buy(id),
+                            child: Column(
+                              children: [
+                                Text(label, style: const TextStyle(fontSize: 16)),
+                                if (note != null) Text(note, style: const TextStyle(fontSize: 12)),
+                              ],
+                            ),
+                          )
+                        : OutlinedButton(
+                            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+                            onPressed: playActive || play.busy ? null : () => play.buy(id),
+                            child: Text(label),
+                          ),
+                  );
+                }
+
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
-                      onPressed: playActive || play.busy || p == null ? null : play.buy,
-                      icon: const Icon(Icons.workspace_premium),
-                      label: Text(
-                        playActive
-                            ? 'Subscribed through Google Play'
-                            : (p == null ? 'Rieki Pro — ₹1,999 a year' : 'Get Rieki Pro — ${p.price} · 14 days free'),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
+                    if (playActive)
+                      const Banner2('Subscribed through Google Play.', error: false)
+                    else ...[
+                      plan('yearly', 'a year', play.plans.containsKey('monthly') ? 'Best value — about 33% less than monthly' : null),
+                      plan('monthly', 'a month', null),
+                    ],
                     Text(
                       'Paid and managed by Google Play. Cancel any time in Play Store → Payments & subscriptions.',
                       style: t.textTheme.bodySmall,
