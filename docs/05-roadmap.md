@@ -169,6 +169,33 @@ orders → one bill screen with a **channel** field; tracks credit (udhaar).
 - [ ] Pro ₹1,999/yr: offline licence + Play Billing
 - [ ] Microsoft Store (MSIX), Linux .deb
 
+## Owner testing round (2026-11-10, Linux + Pixel 10 Pro, not on Play yet)
+- [x] GST never silently 5% (GstChoice: sold items must choose; raw materials may skip → 0%)
+- [x] Sync loads the main book in place — screens no longer jump to Home
+- [x] Home checklist keeps "Add more" / "Make another" on done steps
+- [x] Recipe guide: "Not sure yet" pieces → estimate from weight; first batch corrects the count
+- [x] Recipe screen price & profit like the guide (margin chips, "You earn ₹X"); detailed pricing folded
+- [x] Purchases: no-GST bills open as No GST bill (0%); Kaju=Cashew synonyms (pack), one-letter slips,
+      W-320=W320; each line shows remembered / matched by name (check) / not found; listed before posting
+- [x] Production: yield explained + live yield line; "Same as recipe"; recipe learns from the batch
+      (pieces count, yield %, or weighed output)
+- [x] Desktop: pages start at the top (rail Row stretch)
+
+## Inventory reports (next — owner said "yes start", 2026-11-10)
+Goal: see how stock is added and where it goes, for any period.
+1. [ ] **Stock summary** (Reports): per item for a period — Opening | + Bought | + Made | + Returned
+       (sales returns) | − Sold | − Used in production | − Returned to supplier | − Wasted/written off |
+       ± Count difference | Closing; qty and ₹ value; filter by stock class; totals (opening/closing value,
+       wastage ₹). Core function in rieki_core (from movements), with the check
+       opening + in − out = closing to the paisa; golden-style test.
+2. [ ] **Movement register**: every movement, newest first — date, item, type, qty, value, source doc
+       (bill / batch / invoice no.), tap to open; filter item / type / dates.
+3. [ ] **Leakage check**: wastage + count differences by item (₹); production actual vs recipe usage per
+       raw material (e.g. ghee +3%); slow/dead stock (no movement 30+ days, ₹ stuck).
+4. [ ] **Export** stock summary + register as CSV/Excel with the accountant export.
+Then: owner tests on Linux + phone → bump version (1.1.3+) → Play only after "yes, push it";
+Linux packages + LINUX_VERSION + gajangi.com version.
+
 ## M6 — Growth
 - Reorder guidance, Tally XML sync, Google Drive sync, own cloud only if
   asked for, owner dashboard (web)
