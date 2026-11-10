@@ -2,7 +2,10 @@ import 'package:rieki_core/rieki_core.dart';
 
 import '../data/db.dart';
 import '../data/reports_service.dart';
+import '../data/stock_service.dart';
 import '../data/store.dart';
+import '../features/reports/stock_report_screen.dart' show flowLabel, movementSource;
+import '../features/stock/stock_screen.dart' show movementLabel;
 import 'xlsx.dart';
 
 /// Builds the accountant pack for a period (docs R17): registers, GST summary
@@ -271,6 +274,8 @@ class AccountsExport {
     _received(),
     _paid(),
     _stock(),
+    _stockFlow(),
+    _stockMoves(),
   ];
 
   String get periodText => '${_d(period.start)} to ${_d(period.end.subtract(const Duration(days: 1)))}';
@@ -844,6 +849,70 @@ class AccountsExport {
     }
     s.row([b('Total closing stock'), blank, blank, money(total, bold: true)]);
     s.note('As at the end of ${_d(period.end.subtract(const Duration(days: 1)))}, valued at actual batch cost.');
+    return s;
+  }
+
+  /// Where stock came from and went in the period (docs R23).
+  Sheet _stockFlow() {
+    final flows = StockFlow.values;
+    final s = Sheet('Stock summary', [28, 7, 11, for (final _ in flows) 11, 11, 14, 14, 12]);
+    _head(s, 'Stock summary (quantities in each item\'s unit, values at cost)');
+    s.header(['Item', 'Unit', 'At start', for (final f in flows) flowLabel[f]!, 'At end', 'Value at start', 'Value at end', 'Lost (₹)']);
+    final sum = stockSummary(store.movements.map(toMovement), from: period.start, to: period.end);
+    var open = zero, close = zero, lost = zero;
+    for (final c in StockClass.values) {
+      final rows = [
+        for (final r in sum.rows)
+          if (store.item(int.parse(r.itemId)) case final it? when store.stockClassOfItem(it) == c) (it, r),
+      ]..sort((a, b) => a.$1.name.toLowerCase().compareTo(b.$1.name.toLowerCase()));
+      if (rows.isEmpty) continue;
+      s.row([b(stockClassLabel[c]!)]);
+      for (final (it, r) in rows) {
+        open += roundMoney(r.opening.value);
+        close += roundMoney(r.closing.value);
+        lost += roundMoney(r.lossValue);
+        s.row([
+          t('   ${it.name}'),
+          t(it.stockUnit),
+          qtyCell(r.opening.qty),
+          for (final f in flows) qtyCell(r.flow(f).qty),
+          qtyCell(r.closing.qty),
+          money(r.opening.value),
+          money(r.closing.value),
+          money(r.lossValue),
+        ]);
+      }
+    }
+    s.row([b('Total'), blank, blank, for (final _ in flows) blank, blank, money(open, bold: true), money(close, bold: true), money(lost, bold: true)]);
+    s.note('At start + what came in − what went out = at end. Lost = written off + count shortages.');
+    return s;
+  }
+
+  /// Every stock movement in the period, oldest first.
+  Sheet _stockMoves() {
+    final s = Sheet('Stock movements', [12, 28, 24, 36, 12, 7, 14, 30]);
+    _head(s, 'Stock movements');
+    s.header(['Date', 'Item', 'What happened', 'From', 'Quantity', 'Unit', 'Value at cost', 'Note']);
+    final bySeq = {for (final m in store.movements) m.id: toMovement(m)};
+    final list = store.movements.where((m) => period.contains(m.at)).toList()
+      ..sort((a, b) => _byDateThen(a.at, b.at, a.id, b.id));
+    for (final m in list) {
+      final it = store.item(m.itemId);
+      final what = m.type == MovementType.reversal
+          ? 'Undo: ${flowLabel[movementFlow(bySeq[m.id]!, bySeq)]!.toLowerCase()}'
+          : movementLabel(m.type);
+      s.row([
+        dateCell(m.at),
+        t(it?.name ?? '?'),
+        t(what),
+        t(movementSource(store, m.ref).$1),
+        qtyCell(m.qty),
+        t(it?.stockUnit ?? ''),
+        money(m.value),
+        t([m.note, if (m.estimated) 'estimated cost'].where((x) => x.isNotEmpty).join(' · ')),
+      ]);
+    }
+    if (list.isEmpty) s.note('No stock movements in this period.');
     return s;
   }
 }

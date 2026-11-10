@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../reports/stock_report_screen.dart';
 import 'package:rieki_core/rieki_core.dart';
 
 import '../../data/db.dart';
@@ -114,6 +116,11 @@ class _StockScreenState extends State<StockScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StockReportScreen())),
+                icon: const Icon(Icons.summarize_outlined),
+                label: const Text('Stock report'),
+              ),
               OutlinedButton.icon(
                 onPressed: () =>
                     Navigator.of(context)

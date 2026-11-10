@@ -9,6 +9,7 @@ import '../../widgets/common.dart';
 import '../../widgets/help_texts.dart';
 import 'expenses_screen.dart';
 import 'export_screen.dart';
+import 'stock_report_screen.dart';
 
 Color _pl(Rational v) => v >= zero ? RiekiColors.profit : RiekiColors.loss;
 
@@ -79,6 +80,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 ),
                 icon: const Icon(Icons.account_balance_wallet_outlined),
                 label: const Text('Expenses & investment'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StockReportScreen())),
+                icon: const Icon(Icons.inventory_2_outlined),
+                label: const Text('Stock report'),
               ),
               OutlinedButton.icon(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ExportScreen())),

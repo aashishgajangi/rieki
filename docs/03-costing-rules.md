@@ -474,3 +474,30 @@ the current planning cost. An item with no known cost stops the whole save.
 **Closing stock** in the accountant export is grouped by class with a
 subtotal per class; each item is rounded to paise first, so the subtotals
 add up exactly to the total.
+
+## R23. Stock report (where stock came from and went)
+
+Built only from the stock ledger (`stockSummary` in rieki_core), for a period
+start ≤ date < end:
+
+- **At start** = every movement before the period start (qty and value).
+- Each movement in the period goes to one flow: Bought (purchase), Made
+  (production in), Returned by customers (sales return), Starting stock
+  entered (opening), Sold, Used in production, Returned to supplier,
+  Written off (wastage), Stock count difference (count found more or less).
+- A **reversal** (cancelled or edited bill, batch, sale) counts in the flow it
+  undoes, so a cancelled purchase nets out of Bought.
+- **At end** = at start + all flows. This equals the ledger's on-hand
+  quantity and value at the period end exactly (tested).
+- Values are at cost (the batch cost the ledger used), not at selling price.
+- **Lost** = value written off + count shortages. A count excess does not
+  cancel out wastage.
+- **Not moving**: stock on hand at period end whose last movement is 30 or
+  more days before the period end; sorted by value stuck.
+- **Production vs recipe**: per material, the sum over the period's batches
+  (not reversed) of actual − recipe quantity, valued at the actual cost per
+  unit paid in those batches.
+- Excel (accountant export): "Stock summary" (per item, grouped by stock
+  class; value totals are sums of rounded rows, and the end total equals the
+  Closing stock sheet) and "Stock movements" (every movement, oldest first,
+  with its source document).

@@ -181,18 +181,20 @@ orders → one bill screen with a **channel** field; tracks credit (udhaar).
       (pieces count, yield %, or weighed output)
 - [x] Desktop: pages start at the top (rail Row stretch)
 
-## Inventory reports (next — owner said "yes start", 2026-11-10)
+## Inventory reports (done 2026-11-10, waiting for owner testing)
 Goal: see how stock is added and where it goes, for any period.
-1. [ ] **Stock summary** (Reports): per item for a period — Opening | + Bought | + Made | + Returned
+1. [x] **Stock summary** (Reports): per item for a period — Opening | + Bought | + Made | + Returned
        (sales returns) | − Sold | − Used in production | − Returned to supplier | − Wasted/written off |
        ± Count difference | Closing; qty and ₹ value; filter by stock class; totals (opening/closing value,
        wastage ₹). Core function in rieki_core (from movements), with the check
        opening + in − out = closing to the paisa; golden-style test.
-2. [ ] **Movement register**: every movement, newest first — date, item, type, qty, value, source doc
+2. [x] **Movement register**: every movement, newest first — date, item, type, qty, value, source doc
        (bill / batch / invoice no.), tap to open; filter item / type / dates.
-3. [ ] **Leakage check**: wastage + count differences by item (₹); production actual vs recipe usage per
+3. [x] **Leakage check**: wastage + count differences by item (₹); production actual vs recipe usage per
        raw material (e.g. ghee +3%); slow/dead stock (no movement 30+ days, ₹ stuck).
-4. [ ] **Export** stock summary + register as CSV/Excel with the accountant export.
+4. [x] **Export** stock summary + register as CSV/Excel with the accountant export.
+   Where: Reports → Stock report, or Stock → Stock report (tabs Summary / All movements / Leakage);
+   Excel sheets "Stock summary" and "Stock movements". Rules: docs/03 R23.
 Then: owner tests on Linux + phone → bump version (1.1.3+) → Play only after "yes, push it";
 Linux packages + LINUX_VERSION + gajangi.com version.
 

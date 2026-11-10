@@ -69,7 +69,7 @@ class _ExportScreenState extends State<ExportScreen> {
         children: [
           Text(
             'Send your accountant one file with everything for GST returns and accounts: '
-            'sales, purchases, returns, GST summary, profit & loss, payments and closing stock.',
+            'sales, purchases, returns, GST summary, profit & loss, payments, closing stock, and where stock came from and went.',
             style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 16),

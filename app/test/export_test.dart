@@ -311,7 +311,7 @@ void main() {
 
       // ---- the sheets tie out ----
       final sheets = {for (final s in x.sheets()) s.name: s};
-      expect(sheets.length, 12);
+      expect(sheets.length, 14);
       List<Cell> totalRow(String name) => sheets[name]!.rows.lastWhere((r) => r.isNotEmpty && r.first.value == 'Total');
       final sr = totalRow('Sales');
       final cr = totalRow('Credit notes');
@@ -343,13 +343,18 @@ void main() {
       expect(cs[ladoo], di(119));
       expect(cs[maida], di(101)); // 100 + 10 + 1 − 10 (P4 reversed)
       expect(cs[oil], di(5));
+      // Stock summary ties out with closing stock.
+      final ss = sheets['Stock summary']!.rows.firstWhere((r) => r.isNotEmpty && r.first.value == 'Total');
+      final csSheet = sheets['Closing stock']!.rows.firstWhere((r) => r.isNotEmpty && r.first.value == 'Total closing stock');
+      expect(v(ss[ss.length - 2]), v(csSheet[3]));
+      expect(sheets['Stock movements']!.rows.length, greaterThan(5));
 
       // ---- the workbook ----
       final bytes = buildXlsx(x.sheets());
       final zip = ZipDecoder().decodeBytes(bytes);
       String part(String n) => utf8.decode(zip.findFile(n)!.content as List<int>);
       final wb = part('xl/workbook.xml');
-      expect('<sheet '.allMatches(wb).length, 12);
+      expect('<sheet '.allMatches(wb).length, 14);
       expect(wb, contains('name="Profit &amp; Loss"'));
       final salesXml = part('xl/worksheets/sheet3.xml');
       expect(salesXml, contains('<v>120000.00</v>'));
@@ -554,7 +559,7 @@ void main() {
 
     test('empty period still builds every sheet', () async {
       final x = AccountsExport(store, Period('old', DateTime(2020), DateTime(2020, 2)));
-      expect(x.sheets().length, 12);
+      expect(x.sheets().length, 14);
       expect(x.outward.tax, zero);
       expect(buildXlsx(x.sheets()).isNotEmpty, isTrue);
     });
