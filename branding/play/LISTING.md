@@ -1,9 +1,8 @@
 # Google Play — Rieki listing and form answers
 
-> **Pending (sync release):** the PRIVATE BY DESIGN line below is the new
-> text for the release that adds Wi-Fi sync. Play still shows the old line
-> ("does not even have permission to use the internet") — push the new one
-> with that release, after the owner's "yes, push it". Same change on rieki.app.
+> Store default language is **en-US** (the listing lives there). Rieki Pro:
+> subscription `rieki_pro`, base plan `yearly` ₹1,999 (IN), offer
+> `free-trial-14` (14 days free, new subscribers) — created via the API 2026-11-10.
 
 Files in this folder: `icon-512.png`, `feature-graphic.png` (1024×500),
 `screenshots/` (6 framed 1080×1920, demo data; regenerate: `python3 -I branding/play/make_art.py` after the "play store" screenshot test). Upload bundle:
