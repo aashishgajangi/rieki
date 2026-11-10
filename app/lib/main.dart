@@ -7,6 +7,8 @@ import 'import/ocr.dart';
 import 'data/backup_service.dart';
 import 'data/sync_service.dart';
 import 'sync/sync_controller.dart';
+import 'pro/play_billing.dart';
+import 'pro/pro_service.dart';
 import 'data/db.dart';
 import 'data/store.dart';
 import 'features/setup/setup_wizard.dart';
@@ -35,10 +37,19 @@ class AppHostState extends State<AppHost> {
   /// Wi-Fi sync between this business's devices.
   late final SyncController sync = SyncController(store: () => store, swapBook: takeBook);
 
+  /// Rieki Pro through Google Play (Android).
+  late final PlayBilling play = PlayBilling(() => store);
+
   @override
   void initState() {
     super.initState();
     sync.attach();
+    play.start();
+    Future<void>.delayed(const Duration(seconds: 3), () async {
+      try {
+        await ProService(store).touch();
+      } catch (_) {}
+    });
     // Daily automatic copy on the device (keeps 7). Never blocks the UI.
     Future<void>.delayed(const Duration(seconds: 5), () async {
       try {
@@ -80,6 +91,7 @@ class AppHostState extends State<AppHost> {
   @override
   void dispose() {
     sync.dispose();
+    play.dispose();
     super.dispose();
   }
 

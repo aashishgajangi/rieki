@@ -3,6 +3,703 @@
 part of 'db.dart';
 
 // ignore_for_file: type=lint
+class $ProLicenceTable extends ProLicence
+    with TableInfo<$ProLicenceTable, ProLicenceRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ProLicenceTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _proUntilMeta = const VerificationMeta(
+    'proUntil',
+  );
+  @override
+  late final GeneratedColumn<DateTime> proUntil = GeneratedColumn<DateTime>(
+    'pro_until',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _devicesMeta = const VerificationMeta(
+    'devices',
+  );
+  @override
+  late final GeneratedColumn<int> devices = GeneratedColumn<int>(
+    'devices',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _businessMeta = const VerificationMeta(
+    'business',
+  );
+  @override
+  late final GeneratedColumn<String> business = GeneratedColumn<String>(
+    'business',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _licenceIdMeta = const VerificationMeta(
+    'licenceId',
+  );
+  @override
+  late final GeneratedColumn<String> licenceId = GeneratedColumn<String>(
+    'licence_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _rawMeta = const VerificationMeta('raw');
+  @override
+  late final GeneratedColumn<String> raw = GeneratedColumn<String>(
+    'raw',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _lastSeenMeta = const VerificationMeta(
+    'lastSeen',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastSeen = GeneratedColumn<DateTime>(
+    'last_seen',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    source,
+    proUntil,
+    devices,
+    business,
+    licenceId,
+    raw,
+    lastSeen,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pro_licence';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ProLicenceRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceMeta);
+    }
+    if (data.containsKey('pro_until')) {
+      context.handle(
+        _proUntilMeta,
+        proUntil.isAcceptableOrUnknown(data['pro_until']!, _proUntilMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_proUntilMeta);
+    }
+    if (data.containsKey('devices')) {
+      context.handle(
+        _devicesMeta,
+        devices.isAcceptableOrUnknown(data['devices']!, _devicesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_devicesMeta);
+    }
+    if (data.containsKey('business')) {
+      context.handle(
+        _businessMeta,
+        business.isAcceptableOrUnknown(data['business']!, _businessMeta),
+      );
+    }
+    if (data.containsKey('licence_id')) {
+      context.handle(
+        _licenceIdMeta,
+        licenceId.isAcceptableOrUnknown(data['licence_id']!, _licenceIdMeta),
+      );
+    }
+    if (data.containsKey('raw')) {
+      context.handle(
+        _rawMeta,
+        raw.isAcceptableOrUnknown(data['raw']!, _rawMeta),
+      );
+    }
+    if (data.containsKey('last_seen')) {
+      context.handle(
+        _lastSeenMeta,
+        lastSeen.isAcceptableOrUnknown(data['last_seen']!, _lastSeenMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ProLicenceRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProLicenceRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      proUntil: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}pro_until'],
+      )!,
+      devices: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}devices'],
+      )!,
+      business: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}business'],
+      )!,
+      licenceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}licence_id'],
+      )!,
+      raw: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}raw'],
+      )!,
+      lastSeen: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_seen'],
+      ),
+    );
+  }
+
+  @override
+  $ProLicenceTable createAlias(String alias) {
+    return $ProLicenceTable(attachedDatabase, alias);
+  }
+}
+
+class ProLicenceRow extends DataClass implements Insertable<ProLicenceRow> {
+  final int id;
+  final String source;
+  final DateTime proUntil;
+  final int devices;
+  final String business;
+  final String licenceId;
+  final String raw;
+  final DateTime? lastSeen;
+  const ProLicenceRow({
+    required this.id,
+    required this.source,
+    required this.proUntil,
+    required this.devices,
+    required this.business,
+    required this.licenceId,
+    required this.raw,
+    this.lastSeen,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['source'] = Variable<String>(source);
+    map['pro_until'] = Variable<DateTime>(proUntil);
+    map['devices'] = Variable<int>(devices);
+    map['business'] = Variable<String>(business);
+    map['licence_id'] = Variable<String>(licenceId);
+    map['raw'] = Variable<String>(raw);
+    if (!nullToAbsent || lastSeen != null) {
+      map['last_seen'] = Variable<DateTime>(lastSeen);
+    }
+    return map;
+  }
+
+  ProLicenceCompanion toCompanion(bool nullToAbsent) {
+    return ProLicenceCompanion(
+      id: Value(id),
+      source: Value(source),
+      proUntil: Value(proUntil),
+      devices: Value(devices),
+      business: Value(business),
+      licenceId: Value(licenceId),
+      raw: Value(raw),
+      lastSeen: lastSeen == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSeen),
+    );
+  }
+
+  factory ProLicenceRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProLicenceRow(
+      id: serializer.fromJson<int>(json['id']),
+      source: serializer.fromJson<String>(json['source']),
+      proUntil: serializer.fromJson<DateTime>(json['proUntil']),
+      devices: serializer.fromJson<int>(json['devices']),
+      business: serializer.fromJson<String>(json['business']),
+      licenceId: serializer.fromJson<String>(json['licenceId']),
+      raw: serializer.fromJson<String>(json['raw']),
+      lastSeen: serializer.fromJson<DateTime?>(json['lastSeen']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'source': serializer.toJson<String>(source),
+      'proUntil': serializer.toJson<DateTime>(proUntil),
+      'devices': serializer.toJson<int>(devices),
+      'business': serializer.toJson<String>(business),
+      'licenceId': serializer.toJson<String>(licenceId),
+      'raw': serializer.toJson<String>(raw),
+      'lastSeen': serializer.toJson<DateTime?>(lastSeen),
+    };
+  }
+
+  ProLicenceRow copyWith({
+    int? id,
+    String? source,
+    DateTime? proUntil,
+    int? devices,
+    String? business,
+    String? licenceId,
+    String? raw,
+    Value<DateTime?> lastSeen = const Value.absent(),
+  }) => ProLicenceRow(
+    id: id ?? this.id,
+    source: source ?? this.source,
+    proUntil: proUntil ?? this.proUntil,
+    devices: devices ?? this.devices,
+    business: business ?? this.business,
+    licenceId: licenceId ?? this.licenceId,
+    raw: raw ?? this.raw,
+    lastSeen: lastSeen.present ? lastSeen.value : this.lastSeen,
+  );
+  ProLicenceRow copyWithCompanion(ProLicenceCompanion data) {
+    return ProLicenceRow(
+      id: data.id.present ? data.id.value : this.id,
+      source: data.source.present ? data.source.value : this.source,
+      proUntil: data.proUntil.present ? data.proUntil.value : this.proUntil,
+      devices: data.devices.present ? data.devices.value : this.devices,
+      business: data.business.present ? data.business.value : this.business,
+      licenceId: data.licenceId.present ? data.licenceId.value : this.licenceId,
+      raw: data.raw.present ? data.raw.value : this.raw,
+      lastSeen: data.lastSeen.present ? data.lastSeen.value : this.lastSeen,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProLicenceRow(')
+          ..write('id: $id, ')
+          ..write('source: $source, ')
+          ..write('proUntil: $proUntil, ')
+          ..write('devices: $devices, ')
+          ..write('business: $business, ')
+          ..write('licenceId: $licenceId, ')
+          ..write('raw: $raw, ')
+          ..write('lastSeen: $lastSeen')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    source,
+    proUntil,
+    devices,
+    business,
+    licenceId,
+    raw,
+    lastSeen,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProLicenceRow &&
+          other.id == this.id &&
+          other.source == this.source &&
+          other.proUntil == this.proUntil &&
+          other.devices == this.devices &&
+          other.business == this.business &&
+          other.licenceId == this.licenceId &&
+          other.raw == this.raw &&
+          other.lastSeen == this.lastSeen);
+}
+
+class ProLicenceCompanion extends UpdateCompanion<ProLicenceRow> {
+  final Value<int> id;
+  final Value<String> source;
+  final Value<DateTime> proUntil;
+  final Value<int> devices;
+  final Value<String> business;
+  final Value<String> licenceId;
+  final Value<String> raw;
+  final Value<DateTime?> lastSeen;
+  const ProLicenceCompanion({
+    this.id = const Value.absent(),
+    this.source = const Value.absent(),
+    this.proUntil = const Value.absent(),
+    this.devices = const Value.absent(),
+    this.business = const Value.absent(),
+    this.licenceId = const Value.absent(),
+    this.raw = const Value.absent(),
+    this.lastSeen = const Value.absent(),
+  });
+  ProLicenceCompanion.insert({
+    this.id = const Value.absent(),
+    required String source,
+    required DateTime proUntil,
+    required int devices,
+    this.business = const Value.absent(),
+    this.licenceId = const Value.absent(),
+    this.raw = const Value.absent(),
+    this.lastSeen = const Value.absent(),
+  }) : source = Value(source),
+       proUntil = Value(proUntil),
+       devices = Value(devices);
+  static Insertable<ProLicenceRow> custom({
+    Expression<int>? id,
+    Expression<String>? source,
+    Expression<DateTime>? proUntil,
+    Expression<int>? devices,
+    Expression<String>? business,
+    Expression<String>? licenceId,
+    Expression<String>? raw,
+    Expression<DateTime>? lastSeen,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (source != null) 'source': source,
+      if (proUntil != null) 'pro_until': proUntil,
+      if (devices != null) 'devices': devices,
+      if (business != null) 'business': business,
+      if (licenceId != null) 'licence_id': licenceId,
+      if (raw != null) 'raw': raw,
+      if (lastSeen != null) 'last_seen': lastSeen,
+    });
+  }
+
+  ProLicenceCompanion copyWith({
+    Value<int>? id,
+    Value<String>? source,
+    Value<DateTime>? proUntil,
+    Value<int>? devices,
+    Value<String>? business,
+    Value<String>? licenceId,
+    Value<String>? raw,
+    Value<DateTime?>? lastSeen,
+  }) {
+    return ProLicenceCompanion(
+      id: id ?? this.id,
+      source: source ?? this.source,
+      proUntil: proUntil ?? this.proUntil,
+      devices: devices ?? this.devices,
+      business: business ?? this.business,
+      licenceId: licenceId ?? this.licenceId,
+      raw: raw ?? this.raw,
+      lastSeen: lastSeen ?? this.lastSeen,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (proUntil.present) {
+      map['pro_until'] = Variable<DateTime>(proUntil.value);
+    }
+    if (devices.present) {
+      map['devices'] = Variable<int>(devices.value);
+    }
+    if (business.present) {
+      map['business'] = Variable<String>(business.value);
+    }
+    if (licenceId.present) {
+      map['licence_id'] = Variable<String>(licenceId.value);
+    }
+    if (raw.present) {
+      map['raw'] = Variable<String>(raw.value);
+    }
+    if (lastSeen.present) {
+      map['last_seen'] = Variable<DateTime>(lastSeen.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProLicenceCompanion(')
+          ..write('id: $id, ')
+          ..write('source: $source, ')
+          ..write('proUntil: $proUntil, ')
+          ..write('devices: $devices, ')
+          ..write('business: $business, ')
+          ..write('licenceId: $licenceId, ')
+          ..write('raw: $raw, ')
+          ..write('lastSeen: $lastSeen')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CountersTable extends Counters
+    with TableInfo<$CountersTable, CounterRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CountersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  @override
+  late final GeneratedColumn<int> value = GeneratedColumn<int>(
+    'value',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [key, value];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'counters';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CounterRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('value')) {
+      context.handle(
+        _valueMeta,
+        value.isAcceptableOrUnknown(data['value']!, _valueMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_valueMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {key};
+  @override
+  CounterRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CounterRow(
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      value: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}value'],
+      )!,
+    );
+  }
+
+  @override
+  $CountersTable createAlias(String alias) {
+    return $CountersTable(attachedDatabase, alias);
+  }
+}
+
+class CounterRow extends DataClass implements Insertable<CounterRow> {
+  final String key;
+  final int value;
+  const CounterRow({required this.key, required this.value});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['key'] = Variable<String>(key);
+    map['value'] = Variable<int>(value);
+    return map;
+  }
+
+  CountersCompanion toCompanion(bool nullToAbsent) {
+    return CountersCompanion(key: Value(key), value: Value(value));
+  }
+
+  factory CounterRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CounterRow(
+      key: serializer.fromJson<String>(json['key']),
+      value: serializer.fromJson<int>(json['value']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'key': serializer.toJson<String>(key),
+      'value': serializer.toJson<int>(value),
+    };
+  }
+
+  CounterRow copyWith({String? key, int? value}) =>
+      CounterRow(key: key ?? this.key, value: value ?? this.value);
+  CounterRow copyWithCompanion(CountersCompanion data) {
+    return CounterRow(
+      key: data.key.present ? data.key.value : this.key,
+      value: data.value.present ? data.value.value : this.value,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CounterRow(')
+          ..write('key: $key, ')
+          ..write('value: $value')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(key, value);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CounterRow &&
+          other.key == this.key &&
+          other.value == this.value);
+}
+
+class CountersCompanion extends UpdateCompanion<CounterRow> {
+  final Value<String> key;
+  final Value<int> value;
+  final Value<int> rowid;
+  const CountersCompanion({
+    this.key = const Value.absent(),
+    this.value = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CountersCompanion.insert({
+    required String key,
+    required int value,
+    this.rowid = const Value.absent(),
+  }) : key = Value(key),
+       value = Value(value);
+  static Insertable<CounterRow> custom({
+    Expression<String>? key,
+    Expression<int>? value,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (key != null) 'key': key,
+      if (value != null) 'value': value,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CountersCompanion copyWith({
+    Value<String>? key,
+    Value<int>? value,
+    Value<int>? rowid,
+  }) {
+    return CountersCompanion(
+      key: key ?? this.key,
+      value: value ?? this.value,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (value.present) {
+      map['value'] = Variable<int>(value.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CountersCompanion(')
+          ..write('key: $key, ')
+          ..write('value: $value, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $ThisDeviceTable extends ThisDevice
     with TableInfo<$ThisDeviceTable, DeviceRow> {
   @override
@@ -18583,6 +19280,8 @@ class ItemAliasesCompanion extends UpdateCompanion<ItemAliasRow> {
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
+  late final $ProLicenceTable proLicence = $ProLicenceTable(this);
+  late final $CountersTable counters = $CountersTable(this);
   late final $ThisDeviceTable thisDevice = $ThisDeviceTable(this);
   late final $OutboxTable outbox = $OutboxTable(this);
   late final $SyncLogTable syncLog = $SyncLogTable(this);
@@ -18630,6 +19329,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
+    proLicence,
+    counters,
     thisDevice,
     outbox,
     syncLog,
@@ -18702,6 +19403,401 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   ]);
 }
 
+typedef $$ProLicenceTableCreateCompanionBuilder = ProLicenceCompanion Function({
+  Value<int> id,
+  required String source,
+  required DateTime proUntil,
+  required int devices,
+  Value<String> business,
+  Value<String> licenceId,
+  Value<String> raw,
+  Value<DateTime?> lastSeen,
+});
+typedef $$ProLicenceTableUpdateCompanionBuilder = ProLicenceCompanion Function({
+  Value<int> id,
+  Value<String> source,
+  Value<DateTime> proUntil,
+  Value<int> devices,
+  Value<String> business,
+  Value<String> licenceId,
+  Value<String> raw,
+  Value<DateTime?> lastSeen,
+});
+
+class $$ProLicenceTableFilterComposer
+    extends Composer<_$AppDatabase, $ProLicenceTable> {
+  $$ProLicenceTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get proUntil => $composableBuilder(
+    column: $table.proUntil,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get devices => $composableBuilder(
+    column: $table.devices,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get business => $composableBuilder(
+    column: $table.business,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get licenceId => $composableBuilder(
+    column: $table.licenceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get raw => $composableBuilder(
+    column: $table.raw,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastSeen => $composableBuilder(
+    column: $table.lastSeen,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ProLicenceTableOrderingComposer
+    extends Composer<_$AppDatabase, $ProLicenceTable> {
+  $$ProLicenceTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get proUntil => $composableBuilder(
+    column: $table.proUntil,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get devices => $composableBuilder(
+    column: $table.devices,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get business => $composableBuilder(
+    column: $table.business,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get licenceId => $composableBuilder(
+    column: $table.licenceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get raw => $composableBuilder(
+    column: $table.raw,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastSeen => $composableBuilder(
+    column: $table.lastSeen,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ProLicenceTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ProLicenceTable> {
+  $$ProLicenceTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get proUntil =>
+      $composableBuilder(column: $table.proUntil, builder: (column) => column);
+
+  GeneratedColumn<int> get devices =>
+      $composableBuilder(column: $table.devices, builder: (column) => column);
+
+  GeneratedColumn<String> get business =>
+      $composableBuilder(column: $table.business, builder: (column) => column);
+
+  GeneratedColumn<String> get licenceId =>
+      $composableBuilder(column: $table.licenceId, builder: (column) => column);
+
+  GeneratedColumn<String> get raw =>
+      $composableBuilder(column: $table.raw, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastSeen =>
+      $composableBuilder(column: $table.lastSeen, builder: (column) => column);
+}
+
+class $$ProLicenceTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ProLicenceTable,
+          ProLicenceRow,
+          $$ProLicenceTableFilterComposer,
+          $$ProLicenceTableOrderingComposer,
+          $$ProLicenceTableAnnotationComposer,
+          $$ProLicenceTableCreateCompanionBuilder,
+          $$ProLicenceTableUpdateCompanionBuilder,
+          (
+            ProLicenceRow,
+            BaseReferences<_$AppDatabase, $ProLicenceTable, ProLicenceRow>,
+          ),
+          ProLicenceRow,
+          PrefetchHooks Function()
+        > {
+  $$ProLicenceTableTableManager(_$AppDatabase db, $ProLicenceTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ProLicenceTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ProLicenceTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ProLicenceTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<DateTime> proUntil = const Value.absent(),
+                Value<int> devices = const Value.absent(),
+                Value<String> business = const Value.absent(),
+                Value<String> licenceId = const Value.absent(),
+                Value<String> raw = const Value.absent(),
+                Value<DateTime?> lastSeen = const Value.absent(),
+              }) => ProLicenceCompanion(
+                id: id,
+                source: source,
+                proUntil: proUntil,
+                devices: devices,
+                business: business,
+                licenceId: licenceId,
+                raw: raw,
+                lastSeen: lastSeen,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String source,
+                required DateTime proUntil,
+                required int devices,
+                Value<String> business = const Value.absent(),
+                Value<String> licenceId = const Value.absent(),
+                Value<String> raw = const Value.absent(),
+                Value<DateTime?> lastSeen = const Value.absent(),
+              }) => ProLicenceCompanion.insert(
+                id: id,
+                source: source,
+                proUntil: proUntil,
+                devices: devices,
+                business: business,
+                licenceId: licenceId,
+                raw: raw,
+                lastSeen: lastSeen,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ProLicenceTable, ProLicenceRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ProLicenceTable,
+                    ProLicenceRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ProLicenceTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ProLicenceTable,
+      ProLicenceRow,
+      $$ProLicenceTableFilterComposer,
+      $$ProLicenceTableOrderingComposer,
+      $$ProLicenceTableAnnotationComposer,
+      $$ProLicenceTableCreateCompanionBuilder,
+      $$ProLicenceTableUpdateCompanionBuilder,
+      (
+        ProLicenceRow,
+        BaseReferences<_$AppDatabase, $ProLicenceTable, ProLicenceRow>,
+      ),
+      ProLicenceRow,
+      PrefetchHooks Function()
+    >;
+typedef $$CountersTableCreateCompanionBuilder = CountersCompanion Function({
+  required String key,
+  required int value,
+  Value<int> rowid,
+});
+typedef $$CountersTableUpdateCompanionBuilder = CountersCompanion Function({
+  Value<String> key,
+  Value<int> value,
+  Value<int> rowid,
+});
+
+class $$CountersTableFilterComposer
+    extends Composer<_$AppDatabase, $CountersTable> {
+  $$CountersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CountersTableOrderingComposer
+    extends Composer<_$AppDatabase, $CountersTable> {
+  $$CountersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CountersTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CountersTable> {
+  $$CountersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<int> get value =>
+      $composableBuilder(column: $table.value, builder: (column) => column);
+}
+
+class $$CountersTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CountersTable,
+          CounterRow,
+          $$CountersTableFilterComposer,
+          $$CountersTableOrderingComposer,
+          $$CountersTableAnnotationComposer,
+          $$CountersTableCreateCompanionBuilder,
+          $$CountersTableUpdateCompanionBuilder,
+          (
+            CounterRow,
+            BaseReferences<_$AppDatabase, $CountersTable, CounterRow>,
+          ),
+          CounterRow,
+          PrefetchHooks Function()
+        > {
+  $$CountersTableTableManager(_$AppDatabase db, $CountersTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CountersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CountersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CountersTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> key = const Value.absent(),
+            Value<int> value = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => CountersCompanion(key: key, value: value, rowid: rowid),
+          createCompanionCallback: ({
+            required String key,
+            required int value,
+            Value<int> rowid = const Value.absent(),
+          }) => CountersCompanion.insert(key: key, value: value, rowid: rowid),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CountersTable, CounterRow>(table),
+                  BaseReferences<_$AppDatabase, $CountersTable, CounterRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CountersTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CountersTable,
+      CounterRow,
+      $$CountersTableFilterComposer,
+      $$CountersTableOrderingComposer,
+      $$CountersTableAnnotationComposer,
+      $$CountersTableCreateCompanionBuilder,
+      $$CountersTableUpdateCompanionBuilder,
+      (CounterRow, BaseReferences<_$AppDatabase, $CountersTable, CounterRow>),
+      CounterRow,
+      PrefetchHooks Function()
+    >;
 typedef $$ThisDeviceTableCreateCompanionBuilder = ThisDeviceCompanion Function({
   Value<int> id,
   required String deviceId,
@@ -34441,6 +35537,10 @@ typedef $$ItemAliasesTableProcessedTableManager =
 class $AppDatabaseManager {
   final _$AppDatabase _db;
   $AppDatabaseManager(this._db);
+  $$ProLicenceTableTableManager get proLicence =>
+      $$ProLicenceTableTableManager(_db, _db.proLicence);
+  $$CountersTableTableManager get counters =>
+      $$CountersTableTableManager(_db, _db.counters);
   $$ThisDeviceTableTableManager get thisDevice =>
       $$ThisDeviceTableTableManager(_db, _db.thisDevice);
   $$OutboxTableTableManager get outbox =>

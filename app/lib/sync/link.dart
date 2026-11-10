@@ -195,6 +195,14 @@ class SyncServer {
     }
     final deviceId = msg['deviceId'] as String;
     final existing = devices.where((d) => d.deviceId == deviceId).firstOrNull;
+    final count = {me.deviceId, for (final d in devices) d.deviceId, deviceId}.length;
+    if (existing == null && count > s.pro.devices) {
+      res.statusCode = HttpStatus.paymentRequired;
+      res.write(s.pro.isPro
+          ? 'This business already uses ${s.pro.devices} devices. Remove one on the main device first.'
+          : 'More than one device needs Rieki Pro. On the main device: Settings → Rieki Pro.');
+      return;
+    }
     final used = {me.seriesCode, for (final d in devices) d.seriesCode};
     final series = existing?.seriesCode ??
         'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').firstWhere((c) => !used.contains(c), orElse: () => '');
@@ -228,6 +236,9 @@ class SyncServer {
     }
     switch (path) {
       case '/sync' || '/handover':
+        if (!s.pro.isPro) {
+          return {'busy': 'Rieki Pro has ended on the main device, so devices don\'t sync now. Each device keeps its data; renew Pro to sync again.'};
+        }
         if (_handoverTo != null && _handoverTo != from.deviceId) {
           return {'busy': 'Another device is taking over as main. Try again in a minute.'};
         }
@@ -331,6 +342,7 @@ class SyncClient {
       if (res.statusCode == HttpStatus.gone) {
         throw SyncLinkError('This pairing code has expired or was used. Show a new QR code on the main device.');
       }
+      if (res.statusCode == HttpStatus.paymentRequired) throw SyncLinkError(utf8.decode(bytes, allowMalformed: true));
       if (res.statusCode == HttpStatus.unauthorized) {
         throw SyncLinkError('The main device does not know this device any more. Pair it again.');
       }

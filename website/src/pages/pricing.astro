@@ -1,18 +1,19 @@
 ---
 import Base from '../layouts/Base.astro'
 import { PRO_PRICE, EMAIL } from '../consts'
-const rows: [string, boolean, boolean][] = [
-  ['Recipe costing, sub-recipes, price suggestions', true, true],
+// Same split as the app (rieki_core pro.dart): true = included, text = limit.
+const rows: [string, boolean | string, boolean | string][] = [
+  ['Recipe costing, sub-recipes, price for your margin', true, true],
   ['Purchases, suppliers, freight in the cost', true, true],
   ['Stock with batches, expiry and stock count', true, true],
   ['Production batches', true, true],
-  ['GST billing, customers, returns', true, true],
-  ['Profit & loss and reports', true, true],
+  ['GST billing, customers, returns, PDF bills', true, true],
+  ['Profit & loss, reports, PDF summary', true, true],
   ['Backups you keep', true, true],
-  ['Read supplier bills from photos and PDFs', false, true],
-  ['Accountant exports (Excel, Tally)', false, true],
+  ['Devices', '1', 'Up to 3'],
   ['Phone ↔ computer sync on your shop Wi-Fi', false, true],
-  ['Up to 3 devices', false, true],
+  ['Read supplier bills from photos and PDFs', '10 a month', 'Unlimited'],
+  ['Accountant exports (GST Excel, Tally)', false, true],
 ]
 ---
 <Base title="Pricing" description={`Rieki is free for one device. Rieki Pro is ${PRO_PRICE} a year for more devices, sync, bill reading and accountant exports. Free until Pro launches.`}>
@@ -28,8 +29,8 @@ const rows: [string, boolean, boolean][] = [
     </div>
     <div class="rounded-3xl border-2 border-forest bg-white p-8">
       <h2 class="font-sans text-xl font-semibold text-ink">Pro</h2>
-      <p class="mt-2"><span class="font-display text-4xl font-semibold text-forest-deep">{PRO_PRICE}</span> <span class="text-muted">a year</span></p>
-      <p class="mt-3 text-muted">For a phone and a computer working together, and less typing. Buy once — it works on all your devices.</p>
+      <p class="mt-2"><span class="font-display text-4xl font-semibold text-forest-deep">{PRO_PRICE}</span> <span class="text-muted">a year · first 14 days free</span></p>
+      <p class="mt-3 text-muted">For a phone and a computer working together, and less typing. One Pro covers all your devices. On Android, subscribe in the app through Google Play.</p>
     </div>
   </section>
   <section class="mx-auto max-w-5xl px-4 pt-10 sm:px-6">
@@ -43,8 +44,13 @@ const rows: [string, boolean, boolean][] = [
           {rows.map(([f, free, pro]) => (
             <tr>
               <td class="px-5 py-3 text-ink">{f}</td>
-              <td class="px-5 py-3 text-center">{free ? <span class="text-forest" aria-label="Included">✓</span> : <span class="text-muted" aria-label="Not included">—</span>}</td>
-              <td class="px-5 py-3 text-center"><span class="text-forest" aria-label="Included">✓</span></td>
+              {[free, pro].map((v) => (
+                <td class="px-5 py-3 text-center">
+                  {typeof v === 'string' ? <span class="text-sm font-medium text-ink">{v}</span>
+                    : v ? <span class="text-forest" aria-label="Included">✓</span>
+                    : <span class="text-muted" aria-label="Not included">—</span>}
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>

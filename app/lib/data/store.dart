@@ -26,6 +26,16 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
   /// This installation (Wi-Fi sync); null only before the first load.
   DeviceRow? device;
 
+  /// Rieki Pro record of this book (null = Free).
+  ProLicenceRow? proRecord;
+
+  /// Free / Pro / grace right now (rieki_core pro.dart).
+  ProStatus get pro => proStatus(
+    now: DateTime.now(),
+    record: proRecord == null ? null : ProRecord(proRecord!.source, proRecord!.proUntil, proRecord!.devices),
+    lastSeen: proRecord?.lastSeen,
+  );
+
   /// Main device: entries from helpers that could not be taken in yet.
   List<SyncLogRow> syncProblems = [];
 
@@ -103,6 +113,7 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
 
     on('b', db.watchBusiness(), (v) => business = v);
     on('dev', db.watchDevice(), (v) => device = v);
+    on('pro', (db.select(db.proLicence)..where((p) => p.id.equals(1))).watchSingleOrNull(), (v) => proRecord = v);
     on('syncp', (db.select(db.syncLog)..where((l) => l.error.isNotNull())).watch(), (v) => syncProblems = v);
     on('paired', db.select(db.pairedDevices).watch(), (v) => pairedDevices = v);
     on('i', db.watchItems(includeArchived: true), (v) => items = v);

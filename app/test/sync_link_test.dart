@@ -117,7 +117,10 @@ void main() {
       ),
       const [],
     );
-    await settle();
+    // Several devices need Rieki Pro.
+    await pc.db.into(pc.db.proLicence).insert(
+      ProLicenceCompanion.insert(id: const Value(1), source: 'licence', proUntil: DateTime(2099), devices: 3),
+    );    await settle();
     await pc.store.stock.recordCount(ladoo, di(50));
     await settle();
 
@@ -182,6 +185,27 @@ void main() {
     await pc.ctl.syncNow(quiet: true);
     expect(pc.ctl.lastError, contains('Pair it again'));
 
+    await pc.close();
+    await phone.close();
+    dir.deleteSync(recursive: true);
+  });
+
+  test('without Rieki Pro a second device cannot pair', () async {
+    final dir = Directory.systemTemp.createTempSync('rieki_link_free');
+    final pc = Device('${dir.path}/pc.sqlite');
+    final phone = Device('${dir.path}/phone.sqlite');
+    await pc.start();
+    await pc.db.saveBusiness(
+      BusinessesCompanion.insert(name: 'Free Bakers', type: BusinessType.manufacturer, gstScheme: GstScheme.regular, stateCode: '27', packId: 'food'),
+    );
+    await phone.start();
+    final o = await pc.ctl.newOffer();
+    final local = PairingOffer('127.0.0.1:${pc.ctl.server.port}', o.id, o.secret, o.business);
+    await expectLater(
+      phone.ctl.join(local, name: 'Phone', safetyCopy: false),
+      throwsA(predicate((e) => e is SyncLinkError && e.message.contains('Rieki Pro'))),
+    );
+    expect(pc.store.pairedDevices.where((d) => d.deviceId == phone.store.device!.deviceId), isEmpty);
     await pc.close();
     await phone.close();
     dir.deleteSync(recursive: true);

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import '../../pro/pro_screen.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -137,7 +138,9 @@ class _ExportScreenState extends State<ExportScreen> {
           ],
           const SizedBox(height: 16),
           FilledButton.icon(
-            onPressed: busy ? null : () => _send(xlsx: true),
+            onPressed: busy ? null : () async {
+              if (await needPro(context, 'The Excel file for your accountant (GST-ready) is part of Rieki Pro. The PDF summary is free.')) _send(xlsx: true);
+            },
             icon: const Icon(Icons.table_view_outlined),
             label: const Text('Excel file for accountant (.xlsx)'),
           ),
@@ -152,7 +155,9 @@ class _ExportScreenState extends State<ExportScreen> {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: busy ? null : _sendTally,
+                  onPressed: busy ? null : () async {
+                    if (await needPro(context, 'Tally files are part of Rieki Pro. The PDF summary is free.')) _sendTally();
+                  },
                   icon: const Icon(Icons.account_tree_outlined),
                   label: const Text('Tally files (.xml)'),
                 ),

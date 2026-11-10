@@ -81,7 +81,10 @@ void main() {
       ),
       const [],
     );
-    await settle();
+    // Several devices need Rieki Pro.
+    await pc.db.into(pc.db.proLicence).insert(
+      ProLicenceCompanion.insert(id: const Value(1), source: 'licence', proUntil: DateTime(2099), devices: 3),
+    );    await settle();
     await pc.store.stock.recordCount(ladoo, di(50));
     final offer = await pc.ctl.newOffer();
     stdout.writeln('PC: serving at ${offer.address}');

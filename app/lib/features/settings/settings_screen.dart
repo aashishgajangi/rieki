@@ -7,6 +7,7 @@ import '../../data/store.dart';
 import '../../widgets/common.dart';
 import 'backup_panel.dart';
 import 'devices_screen.dart';
+import '../../pro/pro_screen.dart';
 import '../../widgets/decimal_field.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -263,6 +264,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   icon: const Icon(Icons.add),
                   label: const Text('Add channel'),
                 ),
+              ),
+              section('Rieki Pro'),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(store.pro.isPro ? Icons.workspace_premium : Icons.workspace_premium_outlined),
+                title: Text(store.pro.isPro ? 'Rieki Pro is on' : 'Free plan'),
+                subtitle: const Text('More devices, unlimited bill reading, accountant exports'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => showPro(context),
               ),
               section('Devices & sync'),
               ListTile(

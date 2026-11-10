@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
+import '../../pro/pro_screen.dart';
+import '../../pro/pro_service.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:rieki_core/rieki_core.dart';
@@ -369,6 +371,15 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
 
   /// Read a PDF or photo of the bill and fill the form (docs R21).
   Future<void> _readFile(RiekiStore store) async {
+    final left = await ProService(store).billReadsLeft();
+    if (left == 0 && mounted) {
+      await showPro(
+        context,
+        reason: 'You have used this month\'s $freeBillReadsPerMonth free bill reads. Type the bill in, or get Rieki Pro for unlimited reading.',
+      );
+      if (!mounted || !AppScope.read(context).pro.isPro) return;
+    }
+    if (!mounted) return;
     XFile? f;
     if (Platform.isAndroid || Platform.isIOS) {
       final choice = await showModalBottomSheet<String>(
@@ -429,6 +440,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
     ReadBill b;
     try {
       b = await readBillFile(bytes, name, ownGstin: store.business?.gstin);
+      if (!store.pro.isPro) await ProService(store).countBillRead();
     } on BillReadError catch (e) {
       if (mounted) {
         setState(() {

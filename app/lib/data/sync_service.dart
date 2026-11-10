@@ -360,6 +360,9 @@ class SyncService {
 
   // ---------- rows (items, recipes, people, settings, expenses) ----------
 
+  /// One-row tables whose id is always 1: copied as they are, never mapped.
+  static bool _fixedId(String t) => t == 'businesses' || t == 'pro_licence';
+
   final _fks = <String, Map<String, String>>{};
 
   /// Column → referenced table, from the schema itself.
@@ -403,14 +406,14 @@ class SyncService {
     }
     final mapped = _m(ids, t, id)!;
     final exists = (await db.customSelect('SELECT 1 FROM $t WHERE id = ?', variables: [Variable.withInt(mapped)]).get()).isNotEmpty;
-    if (op == 'insert' && !(t == 'businesses' && exists)) {
-      final cols = v.keys.where((c) => c != 'id' || t == 'businesses').toList();
+    if (op == 'insert' && !(_fixedId(t) && exists)) {
+      final cols = v.keys.where((c) => c != 'id' || _fixedId(t)).toList();
       final newId = await db.customInsert(
         'INSERT INTO $t (${cols.join(', ')}) VALUES (${List.filled(cols.length, '?').join(', ')})',
         variables: [for (final c in cols) _var(v[c])],
         updates: {table},
       );
-      if (t != 'businesses') _put(ids, t, id, newId);
+      if (!_fixedId(t)) _put(ids, t, id, newId);
       return;
     }
     if (!exists) throw ArgumentError('A changed record ($t $id) is not in the main book');

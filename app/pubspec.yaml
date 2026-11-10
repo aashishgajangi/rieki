@@ -55,6 +55,9 @@ dependencies:
   # Wi-Fi sync: AES-GCM between paired devices; QR for pairing (pure Dart, no network code).
   pointycastle: ^3.9.1
   barcode: ^2.2.9
+  # Rieki Pro on Android: Google Play subscription (talks only to the Play Store app on the phone).
+  in_app_purchase: ^3.2.0
+  in_app_purchase_android: ^0.5.5
 
 dev_dependencies:
   flutter_test:

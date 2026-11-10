@@ -187,3 +187,22 @@ never contacts a server. Public promise becomes: "Rieki only talks to your
 own devices on your Wi-Fi — never the internet." Data safety stays "No data
 collected". Update the Play listing, rieki.app and CLAUDE.md rule 8 in the
 same release that ships sync.
+
+## Pro — built (2026-11-10)
+
+- Rules: `rieki_core/lib/src/pro.dart` (Free 1 device, 10 bill reads a
+  month; Pro 3 devices; 30-day reminder; 15-day grace; clock-back guard).
+- The Pro record lives in the book (`pro_licence`, synced), so the main
+  device's Pro covers its helpers. Pairing beyond the plan's devices is
+  refused; helpers stop syncing when Pro (and grace) ends — data stays.
+- Gated: Add a device, bill reading after 10 a month, Excel (GST) and Tally
+  exports. PDF summary, backups and every record stay free.
+- Google Play: subscription id **`rieki_pro`**, yearly base plan ₹1,999,
+  offer with a 14-day free trial (`app/lib/pro/play_billing.dart`). Each
+  start re-confirms active purchases (valid 35 days without the Play Store).
+- Licence files: `dart run tool/licence.dart issue "Business" YYYY-MM-DD
+  [devices] [out]` (from app/). Private key `~/.rieki-signing/licence-key.json`
+  — back it up with the upload key; never commit. Public key in
+  `app/lib/pro/licence.dart`.
+- TODO before selling: verify Play purchase signatures with the app's
+  licensing key (Play Console → Monetization setup) once it exists.

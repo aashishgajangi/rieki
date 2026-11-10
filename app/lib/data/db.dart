@@ -593,8 +593,39 @@ class PairedDevices extends Table {
   Set<Column> get primaryKey => {deviceId};
 }
 
+/// Rieki Pro for this business (schema v21): one row, id 1, kept in the book
+/// so every synced device shares it. `raw` is the licence file as received
+/// (empty for Play). `lastSeen` is the latest time Rieki ran on this book
+/// (a clock set back can't revive an expired Pro).
+@DataClassName('ProLicenceRow')
+class ProLicence extends Table {
+  IntColumn get id => integer()();
+  TextColumn get source => text()();
+  DateTimeColumn get proUntil => dateTime()();
+  IntColumn get devices => integer()();
+  TextColumn get business => text().withDefault(const Constant(''))();
+  TextColumn get licenceId => text().withDefault(const Constant(''))();
+  TextColumn get raw => text().withDefault(const Constant(''))();
+  DateTimeColumn get lastSeen => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Small per-book counters, e.g. "billreads:2026-11" (schema v21).
+@DataClassName('CounterRow')
+class Counters extends Table {
+  TextColumn get key => text()();
+  IntColumn get value => integer()();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}
+
 @DriftDatabase(
   tables: [
+    ProLicence,
+    Counters,
     ThisDevice,
     Outbox,
     SyncLog,
@@ -674,7 +705,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 20;
+  int get schemaVersion => 21;
 
   /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
   /// add a column only if it is not there yet.
@@ -701,14 +732,14 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
       }
-      if (from < 20) {
+      if (from < 21) {
         // The outbox gained a random uid (a column with a non-constant
         // default can't be added): rebuild it. Before v20 no helper existed.
         final cols = await customSelect("SELECT name FROM pragma_table_info('outbox')").get();
         if (cols.isNotEmpty && !cols.any((c) => c.read<String>('name') == 'uid')) {
           await customStatement('DROP TABLE outbox');
         }
-        for (final TableInfo t in [thisDevice, outbox, syncLog, pairedDevices]) {
+        for (final TableInfo t in [thisDevice, outbox, syncLog, pairedDevices, proLicence, counters]) {
           final exists = await customSelect(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
             variables: [Variable.withString(t.actualTableName)],
@@ -841,6 +872,7 @@ class AppDatabase extends _$AppDatabase {
     'item_aliases',
     'sales_channels',
     'expenses',
+    'pro_licence',
   ];
 
   /// On a helper, every change to [syncedTables] is noted in the outbox by

@@ -14,6 +14,7 @@ import '../../sync/sync_controller.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../purchase/qr_scan.dart';
+import '../../pro/pro_screen.dart';
 
 String _series(String code) => code.isEmpty ? 'INV/…' : 'INV-$code/…';
 
@@ -183,7 +184,10 @@ class _MainPanel extends StatelessWidget {
       children: [
         FilledButton.icon(
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          onPressed: () => showDialog(context: context, builder: (_) => _OfferDialog(sync: sync)),
+          onPressed: () async {
+            if (!await needPro(context, 'Using Rieki on more than one device needs Rieki Pro.')) return;
+            if (context.mounted) await showDialog(context: context, builder: (_) => _OfferDialog(sync: sync));
+          },
           icon: const Icon(Icons.qr_code_2),
           label: const Text('Add a device'),
         ),
