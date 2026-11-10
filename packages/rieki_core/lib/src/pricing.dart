@@ -82,3 +82,21 @@ Rational? paybackMonths(Rational investment, Rational monthlyNetProfit) =>
 
 /// Percentage change from [old] to [now]; null when [old] is zero.
 Rational? changePct(Rational old, Rational now) => old == zero ? null : (now - old) / old * hundred;
+
+/// Profit at a selling price (before GST) against the full cost of one unit
+/// (product cost + overhead share). Margin is on price; null at price 0.
+class UnitProfit {
+  final Rational price;
+  final Rational cost;
+  const UnitProfit(this.price, this.cost);
+
+  Rational get profit => price - cost;
+  Rational? get marginPct => price == zero ? null : marginPctOf(price, cost);
+
+  /// The same in another unit: [factor] = stock units per that unit
+  /// (e.g. 0.05 kg per piece).
+  UnitProfit per(Rational factor) => UnitProfit(price * factor, cost * factor);
+
+  /// For a whole batch of [stockQty] stock units.
+  UnitProfit times(Rational stockQty) => UnitProfit(price * stockQty, cost * stockQty);
+}

@@ -271,3 +271,111 @@ class PricingCard extends StatelessWidget {
     );
   }
 }
+
+/// The product's own selling price (used by billing) and the profit it gives
+/// per piece, per kg and per batch. Price is before GST; cost is the full
+/// cost (product + overhead share).
+class ProfitCard extends StatelessWidget {
+  final String productName;
+  final String stockUnit;
+  final Rational? salePrice; // per stock unit, before GST
+  final Rational fullCostPerStockUnit;
+  final Rational batchStockQty;
+  final String batchLabel;
+
+  /// (unit, stock units per that unit), stock unit first.
+  final List<(String, Rational)> units;
+  final ValueChanged<Rational?> onPrice;
+
+  const ProfitCard({
+    super.key,
+    required this.productName,
+    required this.stockUnit,
+    required this.salePrice,
+    required this.fullCostPerStockUnit,
+    required this.batchStockQty,
+    required this.batchLabel,
+    required this.units,
+    required this.onPrice,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final p = salePrice;
+    final base = p == null ? null : UnitProfit(p, fullCostPerStockUnit);
+    Text num(String s, {Color? c, bool bold = false}) => Text(
+      s,
+      textAlign: TextAlign.right,
+      style: tabular.copyWith(color: c, fontWeight: bold ? FontWeight.w700 : null, fontSize: 13),
+    );
+    Color pc(Rational v) => v >= zero ? RiekiColors.profit : RiekiColors.loss;
+    TableRow row(String label, UnitProfit u, {bool bold = false}) => TableRow(
+      children: [
+        Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(label, style: TextStyle(fontWeight: bold ? FontWeight.w600 : null, fontSize: 13))),
+        num(inr(u.price)),
+        num(inr(u.cost)),
+        num(inr(u.profit), c: pc(u.profit), bold: true),
+      ],
+    );
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Selling price & profit', style: t.textTheme.titleMedium),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(child: Text('Your price per $stockUnit (before GST)\nBilling uses this price')),
+                DecimalField.optional(
+                  key: ValueKey('sp-$productName-$stockUnit'),
+                  value: p,
+                  prefix: '₹',
+                  hint: 'not set',
+                  width: 130,
+                  onOptionalChanged: onPrice,
+                ),
+              ],
+            ),
+            if (base == null)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  'Type the price you sell at — or use a suggested price below. Then you see your profit here.',
+                  style: t.textTheme.bodySmall,
+                ),
+              )
+            else ...[
+              const SizedBox(height: 14),
+              Table(
+                columnWidths: const {0: FlexColumnWidth(1.6), 1: FlexColumnWidth(1.1), 2: FlexColumnWidth(1.1), 3: FlexColumnWidth(1.1)},
+                children: [
+                  TableRow(
+                    children: [
+                      const SizedBox(),
+                      for (final h in ['Price', 'Cost', 'Profit'])
+                        Text(h, textAlign: TextAlign.right, style: t.textTheme.labelMedium),
+                    ],
+                  ),
+                  for (final (u, f) in units) row('per $u', base.per(f)),
+                  row(batchLabel, base.times(batchStockQty), bold: true),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                base.marginPct == null
+                    ? ''
+                    : base.profit >= zero
+                    ? 'You keep ${fixed(base.marginPct!, 1)}% of every rupee you sell (margin), after the product cost and overhead, before GST.'
+                    : 'This price is below the full cost — you lose money on every $stockUnit.',
+                style: t.textTheme.bodySmall?.copyWith(color: base.profit >= zero ? null : RiekiColors.loss),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

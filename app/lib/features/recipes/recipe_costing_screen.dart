@@ -164,6 +164,22 @@ class _RecipeCostingScreenState extends State<RecipeCostingScreen> {
           ],
         ),
         const SizedBox(height: 16),
+        ProfitCard(
+          productName: output.name,
+          stockUnit: output.stockUnit,
+          salePrice: output.salePrice,
+          fullCostPerStockUnit: cost.unitCost + f.overheadPerUnit,
+          batchStockQty: cost.outputStockQty,
+          batchLabel: 'One ${store.pack.runTerm.toLowerCase()} (${qtyText(counted && output.stockUnit != 'pcs' ? cost.outputStockQty * conv.factor(conv.stockUnit, Units.pcs) : cost.outputStockQty)} ${counted ? 'pcs' : output.stockUnit})',
+          units: [
+            (output.stockUnit, one),
+            for (final u in extras) (u, conv.factor(Units.parse(u), conv.stockUnit)),
+          ],
+          onPrice: (v) => (store.db.update(store.db.items)..where((i) => i.id.equals(output.id))).write(
+            ItemsCompanion(salePrice: Value(v)),
+          ),
+        ),
+        const SizedBox(height: 16),
         PricingCard(
           unitCost: cost.unitCost * factor,
           overhead: f.overheadPerUnit * factor,
@@ -639,6 +655,7 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
   final name = TextEditingController();
   String unit = 'pcs';
   Rational qty = one;
+  Rational? price;
   String? error;
 
   @override
@@ -743,9 +760,28 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
                   style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
                 ),
               ],
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Selling price per $unit (before GST)\nOptional — if you already know it',
+                      style: t.textTheme.bodyMedium,
+                    ),
+                  ),
+                  DecimalField.optional(
+                    key: ValueKey('newprice-$unit'),
+                    value: price,
+                    prefix: '₹',
+                    hint: 'later',
+                    width: 110,
+                    onOptionalChanged: (v) => price = v,
+                  ),
+                ],
+              ),
               const SizedBox(height: 12),
               Text(
-                'Next you add the ${store.pack.inputTerm}; Rieki shows the cost and a selling price for your margin.',
+                'Next you add the ${store.pack.inputTerm}; Rieki shows the cost, your profit, and a selling price for your margin.',
                 style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
               ),
             ],
@@ -771,8 +807,13 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
                   category: Value(store.pack.categories.contains('Finished goods') ? 'Finished goods' : ''),
                   tracking: Tracking.none,
                   gstRate: di(5),
+                  salePrice: Value(price),
                 ),
                 const [],
+              );
+            } else if (price != null) {
+              await (store.db.update(store.db.items)..where((i) => i.id.equals(itemId!))).write(
+                ItemsCompanion(salePrice: Value(price)),
               );
             }
             final id = await store.db.createFormula(itemId, byWeight ? one : qty, unit);

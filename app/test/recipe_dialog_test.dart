@@ -60,12 +60,14 @@ void main() {
     expect(find.text('Type the product name'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'Product name'), 'Bread loaf 400 g');
     expect(find.text('How many pcs does one batch make?'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).last, '40');
+    await tester.enterText(find.byType(TextField).at(1), '40');
+    await tester.enterText(find.byType(TextField).last, '35');
     await tester.tap(find.text('Next: add ingredients'));
     await flush(tester, 10);
     final bread = store.items.singleWhere((i) => i.name == 'Bread loaf 400 g');
     expect(bread.kind, ItemKind.manufactured);
     expect(bread.stockUnit, 'pcs');
+    expect(bread.salePrice, di(35)); // optional price given at creation
     final f = store.formulaForItem(bread.id)!;
     expect(f.outputQty, di(40));
     expect(f.outputMode, isNot(OutputMode.fromIngredients));
@@ -118,5 +120,34 @@ void main() {
     expect(find.text('This is your selling price in billing.'), findsOneWidget);
     await tester.pumpWidget(card(di(35)));
     expect(find.text('Change to ₹40.00'), findsOneWidget);
+  });
+
+  testWidgets('profit per piece, per kg and per batch', (tester) async {
+    Rational? saved;
+    Widget card(Rational? price) => MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: ProfitCard(
+            productName: 'Besan Ladoo',
+            stockUnit: 'pcs',
+            salePrice: price,
+            fullCostPerStockUnit: d('21.5'),
+            batchStockQty: di(43),
+            batchLabel: 'One batch (43 pcs)',
+            units: [('pcs', one), ('kg', di(20))],
+            onPrice: (v) => saved = v,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(card(null));
+    expect(find.textContaining('Type the price you sell at'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '35');
+    expect(saved, di(35));
+    await tester.pumpWidget(card(di(35)));
+    expect(find.text('₹13.50'), findsOneWidget); // per piece
+    expect(find.text('₹270.00'), findsOneWidget); // per kg
+    expect(find.text('₹580.50'), findsOneWidget); // per batch
+    expect(find.textContaining('You keep 38.6%'), findsOneWidget);
   });
 }
