@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro'
-import { PRO_PRICE, EMAIL } from '../consts'
+import { PRO_PRICE, PRO_MONTHLY, EMAIL } from '../consts'
 // Same split as the app (rieki_core pro.dart): true = included, text = limit.
 const rows: [string, boolean | string, boolean | string][] = [
   ['Recipe costing, sub-recipes, price for your margin', true, true],
@@ -16,7 +16,7 @@ const rows: [string, boolean | string, boolean | string][] = [
   ['Accountant exports (GST Excel, Tally)', false, true],
 ]
 ---
-<Base title="Pricing" description={`Rieki is free for one device. Rieki Pro is ${PRO_PRICE} a year for more devices, sync, bill reading and accountant exports. First 14 days free.`}>
+<Base title="Pricing" description={`Rieki is free for one device. Rieki Pro is ${PRO_PRICE} a year or ${PRO_MONTHLY} a month for more devices, sync, bill reading and accountant exports. First 14 days free.`}>
   <section class="mx-auto max-w-5xl px-4 pb-8 pt-14 sm:px-6">
     <h1 class="text-4xl font-semibold text-forest-deep sm:text-5xl">Simple pricing</h1>
     <p class="mt-4 max-w-2xl text-lg text-muted">Start free. Pay only when you want more devices and the time-savers. <strong class="text-forest">Try Pro free for 14 days.</strong> On Android, subscribe in the app (Settings → Rieki Pro). For Windows or Linux, write to us for a licence.</p>
@@ -30,6 +30,7 @@ const rows: [string, boolean | string, boolean | string][] = [
     <div class="rounded-3xl border-2 border-forest bg-white p-8">
       <h2 class="font-sans text-xl font-semibold text-ink">Pro</h2>
       <p class="mt-2"><span class="font-display text-4xl font-semibold text-forest-deep">{PRO_PRICE}</span> <span class="text-muted">a year · first 14 days free</span></p>
+      <p class="mt-1 text-muted">or <span class="font-semibold text-ink">{PRO_MONTHLY}</span> a month</p>
       <p class="mt-3 text-muted">For a phone and a computer working together, and less typing. One Pro covers all your devices. On Android, subscribe in the app through Google Play.</p>
     </div>
   </section>
