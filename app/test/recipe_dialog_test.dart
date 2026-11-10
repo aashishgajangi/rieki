@@ -151,13 +151,18 @@ void main() {
       ),
     );
     await tester.pumpWidget(card(null));
-    expect(find.textContaining('Type the price you sell at'), findsOneWidget);
+    expect(find.textContaining('Pick a margin above or type your price'), findsOneWidget);
+    expect(find.text('30% margin → ₹31.00'), findsOneWidget); // 21.5 ÷ 0.7 = 30.71, rounded up
     await tester.enterText(find.byType(TextField), '35');
     expect(saved, di(35));
     await tester.pumpWidget(card(di(35)));
     expect(find.text('₹13.50'), findsOneWidget); // per piece
     expect(find.text('₹270.00'), findsOneWidget); // per kg
     expect(find.text('₹580.50'), findsOneWidget); // per batch
-    expect(find.textContaining('You keep 38.6%'), findsOneWidget);
+    expect(find.text('You earn ₹13.50 on every pcs'), findsOneWidget);
+    expect(find.textContaining('38.6% of the price'), findsOneWidget);
+    // One tap on a margin sets the billing price.
+    await tester.tap(find.text('40% margin → ₹36.00'));
+    expect(saved, di(36));
   });
 }

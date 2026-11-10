@@ -15,8 +15,7 @@ import '../../widgets/gst_choice.dart';
 
 /// Turns engine errors into messages a business owner understands.
 String explainError(Object e, RiekiStore store) => switch (e) {
-  MissingCost(:final itemId) =>
-    'No cost for “${store.nameOf(itemId)}”. Enter its cost per unit in the ingredient row or in Items.',
+  MissingCost(:final itemId) => 'No cost for “${store.nameOf(itemId)}”. Enter its cost per unit in the ingredient row or in Items.',
   FormulaCycle(:final path) => 'Recipe loop: ${path.map(store.nameOf).join(' > ')}. A recipe cannot use itself.',
   UnitConversionError() when e.message.contains('to pcs') || e.message.contains('pcs to') =>
     'Set the piece weight (1 piece = … g) in Batch output so pieces and weight can be converted.',
@@ -66,7 +65,10 @@ class _RecipeCostingScreenState extends State<RecipeCostingScreen> {
           if (store.activeItems.any((i) => i.kind != ItemKind.purchased && store.formulaForItem(i.id) == null))
             TextButton(
               onPressed: () async {
-                final id = await showDialog<int>(context: context, builder: (_) => NewFormulaDialog(store: store));
+                final id = await showDialog<int>(
+                  context: context,
+                  builder: (_) => NewFormulaDialog(store: store),
+                );
                 if (id != null) setState(() => selectedId = id);
               },
               child: const Text('For a product already in Items'),
@@ -183,43 +185,51 @@ class _RecipeCostingScreenState extends State<RecipeCostingScreen> {
           salePrice: output.salePrice,
           fullCostPerStockUnit: cost.unitCost + f.overheadPerUnit,
           batchStockQty: cost.outputStockQty,
-          batchLabel: 'One ${store.pack.runTerm.toLowerCase()} (${qtyText(counted && output.stockUnit != 'pcs' ? cost.outputStockQty * conv.factor(conv.stockUnit, Units.pcs) : cost.outputStockQty)} ${counted ? 'pcs' : output.stockUnit})',
-          units: [
-            (output.stockUnit, one),
-            for (final u in extras) (u, conv.factor(Units.parse(u), conv.stockUnit)),
-          ],
-          onPrice: (v) => (store.db.update(store.db.items)..where((i) => i.id.equals(output.id))).write(
-            ItemsCompanion(salePrice: Value(v)),
-          ),
+          batchLabel:
+              'One ${store.pack.runTerm.toLowerCase()} (${qtyText(counted && output.stockUnit != 'pcs' ? cost.outputStockQty * conv.factor(conv.stockUnit, Units.pcs) : cost.outputStockQty)} ${counted ? 'pcs' : output.stockUnit})',
+          units: [(output.stockUnit, one), for (final u in extras) (u, conv.factor(Units.parse(u), conv.stockUnit))],
+          onPrice: (v) =>
+              (store.db.update(store.db.items)..where((i) => i.id.equals(output.id))).write(ItemsCompanion(salePrice: Value(v))),
         ),
-        const SizedBox(height: 16),
-        PricingCard(
-          unitCost: cost.unitCost * factor,
-          overhead: f.overheadPerUnit * factor,
-          unitLabel: su,
-          sellUnits: units,
-          onSellUnit: (u) => setState(() => sellUnit = u),
-          mode: mode,
-          target: target,
-          roundStep: roundStep,
-          gstRate: output.gstRate,
-          onMode: (m) => setState(() => mode = m),
-          onTarget: (v) => setState(() => target = v),
-          onRound: (v) => setState(() => roundStep = v),
-          onGst: (v) => store.db.setGstRate(output.id, v),
-          // The saved price is per stock unit; offer saving only in that unit.
-          currentPrice: su == output.stockUnit ? output.salePrice : null,
-          onUsePrice: su == output.stockUnit
-              ? (p) async {
-                  final messenger = ScaffoldMessenger.of(context);
-                  await (store.db.update(store.db.items)..where((i) => i.id.equals(output.id))).write(
-                    ItemsCompanion(salePrice: Value(p)),
-                  );
-                  messenger.showSnackBar(
-                    SnackBar(content: Text('${output.name}: selling price ${inr(p)} per ${output.stockUnit} saved — billing uses it')),
-                  );
-                }
-              : null,
+        const SizedBox(height: 8),
+        // The detailed calculator (markup, rounding, per kg, GST) — folded
+        // away: the profit card above covers the everyday choice.
+        ExpansionTile(
+          title: const Text('More pricing options'),
+          subtitle: const Text('Markup, rounding, price per kg, GST rate'),
+          tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+          shape: const Border(),
+          collapsedShape: const Border(),
+          children: [
+            PricingCard(
+              unitCost: cost.unitCost * factor,
+              overhead: f.overheadPerUnit * factor,
+              unitLabel: su,
+              sellUnits: units,
+              onSellUnit: (u) => setState(() => sellUnit = u),
+              mode: mode,
+              target: target,
+              roundStep: roundStep,
+              gstRate: output.gstRate,
+              onMode: (m) => setState(() => mode = m),
+              onTarget: (v) => setState(() => target = v),
+              onRound: (v) => setState(() => roundStep = v),
+              onGst: (v) => store.db.setGstRate(output.id, v),
+              // The saved price is per stock unit; offer saving only in that unit.
+              currentPrice: su == output.stockUnit ? output.salePrice : null,
+              onUsePrice: su == output.stockUnit
+                  ? (p) async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      await (store.db.update(
+                        store.db.items,
+                      )..where((i) => i.id.equals(output.id))).write(ItemsCompanion(salePrice: Value(p)));
+                      messenger.showSnackBar(
+                        SnackBar(content: Text('${output.name}: selling price ${inr(p)} per ${output.stockUnit} saved — billing uses it')),
+                      );
+                    }
+                  : null,
+            ),
+          ],
         ),
       ],
     );
@@ -265,8 +275,7 @@ class _IngredientsCard extends StatelessWidget {
                   children: [
                     PopupMenuButton<String>(
                       onSelected: (v) async {
-                        if (v == 'delete' &&
-                            await _confirm(context, 'Delete this ${store.pack.formulaTerm.toLowerCase()}?')) {
+                        if (v == 'delete' && await _confirm(context, 'Delete this ${store.pack.formulaTerm.toLowerCase()}?')) {
                           await db.deleteFormula(formula.id);
                         }
                       },
@@ -452,10 +461,7 @@ class _IngredientsCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text('${inr(store.purchasedUnitCost('${item.id}')!)}/${item.stockUnit}', style: tabular),
-                    Text(
-                      store.costSource('${item.id}'),
-                      style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.primary),
-                    ),
+                    Text(store.costSource('${item.id}'), style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.primary)),
                   ],
                 ),
               ),
@@ -496,12 +502,7 @@ class _Row extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 4),
-            Wrap(
-              spacing: 10,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [qty, wastage, rate],
-            ),
+            Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [qty, wastage, rate]),
           ],
         );
       }
@@ -556,10 +557,7 @@ Future<String?> _askText(BuildContext context, String title, String hint) {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-        FilledButton(
-          onPressed: () => Navigator.pop(ctx, c.text.trim().isEmpty ? null : c.text.trim()),
-          child: const Text('Add'),
-        ),
+        FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim().isEmpty ? null : c.text.trim()), child: const Text('Add')),
       ],
     ),
   );
@@ -584,9 +582,7 @@ class _AddLineDialogState extends State<AddLineDialog> {
   Widget build(BuildContext context) {
     final store = widget.store;
     final used = store.linesOf(widget.formula.id).map((l) => l.itemId).toSet();
-    final options = store.activeItems
-        .where((i) => i.id != widget.formula.outputItemId && !used.contains(i.id))
-        .toList();
+    final options = store.activeItems.where((i) => i.id != widget.formula.outputItemId && !used.contains(i.id)).toList();
     final units = item == null ? <String>[] : store.converter(item!.id).usableUnits().map((u) => u.code).toList();
     return AlertDialog(
       title: const Text('Add ingredient'),
@@ -684,9 +680,7 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
   Widget build(BuildContext context) {
     final store = widget.store;
     final t = Theme.of(context);
-    final candidates = store.activeItems
-        .where((i) => i.kind != ItemKind.purchased && store.formulaForItem(i.id) == null)
-        .toList();
+    final candidates = store.activeItems.where((i) => i.kind != ItemKind.purchased && store.formulaForItem(i.id) == null).toList();
     final byWeight = {Dimension.mass, Dimension.volume}.contains(Units.parse(unit).dimension);
     final other = !_simple.any((u) => u.$1 == unit);
     return AlertDialog(
@@ -720,11 +714,7 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
                   autofocus: candidates.isEmpty,
                   textCapitalization: TextCapitalization.sentences,
                   onChanged: (_) => error == null ? null : setState(() => error = null),
-                  decoration: InputDecoration(
-                    labelText: 'Product name',
-                    hintText: 'e.g. ${store.pack.productExamples}',
-                    errorText: error,
-                  ),
+                  decoration: InputDecoration(labelText: 'Product name', hintText: 'e.g. ${store.pack.productExamples}', errorText: error),
                 ),
                 const SizedBox(height: 16),
                 Text('How do you count and sell it?', style: t.textTheme.titleSmall),
@@ -734,11 +724,7 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
                   runSpacing: 8,
                   children: [
                     for (final (code, label) in _simple)
-                      ChoiceChip(
-                        label: Text(label),
-                        selected: unit == code,
-                        onSelected: (_) => setState(() => unit = code),
-                      ),
+                      ChoiceChip(label: Text(label), selected: unit == code, onSelected: (_) => setState(() => unit = code)),
                     PopupMenuButton<String>(
                       tooltip: 'Other unit',
                       onSelected: (u) => setState(() => unit = u),
@@ -764,7 +750,9 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
               else ...[
                 Row(
                   children: [
-                    Expanded(child: Text('How many $unit does one ${store.pack.runTerm.toLowerCase()} make?', style: t.textTheme.titleSmall)),
+                    Expanded(
+                      child: Text('How many $unit does one ${store.pack.runTerm.toLowerCase()} make?', style: t.textTheme.titleSmall),
+                    ),
                     DecimalField(value: qty, allowZero: false, width: 90, onChanged: (v) => qty = v),
                   ],
                 ),
@@ -778,10 +766,7 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      'Selling price per $unit (before GST)\nOptional — if you already know it',
-                      style: t.textTheme.bodyMedium,
-                    ),
+                    child: Text('Selling price per $unit (before GST)\nOptional — if you already know it', style: t.textTheme.bodyMedium),
                   ),
                   DecimalField.optional(
                     key: ValueKey('newprice-$unit'),
@@ -831,9 +816,7 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
                 const [],
               );
             } else if (price != null) {
-              await (store.db.update(store.db.items)..where((i) => i.id.equals(itemId!))).write(
-                ItemsCompanion(salePrice: Value(price)),
-              );
+              await (store.db.update(store.db.items)..where((i) => i.id.equals(itemId!))).write(ItemsCompanion(salePrice: Value(price)));
             }
             final id = await store.db.createFormula(itemId, byWeight ? one : qty, unit);
             // Weight-based outputs are calculated from ingredients by default.
@@ -872,9 +855,7 @@ class OutputPanel extends StatelessWidget {
     try {
       ya = analyseYield(store.buildFormula(f), store);
     } catch (_) {
-      final g = inputGramsOf([
-        for (final l in store.linesOf(f.id)) FormulaLine('${l.itemId}', l.qty, Units.parse(l.unit)),
-      ], store);
+      final g = inputGramsOf([for (final l in store.linesOf(f.id)) FormulaLine('${l.itemId}', l.qty, Units.parse(l.unit))], store);
       ya = YieldAnalysis(g, const [], null);
     }
     final pieceG = store.pieceGrams(output.id);
@@ -975,10 +956,7 @@ class OutputPanel extends StatelessWidget {
                 },
               ),
               if (store.countedPieceGrams(f) != null)
-                Text(
-                  '≈ ${qtyText(store.countedPieceGrams(f)!, maxScale: 1)} g per piece',
-                  style: t.textTheme.titleSmall,
-                ),
+                Text('≈ ${qtyText(store.countedPieceGrams(f)!, maxScale: 1)} g per piece', style: t.textTheme.titleSmall),
             ],
           ),
           Padding(
@@ -1032,19 +1010,13 @@ class OutputPanel extends StatelessWidget {
         if (f.outputMode == OutputMode.fromIngredients)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              '100% = nothing lost. Use less if roasting, frying or drying loses weight (e.g. 95%).',
-              style: muted,
-            ),
+            child: Text('100% = nothing lost. Use less if roasting, frying or drying loses weight (e.g. 95%).', style: muted),
           ),
         for (final w in warnings)
           Container(
             margin: const EdgeInsets.only(top: 10),
             padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: Colors.amber.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(10),
-            ),
+            decoration: BoxDecoration(color: Colors.amber.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
             child: Row(
               children: [
                 const Icon(Icons.warning_amber_rounded, color: Colors.amber),
@@ -1183,9 +1155,18 @@ class RecipeCheck extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 2),
                 child: Row(
                   children: [
-                    Icon(done ? Icons.check_circle : Icons.radio_button_unchecked, size: 18, color: done ? RiekiColors.profit : t.colorScheme.outline),
+                    Icon(
+                      done ? Icons.check_circle : Icons.radio_button_unchecked,
+                      size: 18,
+                      color: done ? RiekiColors.profit : t.colorScheme.outline,
+                    ),
                     const SizedBox(width: 8),
-                    Expanded(child: Text(text, style: done ? t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant) : t.textTheme.bodyMedium)),
+                    Expanded(
+                      child: Text(
+                        text,
+                        style: done ? t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant) : t.textTheme.bodyMedium,
+                      ),
+                    ),
                   ],
                 ),
               ),

@@ -29,10 +29,7 @@ class CostSummaryCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Cost per ${headline?.$1 ?? unit}',
-                style: TextStyle(color: t.colorScheme.onPrimary.withValues(alpha: 0.8)),
-              ),
+              Text('Cost per ${headline?.$1 ?? unit}', style: TextStyle(color: t.colorScheme.onPrimary.withValues(alpha: 0.8))),
               const SizedBox(height: 4),
               Text(
                 inr(headline?.$2 ?? cost.unitCost, scale: 2),
@@ -204,10 +201,7 @@ class PricingCard extends StatelessWidget {
                   Expanded(child: Text('Selling price (ex-GST) per $unitLabel', style: t.textTheme.titleSmall)),
                   Text(
                     inr(price),
-                    style: t.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: tabular.fontFeatures,
-                    ),
+                    style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700, fontFeatures: tabular.fontFeatures),
                   ),
                 ],
               ),
@@ -250,12 +244,7 @@ class PricingCard extends StatelessWidget {
                 inr(contribution!),
                 color: contribution >= zero ? RiekiColors.profit : RiekiColors.loss,
               ),
-              kv(
-                'Profit after overhead',
-                inr(profit!),
-                color: profit >= zero ? RiekiColors.profit : RiekiColors.loss,
-                bold: true,
-              ),
+              kv('Profit after overhead', inr(profit!), color: profit >= zero ? RiekiColors.profit : RiekiColors.loss, bold: true),
               const Divider(height: 24),
               Row(
                 children: [
@@ -312,7 +301,10 @@ class ProfitCard extends StatelessWidget {
     Color pc(Rational v) => v >= zero ? RiekiColors.profit : RiekiColors.loss;
     TableRow row(String label, UnitProfit u, {bool bold = false}) => TableRow(
       children: [
-        Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(label, style: TextStyle(fontWeight: bold ? FontWeight.w600 : null, fontSize: 13))),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Text(label, style: TextStyle(fontWeight: bold ? FontWeight.w600 : null, fontSize: 13)),
+        ),
         num(inr(u.price)),
         num(inr(u.cost)),
         num(inr(u.profit), c: pc(u.profit), bold: true),
@@ -325,12 +317,56 @@ class ProfitCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('Selling price & profit', style: t.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              'Cost ${inr(fullCostPerStockUnit)} per $stockUnit. Pick a margin, or type your own price — billing uses it.',
+              style: t.textTheme.bodySmall,
+            ),
+            if (base != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: base.profit >= zero ? t.colorScheme.primaryContainer : t.colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      base.profit >= zero
+                          ? 'You earn ${inr(base.profit)} on every $stockUnit'
+                          : 'You lose ${inr(-base.profit)} on every $stockUnit',
+                      style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    if (base.marginPct != null && base.profit >= zero)
+                      Text('At ${inr(p!)} — that is ${fixed(base.marginPct!, 1)}% of the price (your margin).'),
+                    if (base.profit < zero) const Text('This price is below the full cost. Pick a margin below.'),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final m in [20, 30, 40, 50])
+                  if (fullCostPerStockUnit > zero)
+                    Builder(
+                      builder: (_) {
+                        final mp = PriceRounding(one).apply(priceForMargin(fullCostPerStockUnit, di(m)));
+                        return ChoiceChip(label: Text('$m% margin → ${inr(mp)}'), selected: p == mp, onSelected: (_) => onPrice(mp));
+                      },
+                    ),
+              ],
+            ),
             const SizedBox(height: 12),
             Row(
               children: [
-                Expanded(child: Text('Your price per $stockUnit (before GST)\nBilling uses this price')),
+                Expanded(child: Text('Or type your price per $stockUnit\n(before GST)')),
                 DecimalField.optional(
-                  key: ValueKey('sp-$productName-$stockUnit'),
+                  key: ValueKey('sp-$productName-$stockUnit-$p'),
                   value: p,
                   prefix: '₹',
                   hint: 'not set',
@@ -342,10 +378,7 @@ class ProfitCard extends StatelessWidget {
             if (base == null)
               Padding(
                 padding: const EdgeInsets.only(top: 10),
-                child: Text(
-                  'Type the price you sell at — or use a suggested price below. Then you see your profit here.',
-                  style: t.textTheme.bodySmall,
-                ),
+                child: Text('Pick a margin above or type your price — then you see your profit here.', style: t.textTheme.bodySmall),
               )
             else ...[
               const SizedBox(height: 14),
@@ -355,23 +388,15 @@ class ProfitCard extends StatelessWidget {
                   TableRow(
                     children: [
                       const SizedBox(),
-                      for (final h in ['Price', 'Cost', 'Profit'])
-                        Text(h, textAlign: TextAlign.right, style: t.textTheme.labelMedium),
+                      for (final h in ['Price', 'Cost', 'Profit']) Text(h, textAlign: TextAlign.right, style: t.textTheme.labelMedium),
                     ],
                   ),
                   for (final (u, f) in units) row('per $u', base.per(f)),
                   row(batchLabel, base.times(batchStockQty), bold: true),
                 ],
               ),
-              const SizedBox(height: 10),
-              Text(
-                base.marginPct == null
-                    ? ''
-                    : base.profit >= zero
-                    ? 'You keep ${fixed(base.marginPct!, 1)}% of every rupee you sell (margin), after the product cost and overhead, before GST.'
-                    : 'This price is below the full cost — you lose money on every $stockUnit.',
-                style: t.textTheme.bodySmall?.copyWith(color: base.profit >= zero ? null : RiekiColors.loss),
-              ),
+              const SizedBox(height: 6),
+              Text('Profit is after the product cost and overhead share, before GST.', style: t.textTheme.bodySmall),
             ],
           ],
         ),
