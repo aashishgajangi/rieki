@@ -10,7 +10,7 @@ export const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.gajan
 export const EMAIL = 'support@rieki.app'
 export const COMPANY_SITE = 'https://www.gajangi.com'
 // Linux packages on /downloads (tool/build_linux.sh + tool/publish_linux.sh).
-export const LINUX_VERSION = '1.1.0'
+export const LINUX_VERSION = '1.1.1'
 export const PRO_PRICE = '₹1,999'
 export const PRO_MONTHLY = '₹249'
 export const UPDATED = '10 November 2026'
