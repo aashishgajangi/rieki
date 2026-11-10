@@ -9,7 +9,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../website"
 HOST=root@147.93.154.254
 echo "== upload"
-rsync -a --delete --exclude node_modules --exclude dist --exclude .astro --exclude nginx/ ./ "$HOST:/var/www/rieki/"
+rsync -a --delete --exclude node_modules --exclude dist --exclude .astro --exclude nginx/ --exclude downloads/ ./ "$HOST:/var/www/rieki/"
 echo "== build on the server"
 ssh "$HOST" 'cd /var/www/rieki && npm install --no-audit --no-fund --silent && npm run build 2>&1 | grep -E "page\(s\) built|csp.conf|rror"'
 if [ "${1:-}" = "--install-nginx" ]; then

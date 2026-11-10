@@ -1,16 +1,17 @@
 ---
 import Base from '../layouts/Base.astro'
-import { EMAIL, PLAY_URL } from '../consts'
+import { EMAIL, PLAY_URL, LINUX_VERSION } from '../consts'
+const deb = `/downloads/rieki_${LINUX_VERSION}_amd64.deb`
+const tgz = `/downloads/rieki-${LINUX_VERSION}-linux-x64.tar.gz`
 const platforms = [
   ['Android', 'Phones and tablets, Android 7 and newer.', 'Available now on Google Play (India).'],
   ['Windows', 'Windows 10 and 11.', 'Coming soon to the Microsoft Store.'],
-  ['Linux', 'Ubuntu, Debian and similar.', 'Coming soon as a download from this site.'],
 ]
 ---
-<Base title="Download" description="Get Rieki free on Google Play. Works offline, no account needed. Windows and Linux coming soon.">
+<Base title="Download" description="Get Rieki free on Google Play, or download it for Linux. Works offline, no account needed. Windows coming soon.">
   <section class="mx-auto max-w-5xl px-4 pb-6 pt-14 sm:px-6">
     <h1 class="text-4xl font-semibold text-forest-deep sm:text-5xl">Get Rieki</h1>
-    <p class="mt-4 max-w-2xl text-lg text-muted">Rieki is free on Google Play for Android phones and tablets. No account, no sign-up — install it and start.</p>
+    <p class="mt-4 max-w-2xl text-lg text-muted">Rieki is free on Google Play for Android phones and tablets, and as a download for Linux. No account, no sign-up — install it and start.</p>
     <a href={PLAY_URL} rel="noopener" class="mt-7 inline-block rounded-full bg-forest px-6 py-3 font-semibold text-white hover:bg-forest-deep">Get it on Google Play</a>
     <p class="mt-3 text-sm text-muted">Questions? Email <a href={`mailto:${EMAIL}`} class="font-medium text-forest underline underline-offset-4">{EMAIL}</a></p>
   </section>
@@ -22,6 +23,22 @@ const platforms = [
         <p class="mt-4 text-sm font-medium text-forest">{s}</p>
       </div>
     ))}
+    <div id="linux" class="rounded-3xl border-2 border-forest bg-white p-7">
+      <h2 class="font-sans text-xl font-semibold text-ink">Linux</h2>
+      <p class="mt-2 text-muted">Ubuntu 22.04+, Debian 12+, Linux Mint 21+, Fedora 35+ (64-bit).</p>
+      <a href={deb} class="mt-4 block rounded-full bg-forest px-5 py-2.5 text-center font-semibold text-white hover:bg-forest-deep">Download .deb</a>
+      <a href={tgz} class="mt-2 block rounded-full border border-forest/30 px-5 py-2.5 text-center font-semibold text-forest hover:bg-cream">Download .tar.gz</a>
+      <p class="mt-3 text-xs text-muted">Version {LINUX_VERSION} · <a href="/downloads/SHA256SUMS" class="underline underline-offset-2">SHA-256 checksums</a></p>
+    </div>
+  </section>
+  <section class="mx-auto max-w-3xl px-4 pb-4 sm:px-6">
+    <h2 class="text-2xl font-semibold text-forest-deep">Installing on Linux</h2>
+    <ol class="mt-4 list-decimal space-y-2 pl-5 text-muted">
+      <li><strong class="text-ink">Ubuntu, Debian, Mint:</strong> open the downloaded <code>.deb</code> with your Software app, or run <code>sudo apt install ./rieki_{LINUX_VERSION}_amd64.deb</code>. Rieki appears in your app menu.</li>
+      <li><strong class="text-ink">Other distributions:</strong> unpack the <code>.tar.gz</code>, then run <code>./rieki</code> inside the folder (or <code>./install-menu-entry.sh</code> to add it to your app menu).</li>
+      <li>Rieki Pro on a computer: <a href={`mailto:${EMAIL}?subject=Rieki%20Pro%20licence`} class="font-medium text-forest underline underline-offset-4">write to us</a> for a licence file, then open it in Settings → Rieki Pro. A Pro phone also shares Pro with the computer when they sync.</li>
+    </ol>
+    <p class="mt-3 text-sm text-muted">On Linux, Rieki reads supplier bills from text PDFs; reading photos and scanned PDFs works on Android for now.</p>
   </section>
   <section class="mx-auto max-w-3xl px-4 py-6 sm:px-6">
     <h2 class="text-2xl font-semibold text-forest-deep">What you need</h2>
