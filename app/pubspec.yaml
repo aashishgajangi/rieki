@@ -58,6 +58,8 @@ dependencies:
   # Rieki Pro on Android: Google Play subscription (talks only to the Play Store app on the phone).
   in_app_purchase: ^3.2.0
   in_app_purchase_android: ^0.5.5
+  # About screen: opens rieki.app / gajangi.com in the browser when the user taps.
+  url_launcher: ^6.3.1
 
 dev_dependencies:
   flutter_test:
@@ -81,6 +83,7 @@ dev_dependencies:
 flutter:
   assets:
     - assets/fonts/
+    - assets/icon.png
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

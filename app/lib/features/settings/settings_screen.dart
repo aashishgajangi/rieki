@@ -8,6 +8,8 @@ import '../../widgets/common.dart';
 import 'backup_panel.dart';
 import '../../data/sample_data.dart';
 import 'devices_screen.dart';
+import 'about_screen.dart';
+import '../../version.dart';
 import '../../pro/pro_screen.dart';
 import '../../widgets/decimal_field.dart';
 
@@ -330,6 +332,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
               section('Backup & restore'),
               const BackupPanel(),
+              section('About'),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.info_outline),
+                title: const Text('About Rieki'),
+                subtitle: const Text('Version $appVersion · rieki.app · gajangi.com'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AboutScreen())),
+              ),
               section('Data'),
               ListTile(
                 contentPadding: EdgeInsets.zero,

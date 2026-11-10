@@ -78,6 +78,8 @@ Flutter uses the SDK at ~/Android/Sdk (`flutter config --android-sdk`).
 Release APK is signed with the debug key — for phones/testing; Play uses tool/build_play.sh.
 
 ## Play Store bundle
+Version bump: `version:` in app/pubspec.yaml **and** `app/lib/version.dart`
+(shown in Settings → About; test/version_test.dart fails if they differ).
 `tool/build_play.sh` builds `app-release.aab` signed with the **upload key**
 (`~/.rieki-signing/rieki-upload.jks`, password in the git-ignored
 `app/android/key.properties`) and fails if a network permission sneaks in.
