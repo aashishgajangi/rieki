@@ -288,7 +288,12 @@ class _ItemEditorState extends State<ItemEditor> {
           Row(
             children: [
               Expanded(
-                child: Text('Selling price per $stockUnit (before GST, optional)', style: t.textTheme.bodyMedium),
+                child: Text(
+                  _buys
+                      ? 'Selling price per $stockUnit (before GST, optional)'
+                      : 'Selling price per $stockUnit (before GST) — or let Recipe costing work it out',
+                  style: t.textTheme.bodyMedium,
+                ),
               ),
               DecimalField.optional(value: salePrice, prefix: '₹', width: 130, onOptionalChanged: (v) => salePrice = v),
             ],

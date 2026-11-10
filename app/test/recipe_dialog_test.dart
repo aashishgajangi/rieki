@@ -1,0 +1,122 @@
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rieki/data/db.dart';
+import 'package:rieki/data/store.dart';
+import 'package:rieki/features/recipes/cost_cards.dart';
+import 'package:rieki/features/recipes/recipe_costing_screen.dart' show NewFormulaDialog;
+import 'package:rieki_core/rieki_core.dart';
+
+// New recipe: plain questions (what, counted how, how many per batch), and
+// the recipe's price suggestion can become the selling price billing uses.
+void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+
+  Future<void> flush(WidgetTester tester, [int n = 6]) async {
+    for (var i = 0; i < n; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  Future<RiekiStore> openDialog(WidgetTester tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    db.saveBusiness(
+      BusinessesCompanion.insert(name: 'N', type: BusinessType.manufacturer, gstScheme: GstScheme.regular, stateCode: '27', packId: 'food'),
+    );
+    final store = RiekiStore(db);
+    await tester.pumpWidget(
+      AppScope(
+        store: store,
+        child: MaterialApp(
+          home: Builder(
+            builder: (c) => Scaffold(
+              body: TextButton(
+                onPressed: () => showDialog(context: c, builder: (_) => NewFormulaDialog(store: store)),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await flush(tester);
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    return store;
+  }
+
+  Future<void> done(WidgetTester tester, RiekiStore store) async {
+    await tester.pumpWidget(const SizedBox());
+    store.dispose();
+    await tester.pump(Duration.zero);
+  }
+
+  testWidgets('pieces: name, how many per batch, then ingredients', (tester) async {
+    final store = await openDialog(tester);
+    await tester.tap(find.text('Next: add ingredients'));
+    await tester.pump();
+    expect(find.text('Type the product name'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'What do you make?'), 'Bread loaf 400 g');
+    expect(find.text('How many pcs does one batch make?'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, '40');
+    await tester.tap(find.text('Next: add ingredients'));
+    await flush(tester, 10);
+    final bread = store.items.singleWhere((i) => i.name == 'Bread loaf 400 g');
+    expect(bread.kind, ItemKind.manufactured);
+    expect(bread.stockUnit, 'pcs');
+    final f = store.formulaForItem(bread.id)!;
+    expect(f.outputQty, di(40));
+    expect(f.outputMode, isNot(OutputMode.fromIngredients));
+    await done(tester, store);
+  });
+
+  testWidgets('by weight: no batch count asked, worked out from ingredients', (tester) async {
+    final store = await openDialog(tester);
+    await tester.enterText(find.widgetWithText(TextField, 'What do you make?'), 'Kaju katli');
+    await tester.tap(find.text('By weight (kg)'));
+    await tester.pump();
+    expect(find.textContaining('How many'), findsNothing);
+    expect(find.textContaining('from the weight of the ingredients'), findsOneWidget);
+    await tester.tap(find.text('Next: add ingredients'));
+    await flush(tester, 10);
+    final katli = store.items.singleWhere((i) => i.name == 'Kaju katli');
+    expect(katli.stockUnit, 'kg');
+    expect(store.formulaForItem(katli.id)!.outputMode, OutputMode.fromIngredients);
+    await done(tester, store);
+  });
+
+  testWidgets('price suggestion can be saved as the selling price', (tester) async {
+    Rational? saved;
+    Widget card(Rational? current) => MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: PricingCard(
+            unitCost: di(20),
+            overhead: zero,
+            unitLabel: 'pcs',
+            mode: PriceMode.margin,
+            target: di(50),
+            roundStep: null,
+            gstRate: di(5),
+            onMode: (_) {},
+            onTarget: (_) {},
+            onRound: (_) {},
+            onGst: (_) {},
+            currentPrice: current,
+            onUsePrice: (p) => saved = p,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(card(null));
+    expect(find.textContaining('No selling price saved yet'), findsOneWidget);
+    await tester.tap(find.text('Use ₹40.00'));
+    expect(saved, di(40)); // cost 20 at 50% margin
+    await tester.pumpWidget(card(di(40)));
+    expect(find.text('This is your selling price in billing.'), findsOneWidget);
+    await tester.pumpWidget(card(di(35)));
+    expect(find.text('Change to ₹40.00'), findsOneWidget);
+  });
+}

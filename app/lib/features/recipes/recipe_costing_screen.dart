@@ -177,6 +177,19 @@ class _RecipeCostingScreenState extends State<RecipeCostingScreen> {
           onTarget: (v) => setState(() => target = v),
           onRound: (v) => setState(() => roundStep = v),
           onGst: (v) => store.db.setGstRate(output.id, v),
+          // The saved price is per stock unit; offer saving only in that unit.
+          currentPrice: su == output.stockUnit ? output.salePrice : null,
+          onUsePrice: su == output.stockUnit
+              ? (p) async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  await (store.db.update(store.db.items)..where((i) => i.id.equals(output.id))).write(
+                    ItemsCompanion(salePrice: Value(p)),
+                  );
+                  messenger.showSnackBar(
+                    SnackBar(content: Text('${output.name}: selling price ${inr(p)} per ${output.stockUnit} saved — billing uses it')),
+                  );
+                }
+              : null,
         ),
       ],
     );
@@ -615,6 +628,7 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
   final name = TextEditingController();
   String unit = 'pcs';
   Rational qty = one;
+  String? error;
 
   @override
   void dispose() {
@@ -622,56 +636,109 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
     super.dispose();
   }
 
+  static const _simple = [('pcs', 'Pieces / packets'), ('kg', 'By weight (kg)'), ('l', 'By volume (litre)')];
+
   @override
   Widget build(BuildContext context) {
     final store = widget.store;
+    final t = Theme.of(context);
     final candidates = store.activeItems
         .where((i) => i.kind != ItemKind.purchased && store.formulaForItem(i.id) == null)
         .toList();
+    final byWeight = {Dimension.mass, Dimension.volume}.contains(Units.parse(unit).dimension);
+    final other = !_simple.any((u) => u.$1 == unit);
     return AlertDialog(
       title: Text('New ${store.pack.formulaTerm.toLowerCase()}'),
       content: SizedBox(
-        width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (candidates.isNotEmpty) ...[
-              DropdownMenu<ItemRow?>(
-                expandedInsets: EdgeInsets.zero,
-                label: const Text('Product (made-here item)'),
-                dropdownMenuEntries: [
-                  const DropdownMenuEntry(value: null, label: '+ New product'),
-                  for (final i in candidates) DropdownMenuEntry(value: i, label: i.name),
-                ],
-                onSelected: (i) => setState(() {
-                  existing = i;
-                  if (i != null) unit = i.stockUnit;
-                }),
-              ),
-              const SizedBox(height: 12),
-            ],
-            if (existing == null) ...[
-              TextField(
-                controller: name,
-                decoration: const InputDecoration(labelText: 'New product name'),
-              ),
-              const SizedBox(height: 12),
-            ],
-            Row(
-              children: [
-                const Text('One batch gives'),
-                const Spacer(),
-                DecimalField(value: qty, allowZero: false, width: 90, onChanged: (v) => qty = v),
-                const SizedBox(width: 8),
-                DropdownButton<String>(
-                  value: unit,
-                  items: [for (final u in Units.all) DropdownMenuItem(value: u.code, child: Text(u.code))],
-                  onChanged: existing == null ? (v) => setState(() => unit = v!) : null,
+        width: 440,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (candidates.isNotEmpty) ...[
+                DropdownMenu<ItemRow?>(
+                  expandedInsets: EdgeInsets.zero,
+                  label: const Text('For which product?'),
+                  initialSelection: null,
+                  dropdownMenuEntries: [
+                    const DropdownMenuEntry(value: null, label: '+ A new product'),
+                    for (final i in candidates) DropdownMenuEntry(value: i, label: i.name),
+                  ],
+                  onSelected: (i) => setState(() {
+                    existing = i;
+                    if (i != null) unit = i.stockUnit;
+                  }),
+                ),
+                const SizedBox(height: 14),
+              ],
+              if (existing == null) ...[
+                TextField(
+                  controller: name,
+                  autofocus: candidates.isEmpty,
+                  textCapitalization: TextCapitalization.sentences,
+                  onChanged: (_) => error == null ? null : setState(() => error = null),
+                  decoration: InputDecoration(
+                    labelText: 'What do you make?',
+                    hintText: 'e.g. Bread loaf 400 g, Kaju katli',
+                    errorText: error,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text('How do you count and sell it?', style: t.textTheme.titleSmall),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final (code, label) in _simple)
+                      ChoiceChip(
+                        label: Text(label),
+                        selected: unit == code,
+                        onSelected: (_) => setState(() => unit = code),
+                      ),
+                    PopupMenuButton<String>(
+                      tooltip: 'Other unit',
+                      onSelected: (u) => setState(() => unit = u),
+                      itemBuilder: (_) => [
+                        for (final u in Units.all)
+                          if (!_simple.any((s) => s.$1 == u.code)) PopupMenuItem(value: u.code, child: Text(u.code)),
+                      ],
+                      child: Chip(
+                        label: Text(other ? 'Other: $unit' : 'Other…'),
+                        backgroundColor: other ? t.colorScheme.secondaryContainer : null,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ],
+              if (byWeight)
+                Text(
+                  'Rieki works out how much one batch makes from the weight of the ingredients. '
+                  'You can enter the weighed output (after baking or drying) on the next screen.',
+                  style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                )
+              else ...[
+                Row(
+                  children: [
+                    Expanded(child: Text('How many $unit does one batch make?', style: t.textTheme.titleSmall)),
+                    DecimalField(value: qty, allowZero: false, width: 90, onChanged: (v) => qty = v),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'For example one batch of dough → 40 loaves. Not sure? Leave 1 and change it later.',
+                  style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
                 ),
               ],
-            ),
-          ],
+              const SizedBox(height: 12),
+              Text(
+                'Next you add the ingredients; Rieki shows the cost and a selling price for your margin.',
+                style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+              ),
+            ],
+          ),
         ),
       ),
       actions: [
@@ -680,10 +747,14 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
           onPressed: () async {
             var itemId = existing?.id;
             if (itemId == null) {
-              if (name.text.trim().isEmpty) return;
+              final n = name.text.trim();
+              if (n.isEmpty) return setState(() => error = 'Type the product name');
+              if (store.activeItems.any((i) => i.name.toLowerCase() == n.toLowerCase())) {
+                return setState(() => error = 'An item with this name already exists — pick it above');
+              }
               itemId = await store.db.saveItem(
                 ItemsCompanion.insert(
-                  name: name.text.trim(),
+                  name: n,
                   kind: ItemKind.manufactured,
                   stockUnit: unit,
                   category: Value(store.pack.categories.contains('Finished goods') ? 'Finished goods' : ''),
@@ -693,15 +764,14 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
                 const [],
               );
             }
-            final id = await store.db.createFormula(itemId, qty, unit);
+            final id = await store.db.createFormula(itemId, byWeight ? one : qty, unit);
             // Weight-based outputs are calculated from ingredients by default.
-            final dim = Units.parse(unit).dimension;
-            if (dim == Dimension.mass || dim == Dimension.volume) {
+            if (byWeight) {
               await store.db.updateFormula(id, const FormulasCompanion(outputMode: Value(OutputMode.fromIngredients)));
             }
             if (context.mounted) Navigator.pop(context, id);
           },
-          child: const Text('Create'),
+          child: const Text('Next: add ingredients'),
         ),
       ],
     );

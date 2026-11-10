@@ -95,6 +95,11 @@ class PricingCard extends StatelessWidget {
   final List<String> sellUnits;
   final ValueChanged<String>? onSellUnit;
 
+  /// The product's saved selling price per [unitLabel] (before GST), if any,
+  /// and how to save the suggested one — billing uses the saved price.
+  final Rational? currentPrice;
+  final ValueChanged<Rational>? onUsePrice;
+
   const PricingCard({
     super.key,
     required this.unitCost,
@@ -110,6 +115,8 @@ class PricingCard extends StatelessWidget {
     required this.onGst,
     this.sellUnits = const [],
     this.onSellUnit,
+    this.currentPrice,
+    this.onUsePrice,
   });
 
   @override
@@ -204,6 +211,37 @@ class PricingCard extends StatelessWidget {
                   ),
                 ],
               ),
+              const SizedBox(height: 10),
+              if (onUsePrice != null)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: t.colorScheme.primaryContainer.withValues(alpha: .5),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          currentPrice == null
+                              ? 'No selling price saved yet — billing needs one.'
+                              : currentPrice == price
+                              ? 'This is your selling price in billing.'
+                              : 'Billing uses ${inr(currentPrice!)} per $unitLabel now.',
+                          style: t.textTheme.bodyMedium,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (currentPrice != price)
+                        FilledButton(
+                          onPressed: () => onUsePrice!(price),
+                          child: Text(currentPrice == null ? 'Use ${inr(price)}' : 'Change to ${inr(price)}'),
+                        )
+                      else
+                        const Icon(Icons.check_circle, color: RiekiColors.profit),
+                    ],
+                  ),
+                ),
               const SizedBox(height: 6),
               kv('Achieved margin', '${fixed(marginPctOf(price, fullCost), 2)}%'),
               kv('Achieved markup', '${fixed(markupPctOf(price, fullCost), 2)}%'),
