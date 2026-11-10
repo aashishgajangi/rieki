@@ -432,6 +432,59 @@ class SyncService {
   /// identity (id, role, series letter) and starts with an empty outbox.
   /// [forHelper]: a fresh copy of the main book, so the outbox and sync log
   /// start empty; a restore ([forHelper] false) keeps them.
+  /// Helper: take in the main device's [book] inside the open database, so
+  /// open screens stay where they are and simply refresh. (Swapping the file
+  /// rebuilt the whole app and dropped the person on Home at every sync.)
+  /// This device's identity is kept, with [mainAddress] saved; its outbox
+  /// and sync log are cleared (the main now holds those records). False when
+  /// the book comes from another app version: the caller then swaps the
+  /// file, which upgrades it.
+  Future<bool> takeInPlace(File book, String mainAddress) async {
+    const own = {'this_device', 'outbox', 'sync_log'};
+    Future<int> version(String schema) async =>
+        (await db.customSelect('PRAGMA $schema.user_version').getSingle()).data.values.first as int;
+    Future<List<String>> columns(String schema, String t) async =>
+        (await db.customSelect('PRAGMA $schema.table_info("$t")').get()).map((r) => r.read<String>('name')).toList();
+
+    await db.customStatement('ATTACH DATABASE ? AS book', [book.path]);
+    try {
+      if (await version('book') != await version('main')) return false;
+      final tables = (await db
+              .customSelect("SELECT name FROM book.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+              .get())
+          .map((r) => r.read<String>('name'))
+          .where((t) => !own.contains(t))
+          .toList();
+      final copy = <String, String>{};
+      for (final t in tables) {
+        final mine = await columns('main', t);
+        if (mine.isEmpty) return false;
+        // By name: a table grown by upgrades has its columns in another order.
+        final theirs = (await columns('book', t)).toSet();
+        copy[t] = mine.where(theirs.contains).map((c) => '"$c"').join(', ');
+      }
+      await db.transaction(() async {
+        await db.customStatement('PRAGMA defer_foreign_keys = ON');
+        await db.syncTriggers(helper: false); // the main's rows are not changes of ours
+        for (final t in tables) {
+          await db.customStatement('DELETE FROM main."$t"');
+        }
+        for (final MapEntry(key: t, value: cols) in copy.entries) {
+          await db.customStatement('INSERT INTO main."$t" ($cols) SELECT $cols FROM book."$t"');
+        }
+        await db.delete(db.outbox).go();
+        await db.delete(db.syncLog).go();
+        await (db.update(db.thisDevice)..where((d) => d.id.equals(1)))
+            .write(ThisDeviceCompanion(mainAddress: Value(mainAddress)));
+        await db.syncTriggers(helper: true);
+      });
+      db.markTablesUpdated(db.allTables);
+      return true;
+    } finally {
+      await db.customStatement('DETACH DATABASE book');
+    }
+  }
+
   static Future<void> stampDevice(File book, DeviceRow me, {bool forHelper = true}) async {
     final copy = AppDatabase(NativeDatabase(book));
     try {

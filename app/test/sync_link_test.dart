@@ -147,9 +147,13 @@ void main() {
 
     // Phone bills; sync sends it to the PC and brings the book back.
     await phone.store.salesSvc.post(cashBill(ladoo, 3));
+    final open = phone.store;
     await phone.ctl.syncNow();
     await settle();
     expect(phone.ctl.lastError, isNull);
+    // Taken in place: same open book, so the screens stay where they are.
+    expect(identical(phone.store, open), isTrue);
+    expect(phone.swaps, 0); // joining and syncing never swap the file
     expect(pc.store.sales.single.invoiceNo, 'INV-A/26-27/0001');
     expect(phone.store.sales.single.invoiceNo, 'INV-A/26-27/0001');
     expect(await phone.store.sync.pending(), isEmpty);
@@ -161,6 +165,16 @@ void main() {
     await phone.ctl.syncNow();
     await settle();
     expect(phone.store.sales.map((s) => s.invoiceNo).toSet(), {'INV-A/26-27/0001', 'INV/26-27/0001'});
+    expect(phone.store.inventory.onHand('$ladoo'), di(45));
+    // Changes on the phone after an in-place sync are still sent.
+    await phone.db.saveItem(
+      ItemsCompanion.insert(name: 'Barfi', kind: ItemKind.purchased, stockUnit: 'pcs', tracking: Tracking.none, gstRate: di(5)),
+      const [],
+    );
+    await phone.ctl.syncNow();
+    await settle();
+    expect(pc.store.items.map((i) => i.name), contains('Barfi'));
+    expect(phone.store.items.where((i) => i.name == 'Barfi'), hasLength(1));
 
     // The phone becomes the main device.
     await phone.store.salesSvc.post(cashBill(ladoo, 1));
@@ -214,7 +228,7 @@ void main() {
     dir.deleteSync(recursive: true);
   });
 
-  test('joining syncs once — no endless re-sync loop (screen kept reloading)', () async {
+  test('joining never reloads the app — no endless re-sync loop', () async {
     final dir = Directory.systemTemp.createTempSync('rieki_link_loop');
     final pc = Device('${dir.path}/pc.sqlite');
     final phone = Device('${dir.path}/phone.sqlite');
@@ -231,8 +245,10 @@ void main() {
     await phone.ctl.attach();
     final o = await pc.ctl.newOffer();
     await phone.ctl.join(PairingOffer('127.0.0.1:${pc.ctl.server.port}', o.id, o.secret, o.business), name: 'Phone', safetyCopy: false);
+    final open = phone.store;
     await settle(3000);
-    expect(phone.swaps, 1);
+    expect(phone.swaps, 0);
+    expect(identical(phone.store, open), isTrue); // nothing reloaded the screens
     await pc.close();
     await phone.close();
     dir.deleteSync(recursive: true);

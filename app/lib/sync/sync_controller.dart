@@ -129,8 +129,14 @@ class SyncController extends ChangeNotifier {
         }
         next = me.copyWith(role: DeviceRole.main, mainAddress: '');
       }
-      await swapBook(file, next);
-      swapped = true;
+      // A normal sync loads the main's book into the open one (screens stay
+      // put); a hand-over, or another app version, swaps the file.
+      if (!handover && await s.sync.takeInPlace(file, address)) {
+        await file.delete();
+      } else {
+        await swapBook(file, next);
+        swapped = true;
+      }
       lastSync = DateTime.now();
       lastProblems = reply.problems;
     } catch (e) {
