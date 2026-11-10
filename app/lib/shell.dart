@@ -207,6 +207,9 @@ class _AppShellState extends State<AppShell> {
     return guard(
       Scaffold(
         body: Row(
+          // Pages fill the height and start at the top (a short page in a
+          // SingleChildScrollView was centred vertically).
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             NavigationRail(
               selectedIndex: _index,

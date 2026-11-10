@@ -468,7 +468,7 @@ class _BackupReminder extends StatelessWidget {
             title: Text('Back up your data', style: TextStyle(color: t.colorScheme.onTertiaryContainer)),
             subtitle: Text(
               last == null
-                  ? 'Never backed up. If this phone is lost, your records are lost too.'
+                  ? 'Never backed up. If this device is lost or breaks, your records go with it.'
                   : 'Last backup shared ${fmtDate(last)}. Share a fresh one.',
               style: TextStyle(color: t.colorScheme.onTertiaryContainer),
             ),
