@@ -23,7 +23,7 @@ class _SetupWizardState extends State<SetupWizard> {
   String stateCode = '27';
   final gstin = TextEditingController();
   String? gstinError;
-  bool sample = true;
+  bool sample = false;
   bool saving = false;
 
   @override
@@ -220,7 +220,11 @@ class _SetupWizardState extends State<SetupWizard> {
         controller: name,
         autofocus: true,
         onChanged: (_) => setState(() {}),
-        decoration: const InputDecoration(labelText: 'Business name', hintText: 'e.g. Sai Bakers'),
+        decoration: const InputDecoration(
+          labelText: 'Business name',
+          hintText: 'Your shop, brand or company name',
+          helperText: 'Shown on your bills. You can add the legal name later in Settings.',
+        ),
       ),
       const SizedBox(height: 18),
       Text('What do you do?', style: Theme.of(context).textTheme.titleSmall),
@@ -343,19 +347,19 @@ class _SetupWizardState extends State<SetupWizard> {
     children: [
       if (pack.id == 'food') ...[
         _choice(
-          true,
+          false,
           sample,
-          'Start with a sample bakery',
-          'Maida, sugar, dough and bread recipes — explore, then delete or edit',
-          Icons.auto_awesome_outlined,
+          'Start empty (recommended)',
+          'Rieki guides you step by step: your raw materials, a recipe, stock and your first bill',
+          Icons.inventory_2_outlined,
           (v) => setState(() => sample = v),
         ),
         _choice(
-          false,
+          true,
           sample,
-          'Start empty',
-          'Add your own items and recipes',
-          Icons.inventory_2_outlined,
+          'Explore with a sample bakery first',
+          'Adds example items and recipes (maida, sugar, bread…). Remove them any time: Settings → Remove sample data',
+          Icons.auto_awesome_outlined,
           (v) => setState(() => sample = v),
         ),
       ] else

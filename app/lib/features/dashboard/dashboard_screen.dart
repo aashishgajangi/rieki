@@ -36,11 +36,13 @@ class DashboardScreen extends StatelessWidget {
     void go(String label) => ShellNav.go(context, label);
 
     final products = store.activeItems.where((i) => i.kind != ItemKind.purchased).toList();
+    final bought = store.activeItems.where((i) => i.kind != ItemKind.manufactured).toList();
     final steps = <_Step>[
       _Step(
-        'Add your raw materials',
-        'Maida, ghee, sugar, pouches… with their cost per kg / piece.',
-        store.activeItems.any((i) => i.kind != ItemKind.manufactured),
+        bought.isEmpty ? 'Add your raw materials' : 'Add your raw materials (${bought.length} added)',
+        'Everything you buy: ingredients and packing (pouches, boxes, labels), with cost per kg or piece. '
+            'Add at least 3 to continue.',
+        bought.length >= 3,
         'Add item',
         () => showEditor(context, const ItemEditor()),
       ),
@@ -54,8 +56,9 @@ class DashboardScreen extends StatelessWidget {
       if (pack.production)
         _Step(
           'Create a ${pack.formulaTerm.toLowerCase()}',
-          'Ingredients for one batch → Rieki shows the real cost per kg and per piece.',
-          store.formulas.isNotEmpty,
+          'List every ${pack.inputTerm.replaceAll('ingredients', 'ingredient').replaceAll('components', 'component')} for one '
+              '${pack.runTerm.toLowerCase()}, plus packing, gas and labour — Rieki shows the real cost per piece and per kg.',
+          store.formulas.any((f) => store.linesOf(f.id).length >= 2),
           'Open ${pack.formulaTerm.toLowerCase()}s',
           () => go('${pack.formulaTerm}s'),
         ),

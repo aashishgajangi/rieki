@@ -115,7 +115,8 @@ void main() {
     for (var i = 0; i < 3; i++) {
       await tapText(t, 'Continue');
     }
-    expect(find.text('Start with a sample bakery'), findsOneWidget);
+    expect(find.text('Start empty (recommended)'), findsOneWidget);
+    await tapText(t, 'Explore with a sample bakery first');
     await tapText(t, 'Start using Rieki');
     await settle(t, 2000);
     expect(find.text('Namaste, E2E Bakery'), findsOneWidget);

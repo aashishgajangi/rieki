@@ -87,3 +87,48 @@ Future<void> loadSampleBakery(AppDatabase db) => db.transaction(() async {
     SuppliersCompanion.insert(name: 'Shree Flour Mills', phone: const Value('9800000000'), leadDays: const Value(2)),
   );
 });
+
+
+/// Names the sample bakery adds (items, then its supplier).
+const sampleItemNames = [
+  'Maida', 'Sugar', 'Yeast', 'Salt', 'Refined oil', 'Water', 'Bread pouch', 'Bread dough', 'Bread loaf 400 g',
+];
+const sampleSupplier = 'Shree Flour Mills';
+
+/// True while sample items are still in the book (not removed/archived).
+bool hasSampleData(List<ItemRow> items) =>
+    items.where((i) => !i.archived && sampleItemNames.contains(i.name)).length >= 3;
+
+/// Removes the sample bakery without touching the owner's own work: sample
+/// recipes go unless a batch was recorded with them; sample items are hidden
+/// (archived) unless the owner's own recipes, stock or bills use them; the
+/// sample supplier goes unless it has bills. Returns how many items it hid.
+Future<int> removeSampleData(AppDatabase db) => db.transaction(() async {
+  Future<bool> used(String sql, int id) async =>
+      (await db.customSelect(sql, variables: [Variable.withInt(id)]).get()).isNotEmpty;
+  final items = await (db.select(db.items)..where((i) => i.name.isIn(sampleItemNames))).get();
+  final ids = {for (final i in items) i.id};
+  // Sample recipes (their output is a sample item) without recorded batches.
+  for (final f in await db.select(db.formulas).get()) {
+    if (!ids.contains(f.outputItemId)) continue;
+    if (await used('SELECT 1 FROM production_runs WHERE formula_id = ? LIMIT 1', f.id)) continue;
+    await db.deleteFormula(f.id);
+  }
+  var hidden = 0;
+  for (final i in items) {
+    final keep = await used('SELECT 1 FROM stock_movements WHERE item_id = ? LIMIT 1', i.id) ||
+        await used('SELECT 1 FROM sale_lines WHERE item_id = ? LIMIT 1', i.id) ||
+        await used('SELECT 1 FROM purchase_bill_lines WHERE item_id = ? LIMIT 1', i.id) ||
+        await used('SELECT 1 FROM formula_lines WHERE item_id = ? LIMIT 1', i.id) ||
+        await used('SELECT 1 FROM formulas WHERE output_item_id = ? LIMIT 1', i.id);
+    if (keep) continue;
+    await (db.update(db.items)..where((x) => x.id.equals(i.id))).write(const ItemsCompanion(archived: Value(true)));
+    hidden++;
+  }
+  final sup = await (db.select(db.suppliers)..where((x) => x.name.equals(sampleSupplier))).getSingleOrNull();
+  if (sup != null && !await used('SELECT 1 FROM purchase_bills WHERE supplier_id = ? LIMIT 1', sup.id)) {
+    await (db.delete(db.itemAliases)..where((a) => a.supplierId.equals(sup.id))).go();
+    await (db.delete(db.suppliers)..where((x) => x.id.equals(sup.id))).go();
+  }
+  return hidden;
+});

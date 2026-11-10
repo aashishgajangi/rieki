@@ -6,6 +6,7 @@ import '../../data/db.dart';
 import '../../data/store.dart';
 import '../../widgets/common.dart';
 import 'backup_panel.dart';
+import '../../data/sample_data.dart';
 import 'devices_screen.dart';
 import '../../pro/pro_screen.dart';
 import '../../widgets/decimal_field.dart';
@@ -20,6 +21,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late final store = AppScope.read(context);
   late final BusinessRow b = store.business!;
   late final name = TextEditingController(text: b.name);
+  late final legal = TextEditingController(text: b.legalName);
   late final gstin = TextEditingController(text: b.gstin ?? '');
   late final address = TextEditingController(text: b.address);
   late final phone = TextEditingController(text: b.phone);
@@ -46,7 +48,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   void dispose() {
-    for (final c in [name, gstin, address, phone, email, upi, note]) {
+    for (final c in [name, legal, gstin, address, phone, email, upi, note]) {
       c.dispose();
     }
     super.dispose();
@@ -62,6 +64,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await store.db.saveBusiness(
       BusinessesCompanion(
         name: Value(name.text.trim()),
+        legalName: Value(legal.text.trim() == name.text.trim() ? '' : legal.text.trim()),
         address: Value(address.text.trim()),
         phone: Value(phone.text.trim()),
         email: Value(email.text.trim()),
@@ -107,7 +110,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
               TextField(
                 controller: name,
                 onChanged: (_) => setState(() => saved = false),
-                decoration: const InputDecoration(labelText: 'Business name'),
+                decoration: const InputDecoration(
+                  labelText: 'Business name (shown on your bills)',
+                  helperText: 'The name customers know — your shop or brand name',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: legal,
+                onChanged: (_) => setState(() => saved = false),
+                decoration: const InputDecoration(
+                  labelText: 'Legal name (optional)',
+                  helperText: 'As on your GST registration, if different — printed under the name on bills',
+                ),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -287,6 +302,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DevicesScreen())),
               ),
+              if (hasSampleData(store.items)) ...[
+                section('Sample data'),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.cleaning_services_outlined),
+                  title: const Text('Remove sample data'),
+                  subtitle: const Text('Hides the sample bakery (maida, bread…). Anything you used in your own recipes, stock or bills stays.'),
+                  onTap: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final ok = await showDialog<bool>(
+                      context: context,
+                      builder: (c) => AlertDialog(
+                        title: const Text('Remove the sample bakery?'),
+                        content: const Text('Sample items, recipes and the sample supplier are removed. Your own data is not touched.'),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+                          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Remove')),
+                        ],
+                      ),
+                    );
+                    if (ok != true) return;
+                    final n = await removeSampleData(store.db);
+                    messenger.showSnackBar(SnackBar(content: Text('Sample data removed ($n items)')));
+                  },
+                ),
+              ],
               section('Backup & restore'),
               const BackupPanel(),
               section('Data'),

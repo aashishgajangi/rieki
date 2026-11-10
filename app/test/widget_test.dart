@@ -161,7 +161,9 @@ void main() {
       await tester.tap(find.text('Continue'));
       await tester.pump(const Duration(milliseconds: 400));
     }
-    expect(find.text('Start with a sample bakery'), findsOneWidget);
+    expect(find.text('Start empty (recommended)'), findsOneWidget);
+    await tester.tap(find.text('Explore with a sample bakery first'));
+    await tester.pump();
     await tester.tap(find.text('Start using Rieki'));
     for (var i = 0; i < 10; i++) {
       await settleDb(50);

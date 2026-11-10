@@ -116,6 +116,7 @@ class _RecipeCostingScreenState extends State<RecipeCostingScreen> {
               ),
               const SizedBox(height: 12),
               CapacityNote(formula: f),
+              RecipeCheck(store: store, formula: f),
               const SizedBox(height: 14),
               if (wide)
                 Row(
@@ -375,7 +376,7 @@ class _IngredientsCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           DecimalField(
-            key: ValueKey('q${l.id}'),
+            key: ValueKey('q${l.id}-${l.unit}'),
             value: l.qty,
             allowZero: false,
             width: 72,
@@ -384,7 +385,7 @@ class _IngredientsCard extends StatelessWidget {
           PopupMenuButton<String>(
             tooltip: 'Change unit',
             initialValue: l.unit,
-            onSelected: (v) => db.updateFormulaLine(l.id, FormulaLinesCompanion(unit: Value(v))),
+            onSelected: (v) => changeLineUnit(store, l, v),
             itemBuilder: (_) => [for (final u in units) PopupMenuItem(value: u, child: Text(u))],
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -548,6 +549,7 @@ class _AddLineDialogState extends State<AddLineDialog> {
   ItemRow? item;
   String? unit;
   Rational qty = one;
+  int gen = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -586,13 +588,22 @@ class _AddLineDialogState extends State<AddLineDialog> {
               children: [
                 const Text('Quantity'),
                 const Spacer(),
-                DecimalField(value: qty, allowZero: false, width: 100, onChanged: (v) => qty = v),
+                DecimalField(key: ValueKey('addq$gen'), value: qty, allowZero: false, width: 100, onChanged: (v) => qty = v),
                 const SizedBox(width: 8),
                 DropdownButton<String>(
                   value: unit,
                   hint: const Text('unit'),
                   items: [for (final u in units) DropdownMenuItem(value: u, child: Text(u))],
-                  onChanged: (v) => setState(() => unit = v),
+                  onChanged: (v) => setState(() {
+                    // Keep the same amount in the new unit (1 kg → 1000 g).
+                    if (v != null && unit != null && item != null) {
+                      try {
+                        qty = qty * store.converter(item!.id).factor(Units.parse(unit!), Units.parse(v));
+                        gen++;
+                      } catch (_) {}
+                    }
+                    unit = v;
+                  }),
                 ),
               ],
             ),
@@ -1051,5 +1062,76 @@ class OutputPanel extends StatelessWidget {
       companion = companion.copyWith(outputQty: Value(outQty));
     }
     store.db.updateFormula(f.id, companion);
+  }
+}
+
+/// Changes a recipe line's unit keeping the same amount (1 kg → 1000 g),
+/// using the item's conversions (docs R2).
+Future<void> changeLineUnit(RiekiStore store, FormulaLineRow l, String to) async {
+  if (to == l.unit) return;
+  var qty = l.qty;
+  try {
+    qty = l.qty * store.converter(l.itemId).factor(Units.parse(l.unit), Units.parse(to));
+  } catch (_) {
+    // No conversion known: keep the number, the unit list only offers convertible units.
+  }
+  await store.db.updateFormulaLine(l.id, FormulaLinesCompanion(qty: Value(qty), unit: Value(to)));
+}
+
+/// "Is this recipe complete?" — the cost is only right when everything that
+/// goes into one batch is listed. Hidden once every point is covered.
+class RecipeCheck extends StatelessWidget {
+  final RiekiStore store;
+  final FormulaRow formula;
+  const RecipeCheck({super.key, required this.store, required this.formula});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final lines = store.linesOf(formula.id);
+    final directs = store.directCostsOf(formula.id);
+    final out = store.item(formula.outputItemId);
+    final semi = out != null && store.stockClassOfItem(out) == StockClass.semiFinished;
+    final packing = lines.any((l) {
+      final i = store.item(l.itemId);
+      return i != null && store.stockClassOfItem(i) == StockClass.packing;
+    });
+    final input = store.pack.inputTerm;
+    final checks = [
+      ('Every $input for one ${store.pack.runTerm.toLowerCase()} (${lines.length} added)', lines.length >= 2),
+      if (!semi) ('Packing — pouch, box, label (add them like $input)', packing),
+      ('Gas, electricity and labour — under "Direct costs"', directs.isNotEmpty),
+    ];
+    if (checks.every((c) => c.$2)) return const SizedBox.shrink();
+    return Card(
+      margin: const EdgeInsets.only(top: 12),
+      color: t.colorScheme.secondaryContainer.withValues(alpha: .6),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Make this ${store.pack.formulaTerm.toLowerCase()} complete', style: t.textTheme.titleSmall),
+            const SizedBox(height: 2),
+            Text(
+              'The cost is right only when everything that goes into one ${store.pack.runTerm.toLowerCase()} is here.',
+              style: t.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            for (final (text, done) in checks)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  children: [
+                    Icon(done ? Icons.check_circle : Icons.radio_button_unchecked, size: 18, color: done ? RiekiColors.profit : t.colorScheme.outline),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(text, style: done ? t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant) : t.textTheme.bodyMedium)),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 }

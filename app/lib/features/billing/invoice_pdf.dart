@@ -66,6 +66,8 @@ Future<Uint8List> buildInvoicePdf(RiekiStore store, int saleId, {pw.ThemeData? t
                     b.name,
                     style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, color: money),
                   ),
+                  if (b.legalName.isNotEmpty && b.legalName != b.name)
+                    pw.Text(b.legalName, style: const pw.TextStyle(fontSize: 10)),
                   if (b.address.isNotEmpty) pw.Text(b.address, style: const pw.TextStyle(fontSize: 10)),
                   if (b.phone.isNotEmpty || b.email.isNotEmpty)
                     pw.Text(

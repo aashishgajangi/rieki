@@ -43,6 +43,10 @@ class Businesses extends Table {
   /// Ledger names for the Tally export, as JSON (schema v13). Empty = defaults.
   TextColumn get tallyLedgers => text().withDefault(const Constant(''))();
 
+  /// Legal name as on the GST registration, when the business trades under
+  /// another name (schema v22). Printed under the name on bills. '' = same.
+  TextColumn get legalName => text().withDefault(const Constant(''))();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -705,7 +709,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 21;
+  int get schemaVersion => 22;
 
   /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
   /// add a column only if it is not there yet.
@@ -731,6 +735,9 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
+      }
+      if (from < 22) {
+        await _addColumnIfMissing(m, businesses, businesses.legalName);
       }
       if (from < 21) {
         // The outbox gained a random uid (a column with a non-constant
