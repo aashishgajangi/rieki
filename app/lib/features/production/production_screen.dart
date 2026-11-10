@@ -156,7 +156,9 @@ class _RunEditorState extends State<RunEditor> {
     if (ok != true) return;
     setState(() => posting = true);
     try {
-      await store.production.post(draft!);
+      final d = draft!;
+      await store.production.post(d);
+      if (mounted) await _offerRecount(store, d);
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       setState(() {
@@ -164,6 +166,34 @@ class _RunEditorState extends State<RunEditor> {
         error = _explain(e, store);
       });
     }
+  }
+
+  /// Sold by the piece and this batch made a different count than the
+  /// recipe says (normal the first time): offer to use the real count.
+  Future<void> _offerRecount(RiekiStore store, RunDraft d) async {
+    final f = store.formulas.where((x) => x.id == d.formulaId).firstOrNull;
+    if (f == null || f.outputUnit != 'pcs' || f.outputMode == OutputMode.fromIngredients) return;
+    if (d.outputQty == null || d.batches <= zero) return;
+    final made = d.outputQty! / d.batches;
+    if (made == f.outputQty || made <= zero) return;
+    final name = store.item(f.outputItemId)?.name ?? '';
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Update the recipe?'),
+        content: Text(
+          'The recipe for $name says one ${store.pack.runTerm.toLowerCase()} makes ${qtyText(f.outputQty)} pcs. '
+          'This one made ${qtyText(made)} pcs.\n\n'
+          'Use ${qtyText(made)} pcs from now on? The cost and profit per piece follow the real count; '
+          'packing per piece is adjusted too.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep as it is')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text('Use ${qtyText(made)} pcs')),
+        ],
+      ),
+    );
+    if (yes == true) await store.db.setPiecesPerBatch(f.id, made);
   }
 
   String _explain(Object e, RiekiStore store) => switch (e) {

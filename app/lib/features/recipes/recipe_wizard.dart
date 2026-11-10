@@ -43,6 +43,11 @@ class _RecipeWizardState extends State<RecipeWizard> {
   String sellUnit = 'pcs';
   Rational perBatch = di(20);
   Rational? pieceGrams;
+
+  /// First time making it: the count isn't known yet. Rieki estimates it
+  /// from the ingredients' weight ÷ one piece, and the first recorded batch
+  /// corrects it (Production offers that).
+  bool countKnown = true;
   Rational? productGst;
   final ingredients = <_Line>[_Line()];
   final packing = <_Line>[];
@@ -76,13 +81,26 @@ class _RecipeWizardState extends State<RecipeWizard> {
         if (store.activeItems.any((i) => i.name.toLowerCase() == n.toLowerCase())) {
           return setState(() => error = '"$n" already exists. Use another name, or open it in ${store.pack.formulaTerm}s.');
         }
-        if (pieces && perBatch <= zero) return setState(() => error = 'How many pieces does one $run make?');
+        if (pieces && countKnown && perBatch <= zero) return setState(() => error = 'How many pieces does one $run make?');
+        if (pieces && !countKnown && (pieceGrams == null || pieceGrams! <= zero)) {
+          return setState(() => error = 'Roughly how much does one piece weigh? A guess is fine.');
+        }
         if (productGst == null) return setState(() => error = 'Choose the GST you charge customers on it');
       case 1:
         final ok = ingredients.where((l) => l.ready).toList();
         if (ok.isEmpty) return setState(() => error = 'Add at least one ${store.pack.inputTerm.replaceAll(RegExp(r's$'), '')}');
         if (ingredients.any((l) => !l.ready && l.name.isNotEmpty)) {
           return setState(() => error = 'Finish or remove the line "${ingredients.firstWhere((l) => !l.ready && l.name.isNotEmpty).name}"');
+        }
+        if (pieces && !countKnown) {
+          final e = _estimate();
+          if (e == null) {
+            return setState(() {
+              countKnown = true;
+              error = 'Rieki can\'t weigh these ${store.pack.inputTerm}. Go back one step and type your best guess of pieces.';
+            });
+          }
+          perBatch = e.$2;
         }
       case 2:
         if (packing.any((l) => !l.ready && l.name.isNotEmpty)) {
@@ -93,6 +111,20 @@ class _RecipeWizardState extends State<RecipeWizard> {
         return;
     }
     setState(() => step++);
+  }
+
+  /// (batch grams, estimated whole pieces) from the ready ingredient lines,
+  /// or null when none of them has a weight.
+  (Rational, Rational)? _estimate() {
+    if (pieceGrams == null || pieceGrams! <= zero) return null;
+    var grams = zero;
+    for (final l in ingredients.where((l) => l.ready)) {
+      final conv = l.item != null ? store.converter(l.item!.id) : UnitConverter(Units.parse(l.newUnit));
+      grams += gramsOf(l.qty, Units.parse(l.unit), conv) ?? zero;
+    }
+    if (grams <= zero) return null;
+    final n = Rational(piecesFrom(grams, pieceGrams!).whole);
+    return (grams, n < one ? one : n);
   }
 
   Future<int> _itemFor(_Line l, {required bool isPacking}) async {
@@ -301,19 +333,55 @@ class _RecipeWizardState extends State<RecipeWizard> {
       ),
       const SizedBox(height: 20),
       if (pieces) ...[
-        Row(
+        Text('Do you know how many pieces one $run makes?', style: t.textTheme.titleSmall),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
           children: [
-            Expanded(child: Text('How many pieces does one $run make?', style: t.textTheme.titleSmall)),
-            DecimalField(value: perBatch, allowZero: false, width: 100, onChanged: (v) => perBatch = v),
+            ChoiceChip(label: const Text('Yes, I know'), selected: countKnown, onSelected: (_) => setState(() => countKnown = true)),
+            ChoiceChip(label: const Text('Not sure yet'), selected: !countKnown, onSelected: (_) => setState(() => countKnown = false)),
           ],
         ),
-        const SizedBox(height: 4),
-        Text('For example ${s.pack.runExample}.', style: t.textTheme.bodySmall),
+        const SizedBox(height: 12),
+        if (countKnown) ...[
+          Row(
+            children: [
+              Expanded(child: Text('Pieces in one $run', style: t.textTheme.bodyMedium)),
+              DecimalField(value: perBatch, allowZero: false, width: 100, onChanged: (v) => perBatch = v),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text('For example ${s.pack.runExample}.', style: t.textTheme.bodySmall),
+        ] else
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: t.colorScheme.secondaryContainer.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(10)),
+            child: Text(
+              'No problem — that is normal the first time.\n'
+              '1. Tell Rieki roughly what one piece weighs (below).\n'
+              '2. Rieki works out the pieces from the weight of your ${s.pack.inputTerm}.\n'
+              '3. After your first $run, count the pieces when you record it in Production — Rieki corrects the $term for you.',
+              style: t.textTheme.bodyMedium,
+            ),
+          ),
         const SizedBox(height: 16),
         Row(
           children: [
-            Expanded(child: Text('Weight of one piece (optional)\nThen Rieki also shows cost and profit per kg', style: t.textTheme.bodyMedium)),
-            DecimalField.optional(value: pieceGrams, suffix: 'g', hint: 'e.g. 50', width: 110, onOptionalChanged: (v) => pieceGrams = v),
+            Expanded(
+              child: Text(
+                countKnown
+                    ? 'Weight of one piece (optional)\nThen Rieki also shows cost and profit per kg'
+                    : 'About how much does one piece weigh?\nA guess is fine — e.g. a ladoo ≈ 30 g',
+                style: t.textTheme.bodyMedium,
+              ),
+            ),
+            DecimalField.optional(
+              value: pieceGrams,
+              suffix: 'g',
+              hint: 'e.g. 50',
+              width: 110,
+              onOptionalChanged: (v) => setState(() => pieceGrams = v),
+            ),
           ],
         ),
       ] else
@@ -352,6 +420,20 @@ class _RecipeWizardState extends State<RecipeWizard> {
               gen++;
             }),
           ),
+        if (!packingStep && pieces && !countKnown)
+          Builder(builder: (_) {
+            final e = _estimate();
+            return Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 4),
+              child: Text(
+                e == null
+                    ? 'Rieki will estimate the pieces once these have a weight (kg or g).'
+                    : 'About ${qtyText(e.$2)} pieces of ${qtyText(pieceGrams!)} g from ${qtyText(e.$1 / di(1000))} kg of ${s.pack.inputTerm} '
+                        '(some weight is lost in cooking — count after your first $run).',
+                style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.primary),
+              ),
+            );
+          }),
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton.icon(

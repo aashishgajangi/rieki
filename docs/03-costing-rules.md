@@ -101,6 +101,12 @@ Total **₹827.72**, per loaf **₹20.6931**.
   (besan is sold at ≤ 8–11% moisture); add handling loss. Besan ladoo ≈ 96–98%;
   start at 97% and replace with a weighed batch.
 - Output in pieces without a piece weight is an error — never guessed.
+- **Count not known yet (first batch)**: the recipe guide asks for the rough
+  weight of one piece and estimates pieces per batch = ⌊ingredient weight g ÷
+  piece g⌋ (at least 1). It is a starting estimate, shown as such. When a
+  production run of a piece recipe records a different count per batch, the
+  app offers to use it: output qty becomes the real count and packing lines
+  (stock class packing) scale by new ÷ old, so per-piece packing stays per piece.
 - A missing cost (empty) is an error; a cost of ₹0 (e.g. water) is allowed.
 
 Golden F3 — **Besan ladoo (owner's recipe, please verify)**: besan 1 kg @ ₹120,

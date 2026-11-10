@@ -770,7 +770,7 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'For example ${store.pack.runExample}. Not sure? Leave 1 and change it later.',
+                  'For example ${store.pack.runExample}. Not sure? Put your best guess — when you record your first batch in Production, Rieki offers to correct it.',
                   style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
                 ),
               ],

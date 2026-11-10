@@ -1028,6 +1028,19 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> deleteFormula(int id) => (delete(formulas)..where((x) => x.id.equals(id))).go();
 
+  /// The first batches teach the real count: one batch makes [pieces] from
+  /// now on. Packing scales with it (a box per piece stays a box per piece).
+  Future<void> setPiecesPerBatch(int formulaId, Rational pieces) => transaction(() async {
+    final f = await (select(formulas)..where((x) => x.id.equals(formulaId))).getSingle();
+    if (pieces <= zero || f.outputQty <= zero || pieces == f.outputQty) return;
+    final ratio = pieces / f.outputQty;
+    final packing = (await select(items).get()).where((i) => i.stockClass == StockClass.packing).map((i) => i.id).toSet();
+    for (final l in await (select(formulaLines)..where((x) => x.formulaId.equals(formulaId))).get()) {
+      if (packing.contains(l.itemId)) await updateFormulaLine(l.id, FormulaLinesCompanion(qty: Value(l.qty * ratio)));
+    }
+    await updateFormula(formulaId, FormulasCompanion(outputQty: Value(pieces)));
+  });
+
   Future<int> _nextOrder(
     TableInfo t,
     GeneratedColumn<int> formulaCol,
