@@ -525,6 +525,7 @@ Map<String, Object?> purchaseDraftToJson(PurchaseDraft d) => {
   'date': d.date.toIso8601String(),
   'billDiscount': rs(d.billDiscount),
   'notes': d.notes,
+  'gstBill': d.gstBill,
   'charges': [for (final (n, a) in d.charges) [n, rs(a)]],
   'eInvoice': d.eInvoice == null ? null : {'irn': d.eInvoice!.irn, 'total': rs(d.eInvoice!.totalValue)},
   'paid': d.paid == null ? null : {for (final e in d.paid!.entries) e.key.name: rs(e.value)},
@@ -559,7 +560,8 @@ PurchaseDraft purchaseDraftFromJson(Map<String, Object?> j) {
     ..billNo = j['billNo'] as String? ?? ''
     ..date = DateTime.parse(j['date'] as String)
     ..billDiscount = r(j['billDiscount']) ?? zero
-    ..notes = j['notes'] as String? ?? '';
+    ..notes = j['notes'] as String? ?? ''
+    ..gstBill = j['gstBill'] as bool? ?? true;
   for (final c in (j['charges'] as List).cast<List>()) {
     d.charges.add((c[0] as String, r(c[1])!));
   }

@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:rieki_core/rieki_core.dart';
 
 import '../../data/store.dart';
+import '../../data/reports_service.dart' show Period;
+import '../../export/accounts_export.dart';
+import '../../data/db.dart' show CountersCompanion;
 import '../../shell.dart' show ShellNav;
 import '../../theme.dart';
 import '../../widgets/common.dart';
@@ -22,7 +25,11 @@ class _Step {
   final bool done;
   final String action;
   final VoidCallback onTap;
-  const _Step(this.title, this.why, this.done, this.action, this.onTap);
+
+  /// Skipped by the owner ("not for me / later") — counts as done.
+  final bool skipped;
+  final VoidCallback? onSkip;
+  const _Step(this.title, this.why, this.done, this.action, this.onTap, {this.skipped = false, this.onSkip});
 }
 
 /// Home: what to do next, quick actions, and today's numbers.
@@ -100,6 +107,22 @@ class DashboardScreen extends StatelessWidget {
         () => go('Billing'),
       ),
     ];
+    // Any step can be skipped — real life isn't always 100% (owner, 2026-11-10).
+    String key(_Step s) => 'skip:${s.title.replaceAll(RegExp(r' \(.*\)$'), '')}';
+    bool isSkipped(_Step s) => store.counters.any((c) => c.key == key(s));
+    for (var i = 0; i < steps.length; i++) {
+      final s = steps[i];
+      final sk = !s.done && isSkipped(s);
+      steps[i] = _Step(
+        s.title,
+        s.why,
+        s.done || sk,
+        s.action,
+        s.onTap,
+        skipped: sk,
+        onSkip: s.done ? null : () => store.db.into(store.db.counters).insertOnConflictUpdate(CountersCompanion.insert(key: key(s), value: 1)),
+      );
+    }
     final doneCount = steps.where((s) => s.done).length;
     final allDone = doneCount == steps.length;
 
@@ -197,6 +220,7 @@ class DashboardScreen extends StatelessWidget {
           const SizedBox(height: 18),
           if (!allDone) ...[_Checklist(steps: steps, done: doneCount), const SizedBox(height: 18)],
           today,
+          if (store.business?.gstScheme == GstScheme.regular) _GstMoneyCard(store: store),
           if (store.purchaseBills.isNotEmpty || store.sales.isNotEmpty) ...[
             const SizedBox(height: 18),
             _BackupReminder(onTap: () => go('Settings')),
@@ -324,6 +348,16 @@ class _Checklist extends StatelessWidget {
                             ),
                           ),
                           if (!s.done) Text(s.why, style: t.textTheme.bodySmall),
+                          if (s.skipped) Text('Skipped — you can still do it any time', style: t.textTheme.bodySmall),
+                          if (!s.done && s.onSkip != null)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton(
+                                style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+                                onPressed: s.onSkip,
+                                child: const Text('Skip for now'),
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -433,6 +467,64 @@ class _BackupReminder extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Regular GST: how much GST money is with the government this month, and
+/// what is left to pay — so purchase GST doesn't feel like money lost.
+class _GstMoneyCard extends StatelessWidget {
+  final RiekiStore store;
+  const _GstMoneyCard({required this.store});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final now = DateTime.now();
+    final period = Period.exportPresets(now).first; // this month
+    final x = AccountsExport(store, period);
+    final g = GstPosition(x.outward.tax, x.inward.itc);
+    if (g.output == zero && g.credit == zero) return const SizedBox.shrink();
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final due = DateTime(now.year, now.month + 1, 20);
+    final dueText = '20 ${months[due.month - 1]}';
+    Widget row(String k, String v, {bool bold = false, Color? c}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Expanded(child: Text(k, style: bold ? t.textTheme.titleSmall : t.textTheme.bodyMedium)),
+          Text(v, style: tabular.copyWith(fontWeight: bold ? FontWeight.w700 : FontWeight.w500, color: c)),
+        ],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 18),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('GST money · ${period.label}', style: t.textTheme.titleMedium),
+              const SizedBox(height: 8),
+              row('GST collected on your sales', inr(g.output)),
+              row('GST credit from purchase bills', '− ${inr(g.credit)}', c: RiekiColors.profit),
+              const Divider(height: 18),
+              if (g.carryForward > zero)
+                row('Nothing to pay — credit carries forward', inr(g.carryForward), bold: true, c: RiekiColors.profit)
+              else
+                row('About to pay by $dueText', inr(g.payable), bold: true),
+              const SizedBox(height: 6),
+              Text(
+                'The GST on your purchase bills is not lost: it comes back by reducing the GST you pay on sales '
+                '(by $dueText for monthly filers). Purchases without a GST bill give no credit. '
+                'Your CA files the actual return.',
+                style: t.textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -173,6 +173,10 @@ class PurchaseBills extends Table {
   /// From a scanned e-invoice QR (schema v5).
   TextColumn get irn => text().nullable()();
   TextColumn get eInvoiceTotal => text().map(_r).nullable()();
+
+  /// False: bought without a GST bill (schema v23) — no GST, no credit,
+  /// the amount paid is the cost.
+  BoolColumn get gstBill => boolean().withDefault(const Constant(true))();
 }
 
 @DataClassName('PurchaseLineRow')
@@ -709,7 +713,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 22;
+  int get schemaVersion => 23;
 
   /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
   /// add a column only if it is not there yet.
@@ -735,6 +739,9 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
+      }
+      if (from < 23) {
+        await _addColumnIfMissing(m, purchaseBills, purchaseBills.gstBill);
       }
       if (from < 22) {
         await _addColumnIfMissing(m, businesses, businesses.legalName);

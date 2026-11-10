@@ -129,6 +129,30 @@ class PurchaseEditor extends StatefulWidget {
 }
 
 class _PurchaseEditorState extends State<PurchaseEditor> {
+  /// GST bill ↔ no GST bill. The first time "No GST bill" is chosen, a short
+  /// guide explains what it means (can be skipped for good).
+  Future<void> _setGstBill(RiekiStore store, bool gstBill) async {
+    if (!gstBill) {
+      final seen = await (store.db.select(store.db.counters)..where((c) => c.key.equals('tip:nogstbill'))).getSingleOrNull();
+      if (seen == null && mounted) {
+        final go = await showNoGstBillGuide(context, store);
+        if (go != true || !mounted) return;
+      }
+    }
+    setState(() {
+      if (gstBill) {
+        draft.gstBill = true;
+        for (final l in draft.lines) {
+          final it = l.itemId == null ? null : store.item(l.itemId!);
+          if (it != null) l.gstRate = it.gstRate;
+          l.itcEligible = true;
+        }
+      } else {
+        noGstBill(draft);
+      }
+    });
+  }
+
   late final PurchaseDraft draft = widget.initial ?? PurchaseDraft();
   late final billNo = TextEditingController(text: draft.billNo);
 
@@ -757,11 +781,22 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
                     inter ? 'Inter-state · IGST' : 'Same state · CGST+SGST',
                     color: inter ? Colors.indigo : Colors.teal,
                   ),
-                  Pill(switch (scheme) {
-                    GstScheme.regular => 'Regular GST: purchase GST is claimed back, not in cost',
-                    GstScheme.composition => 'Composition: purchase GST is added to cost',
-                    GstScheme.unregistered => 'Unregistered: purchase GST is added to cost',
-                  }, color: t.colorScheme.outline),
+                  SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(value: true, label: Text('GST bill'), icon: Icon(Icons.receipt_long_outlined)),
+                      ButtonSegment(value: false, label: Text('No GST bill'), icon: Icon(Icons.money_off_outlined)),
+                    ],
+                    selected: {draft.gstBill},
+                    onSelectionChanged: (v) => _setGstBill(store, v.first),
+                  ),
+                  if (draft.gstBill)
+                    Pill(switch (scheme) {
+                      GstScheme.regular => 'Regular GST: purchase GST comes back as credit, not in cost',
+                      GstScheme.composition => 'Composition: purchase GST is added to cost',
+                      GstScheme.unregistered => 'Unregistered: purchase GST is added to cost',
+                    }, color: t.colorScheme.outline)
+                  else
+                    Pill('No GST bill: what you pay is the cost — no GST credit', color: t.colorScheme.outline),
                 ],
               ),
             ),
@@ -787,6 +822,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: _LineCard(
+                gstBill: draft.gstBill,
                 key: ValueKey(_key(l)),
                 line: l,
                 store: store,
@@ -881,6 +917,9 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
 
 class _LineCard extends StatelessWidget {
   final PurchaseLineDraft line;
+
+  /// False: no GST bill — GST fields are hidden.
+  final bool gstBill;
   final RiekiStore store;
   final List<ItemRow> items;
   final DateTime billDate;
@@ -890,6 +929,7 @@ class _LineCard extends StatelessWidget {
 
   const _LineCard({
     super.key,
+    this.gstBill = true,
     required this.line,
     required this.store,
     required this.items,
@@ -952,7 +992,7 @@ class _LineCard extends StatelessWidget {
                       }
                       l.itemId = id;
                       l.unit = it.stockUnit;
-                      l.gstRate = it.gstRate;
+                      l.gstRate = gstBill ? it.gstRate : zero;
                       if (it.expiryTracked && it.shelfLifeDays != null && l.expiry == null) {
                         l.expiry = billDate.add(Duration(days: it.shelfLifeDays!));
                       }
@@ -1042,7 +1082,7 @@ class _LineCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  FilterChip(
+                  if (gstBill) FilterChip(
                     label: const Text('Rate incl. GST'),
                     selected: l.rateIncludesTax,
                     onSelected: (v) {
@@ -1050,7 +1090,7 @@ class _LineCard extends StatelessWidget {
                       onChanged();
                     },
                   ),
-                  Row(
+                  if (gstBill) Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Text('GST '),
@@ -1265,7 +1305,10 @@ class BillDetail extends StatelessWidget {
             children: [
               Pill(fmtDate(b.billDate)),
               if (b.billNo.isNotEmpty) Pill('Bill ${b.billNo}', color: t.colorScheme.tertiary),
-              Pill(b.interState ? 'IGST' : 'CGST+SGST', color: t.colorScheme.outline),
+              if (b.gstBill)
+                Pill(b.interState ? 'IGST' : 'CGST+SGST', color: t.colorScheme.outline)
+              else
+                Pill('No GST bill', color: t.colorScheme.outline),
               if (b.reversed) Pill('Reversed', color: t.colorScheme.error),
             ],
           ),
@@ -1541,4 +1584,69 @@ class _BillFigures extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Plain-language guide: buying without a GST bill. Returns true to go on.
+Future<bool?> showNoGstBillGuide(BuildContext context, RiekiStore store) {
+  final regular = store.business?.gstScheme == GstScheme.regular;
+  var dontShow = false;
+  return showDialog<bool>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, set) => AlertDialog(
+        title: const Text('Buying without a GST bill'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Rieki records it as it happened: no GST on the lines, and what you paid is the cost.'),
+              const SizedBox(height: 12),
+              if (regular) ...[
+                const Text('You are a regular GST business:', style: TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
+                const Text(
+                  '• With a GST bill, the GST you pay comes back as credit when you file your return (by the 20th of next '
+                  'month for monthly filers). Example: ghee ₹500 + ₹25 GST — the ₹25 is subtracted from the GST you pay on '
+                  'your sales, so your real cost is still ₹500.\n'
+                  '• Without a bill you get no credit and have no proof of the purchase for your accounts.\n'
+                  '• Big order and short of cash? The credit is only held for a few weeks — Home shows how much GST '
+                  'money is waiting to come back.',
+                ),
+              ] else
+                const Text(
+                  'You are not claiming GST credit (composition / not registered), so GST on a bill is a real cost for you. '
+                  'Keeping bills still gives you proof of purchase for your accounts.',
+                ),
+              const SizedBox(height: 12),
+              const Text(
+                'When a supplier sells without a bill, their GST is their responsibility. Not sure what suits your '
+                'business? Ask your CA.',
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: dontShow,
+                onChanged: (v) => set(() => dontShow = v ?? false),
+                title: const Text("Don't show this again"),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep GST bill')),
+          FilledButton(
+            onPressed: () async {
+              if (dontShow) {
+                await store.db.into(store.db.counters).insertOnConflictUpdate(
+                  CountersCompanion.insert(key: 'tip:nogstbill', value: 1),
+                );
+              }
+              if (c.mounted) Navigator.pop(c, true);
+            },
+            child: const Text('No GST bill'),
+          ),
+        ],
+      ),
+    ),
+  );
 }

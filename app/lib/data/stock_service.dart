@@ -62,6 +62,10 @@ class PurchaseDraft {
   /// The bill this draft was read from (PDF or photo), with its checks.
   ReadBill? readBill;
 
+  /// False: bought without a GST bill — every line has no GST and no credit,
+  /// and what was paid is the cost.
+  bool gstBill = true;
+
   /// Paid at purchase time by mode. Null = paid in full by cash (default).
   /// Empty map = everything on credit (needs a supplier).
   Map<PayMode, Rational>? paid;
@@ -253,7 +257,8 @@ class StockService {
       ..billNo = b.billNo
       ..date = b.billDate
       ..billDiscount = b.billDiscount
-      ..notes = b.notes;
+      ..notes = b.notes
+      ..gstBill = b.gstBill;
     d.lines.clear();
     final lines = store.purchaseLines.where((l) => l.billId == billId).toList()..sort((a, b) => a.id.compareTo(b.id));
     for (final l in lines) {
@@ -284,6 +289,7 @@ class StockService {
   }
 
   Future<int> _post(PurchaseDraft d, {int? replaceId, String reason = ''}) async {
+    if (!d.gstBill) noGstBill(d);
     final complete = d.lines.where((l) => l.itemId != null).toList();
     if (complete.isEmpty) throw ArgumentError('Add at least one item');
     for (final l in complete) {
@@ -373,6 +379,7 @@ class StockService {
           billNo: Value(d.billNo.trim()),
           billDate: Value(d.date),
           gstScheme: Value(store.business?.gstScheme ?? GstScheme.regular),
+          gstBill: Value(d.gstBill),
           interState: Value(isInterStateSupplier(d.supplierId)),
           billDiscount: Value(d.billDiscount),
           taxable: Value(result.totalTaxable),
@@ -400,6 +407,7 @@ class StockService {
                 billNo: Value(d.billNo.trim()),
                 billDate: d.date,
                 gstScheme: store.business?.gstScheme ?? GstScheme.regular,
+                gstBill: Value(d.gstBill),
                 interState: Value(isInterStateSupplier(d.supplierId)),
                 billDiscount: Value(d.billDiscount),
                 taxable: result.totalTaxable,
@@ -634,4 +642,15 @@ class OpeningLine {
   DateTime? expiry;
   String batchNo = '';
   OpeningLine(this.itemId);
+}
+
+/// A purchase without a GST bill: no GST on any line, nothing to claim.
+void noGstBill(PurchaseDraft d) {
+  d.gstBill = false;
+  for (final l in d.lines) {
+    l
+      ..gstRate = zero
+      ..itcEligible = false
+      ..rateIncludesTax = false;
+  }
 }

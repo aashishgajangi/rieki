@@ -6674,6 +6674,21 @@ class $PurchaseBillsTable extends PurchaseBills
         type: DriftSqlType.string,
         requiredDuringInsert: false,
       ).withConverter<Rational?>($PurchaseBillsTable.$convertereInvoiceTotaln);
+  static const VerificationMeta _gstBillMeta = const VerificationMeta(
+    'gstBill',
+  );
+  @override
+  late final GeneratedColumn<bool> gstBill = GeneratedColumn<bool>(
+    'gst_bill',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("gst_bill" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -6692,6 +6707,7 @@ class $PurchaseBillsTable extends PurchaseBills
     createdAt,
     irn,
     eInvoiceTotal,
+    gstBill,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -6756,6 +6772,12 @@ class $PurchaseBillsTable extends PurchaseBills
       context.handle(
         _irnMeta,
         irn.isAcceptableOrUnknown(data['irn']!, _irnMeta),
+      );
+    }
+    if (data.containsKey('gst_bill')) {
+      context.handle(
+        _gstBillMeta,
+        gstBill.isAcceptableOrUnknown(data['gst_bill']!, _gstBillMeta),
       );
     }
     return context;
@@ -6845,6 +6867,10 @@ class $PurchaseBillsTable extends PurchaseBills
           data['${effectivePrefix}e_invoice_total'],
         ),
       ),
+      gstBill: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}gst_bill'],
+      )!,
     );
   }
 
@@ -6886,6 +6912,10 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
   /// From a scanned e-invoice QR (schema v5).
   final String? irn;
   final Rational? eInvoiceTotal;
+
+  /// False: bought without a GST bill (schema v23) — no GST, no credit,
+  /// the amount paid is the cost.
+  final bool gstBill;
   const PurchaseBillRow({
     required this.id,
     this.supplierId,
@@ -6903,6 +6933,7 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
     required this.createdAt,
     this.irn,
     this.eInvoiceTotal,
+    required this.gstBill,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -6955,6 +6986,7 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
         $PurchaseBillsTable.$convertereInvoiceTotaln.toSql(eInvoiceTotal),
       );
     }
+    map['gst_bill'] = Variable<bool>(gstBill);
     return map;
   }
 
@@ -6980,6 +7012,7 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
       eInvoiceTotal: eInvoiceTotal == null && nullToAbsent
           ? const Value.absent()
           : Value(eInvoiceTotal),
+      gstBill: Value(gstBill),
     );
   }
 
@@ -7007,6 +7040,7 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       irn: serializer.fromJson<String?>(json['irn']),
       eInvoiceTotal: serializer.fromJson<Rational?>(json['eInvoiceTotal']),
+      gstBill: serializer.fromJson<bool>(json['gstBill']),
     );
   }
   @override
@@ -7031,6 +7065,7 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'irn': serializer.toJson<String?>(irn),
       'eInvoiceTotal': serializer.toJson<Rational?>(eInvoiceTotal),
+      'gstBill': serializer.toJson<bool>(gstBill),
     };
   }
 
@@ -7051,6 +7086,7 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
     DateTime? createdAt,
     Value<String?> irn = const Value.absent(),
     Value<Rational?> eInvoiceTotal = const Value.absent(),
+    bool? gstBill,
   }) => PurchaseBillRow(
     id: id ?? this.id,
     supplierId: supplierId.present ? supplierId.value : this.supplierId,
@@ -7070,6 +7106,7 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
     eInvoiceTotal: eInvoiceTotal.present
         ? eInvoiceTotal.value
         : this.eInvoiceTotal,
+    gstBill: gstBill ?? this.gstBill,
   );
   PurchaseBillRow copyWithCompanion(PurchaseBillsCompanion data) {
     return PurchaseBillRow(
@@ -7097,6 +7134,7 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
       eInvoiceTotal: data.eInvoiceTotal.present
           ? data.eInvoiceTotal.value
           : this.eInvoiceTotal,
+      gstBill: data.gstBill.present ? data.gstBill.value : this.gstBill,
     );
   }
 
@@ -7118,7 +7156,8 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
           ..write('reversed: $reversed, ')
           ..write('createdAt: $createdAt, ')
           ..write('irn: $irn, ')
-          ..write('eInvoiceTotal: $eInvoiceTotal')
+          ..write('eInvoiceTotal: $eInvoiceTotal, ')
+          ..write('gstBill: $gstBill')
           ..write(')'))
         .toString();
   }
@@ -7141,6 +7180,7 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
     createdAt,
     irn,
     eInvoiceTotal,
+    gstBill,
   );
   @override
   bool operator ==(Object other) =>
@@ -7161,7 +7201,8 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
           other.reversed == this.reversed &&
           other.createdAt == this.createdAt &&
           other.irn == this.irn &&
-          other.eInvoiceTotal == this.eInvoiceTotal);
+          other.eInvoiceTotal == this.eInvoiceTotal &&
+          other.gstBill == this.gstBill);
 }
 
 class PurchaseBillsCompanion extends UpdateCompanion<PurchaseBillRow> {
@@ -7181,6 +7222,7 @@ class PurchaseBillsCompanion extends UpdateCompanion<PurchaseBillRow> {
   final Value<DateTime> createdAt;
   final Value<String?> irn;
   final Value<Rational?> eInvoiceTotal;
+  final Value<bool> gstBill;
   const PurchaseBillsCompanion({
     this.id = const Value.absent(),
     this.supplierId = const Value.absent(),
@@ -7198,6 +7240,7 @@ class PurchaseBillsCompanion extends UpdateCompanion<PurchaseBillRow> {
     this.createdAt = const Value.absent(),
     this.irn = const Value.absent(),
     this.eInvoiceTotal = const Value.absent(),
+    this.gstBill = const Value.absent(),
   });
   PurchaseBillsCompanion.insert({
     this.id = const Value.absent(),
@@ -7216,6 +7259,7 @@ class PurchaseBillsCompanion extends UpdateCompanion<PurchaseBillRow> {
     this.createdAt = const Value.absent(),
     this.irn = const Value.absent(),
     this.eInvoiceTotal = const Value.absent(),
+    this.gstBill = const Value.absent(),
   }) : billDate = Value(billDate),
        gstScheme = Value(gstScheme),
        taxable = Value(taxable),
@@ -7239,6 +7283,7 @@ class PurchaseBillsCompanion extends UpdateCompanion<PurchaseBillRow> {
     Expression<DateTime>? createdAt,
     Expression<String>? irn,
     Expression<String>? eInvoiceTotal,
+    Expression<bool>? gstBill,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -7257,6 +7302,7 @@ class PurchaseBillsCompanion extends UpdateCompanion<PurchaseBillRow> {
       if (createdAt != null) 'created_at': createdAt,
       if (irn != null) 'irn': irn,
       if (eInvoiceTotal != null) 'e_invoice_total': eInvoiceTotal,
+      if (gstBill != null) 'gst_bill': gstBill,
     });
   }
 
@@ -7277,6 +7323,7 @@ class PurchaseBillsCompanion extends UpdateCompanion<PurchaseBillRow> {
     Value<DateTime>? createdAt,
     Value<String?>? irn,
     Value<Rational?>? eInvoiceTotal,
+    Value<bool>? gstBill,
   }) {
     return PurchaseBillsCompanion(
       id: id ?? this.id,
@@ -7295,6 +7342,7 @@ class PurchaseBillsCompanion extends UpdateCompanion<PurchaseBillRow> {
       createdAt: createdAt ?? this.createdAt,
       irn: irn ?? this.irn,
       eInvoiceTotal: eInvoiceTotal ?? this.eInvoiceTotal,
+      gstBill: gstBill ?? this.gstBill,
     );
   }
 
@@ -7363,6 +7411,9 @@ class PurchaseBillsCompanion extends UpdateCompanion<PurchaseBillRow> {
         $PurchaseBillsTable.$convertereInvoiceTotaln.toSql(eInvoiceTotal.value),
       );
     }
+    if (gstBill.present) {
+      map['gst_bill'] = Variable<bool>(gstBill.value);
+    }
     return map;
   }
 
@@ -7384,7 +7435,8 @@ class PurchaseBillsCompanion extends UpdateCompanion<PurchaseBillRow> {
           ..write('reversed: $reversed, ')
           ..write('createdAt: $createdAt, ')
           ..write('irn: $irn, ')
-          ..write('eInvoiceTotal: $eInvoiceTotal')
+          ..write('eInvoiceTotal: $eInvoiceTotal, ')
+          ..write('gstBill: $gstBill')
           ..write(')'))
         .toString();
   }
@@ -24996,6 +25048,7 @@ typedef $$PurchaseBillsTableCreateCompanionBuilder =
       Value<DateTime> createdAt,
       Value<String?> irn,
       Value<Rational?> eInvoiceTotal,
+      Value<bool> gstBill,
     });
 typedef $$PurchaseBillsTableUpdateCompanionBuilder =
     PurchaseBillsCompanion Function({
@@ -25015,6 +25068,7 @@ typedef $$PurchaseBillsTableUpdateCompanionBuilder =
       Value<DateTime> createdAt,
       Value<String?> irn,
       Value<Rational?> eInvoiceTotal,
+      Value<bool> gstBill,
     });
 
 final class $$PurchaseBillsTableReferences
@@ -25212,6 +25266,11 @@ class $$PurchaseBillsTableFilterComposer
   get eInvoiceTotal => $composableBuilder(
     column: $table.eInvoiceTotal,
     builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<bool> get gstBill => $composableBuilder(
+    column: $table.gstBill,
+    builder: (column) => ColumnFilters(column),
   );
 
   $$SuppliersTableFilterComposer get supplierId {
@@ -25422,6 +25481,11 @@ class $$PurchaseBillsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get gstBill => $composableBuilder(
+    column: $table.gstBill,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SuppliersTableOrderingComposer get supplierId {
     final $$SuppliersTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -25507,6 +25571,9 @@ class $$PurchaseBillsTableAnnotationComposer
         column: $table.eInvoiceTotal,
         builder: (column) => column,
       );
+
+  GeneratedColumn<bool> get gstBill =>
+      $composableBuilder(column: $table.gstBill, builder: (column) => column);
 
   $$SuppliersTableAnnotationComposer get supplierId {
     final $$SuppliersTableAnnotationComposer composer = $composerBuilder(
@@ -25683,6 +25750,7 @@ class $$PurchaseBillsTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<String?> irn = const Value.absent(),
                 Value<Rational?> eInvoiceTotal = const Value.absent(),
+                Value<bool> gstBill = const Value.absent(),
               }) => PurchaseBillsCompanion(
                 id: id,
                 supplierId: supplierId,
@@ -25700,6 +25768,7 @@ class $$PurchaseBillsTableTableManager
                 createdAt: createdAt,
                 irn: irn,
                 eInvoiceTotal: eInvoiceTotal,
+                gstBill: gstBill,
               ),
           createCompanionCallback:
               ({
@@ -25719,6 +25788,7 @@ class $$PurchaseBillsTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<String?> irn = const Value.absent(),
                 Value<Rational?> eInvoiceTotal = const Value.absent(),
+                Value<bool> gstBill = const Value.absent(),
               }) => PurchaseBillsCompanion.insert(
                 id: id,
                 supplierId: supplierId,
@@ -25736,6 +25806,7 @@ class $$PurchaseBillsTableTableManager
                 createdAt: createdAt,
                 irn: irn,
                 eInvoiceTotal: eInvoiceTotal,
+                gstBill: gstBill,
               ),
           withReferenceMapper: (p0) => p0
               .map(

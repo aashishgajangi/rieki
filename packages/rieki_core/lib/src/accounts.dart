@@ -205,3 +205,16 @@ Map<Rational, Rational> claimableByRate(Iterable<(Rational rate, Rational gst)> 
   }
   return {for (final e in m.entries) e.key: roundMoney(e.value)};
 }
+
+/// A regular GST business's position for a period: GST collected on sales
+/// ([output]) less the input tax credit from purchases ([credit]). What is
+/// left is paid with the return; extra credit is not lost — it carries
+/// forward to the next return.
+class GstPosition {
+  final Rational output;
+  final Rational credit;
+  const GstPosition(this.output, this.credit);
+
+  Rational get payable => output > credit ? output - credit : zero;
+  Rational get carryForward => credit > output ? credit - output : zero;
+}
