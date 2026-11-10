@@ -29,7 +29,11 @@ class _Step {
   /// Skipped by the owner ("not for me / later") — counts as done.
   final bool skipped;
   final VoidCallback? onSkip;
-  const _Step(this.title, this.why, this.done, this.action, this.onTap, {this.skipped = false, this.onSkip});
+
+  /// Button kept once the step is done, for steps you keep adding to
+  /// ("Add more" raw materials) — done is the minimum, not the end.
+  final String? more;
+  const _Step(this.title, this.why, this.done, this.action, this.onTap, {this.skipped = false, this.onSkip, this.more});
 }
 
 /// Home: what to do next, quick actions, and today's numbers.
@@ -53,6 +57,7 @@ class DashboardScreen extends StatelessWidget {
         bought.length >= 3,
         'Add item',
         () => showEditor(context, const ItemEditor()),
+        more: 'Add more',
       ),
       _Step(
         'Enter opening stock',
@@ -69,6 +74,7 @@ class DashboardScreen extends StatelessWidget {
           store.formulas.any((f) => store.linesOf(f.id).length >= 2),
           'Make a ${pack.formulaTerm.toLowerCase()}',
           () => showRecipeWizard(context),
+          more: 'Make another',
         ),
       _Step(
         'Enter a purchase bill',
@@ -120,6 +126,7 @@ class DashboardScreen extends StatelessWidget {
         s.action,
         s.onTap,
         skipped: sk,
+        more: s.more,
         onSkip: s.done ? null : () => store.db.into(store.db.counters).insertOnConflictUpdate(CountersCompanion.insert(key: key(s), value: 1)),
       );
     }
@@ -343,7 +350,7 @@ class _Checklist extends StatelessWidget {
                           Text(
                             s.title,
                             style: t.textTheme.titleSmall?.copyWith(
-                              decoration: s.done ? TextDecoration.lineThrough : null,
+                              decoration: s.done && (s.skipped || s.more == null) ? TextDecoration.lineThrough : null,
                               color: s.done ? t.colorScheme.onSurfaceVariant : null,
                             ),
                           ),
@@ -361,6 +368,8 @@ class _Checklist extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (s.done && !s.skipped && s.more != null)
+                      OutlinedButton.icon(onPressed: s.onTap, icon: const Icon(Icons.add, size: 18), label: Text(s.more!)),
                     if (!s.done)
                       i == next
                           ? FilledButton(onPressed: s.onTap, child: Text(s.action))
