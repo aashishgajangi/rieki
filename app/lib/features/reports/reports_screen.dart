@@ -8,6 +8,7 @@ import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/help_texts.dart';
 import 'expenses_screen.dart';
+import 'day_summary_screen.dart';
 import 'export_screen.dart';
 import 'stock_report_screen.dart';
 
@@ -80,6 +81,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 ),
                 icon: const Icon(Icons.account_balance_wallet_outlined),
                 label: const Text('Expenses & investment'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DaySummaryScreen())),
+                icon: const Icon(Icons.calendar_view_day_outlined),
+                label: const Text('Day-wise summary'),
               ),
               OutlinedButton.icon(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StockReportScreen())),

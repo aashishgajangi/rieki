@@ -730,6 +730,32 @@ class _BillingScreenState extends State<BillingScreen> {
             ),
           ),
         if (previewError != null) _shortStock(store, previewError),
+        if (draft.lines.isNotEmpty) ...[
+          const Divider(height: 24),
+          InkWell(
+            key: const ValueKey('discount'),
+            onTap: () => _discountDialog(),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Icon(Icons.local_offer_outlined, size: 18, color: t.colorScheme.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      draft.discount == zero
+                          ? 'Add discount'
+                          : 'Discount${draft.discountPercent ? ' ${qtyText(draft.discount)}%' : ''}',
+                      style: TextStyle(color: t.colorScheme.primary),
+                    ),
+                  ),
+                  if (p != null && p.discount > zero)
+                    Text('− ${inr(p.discount)}', style: tabular.copyWith(color: RiekiColors.loss)),
+                ],
+              ),
+            ),
+          ),
+        ],
         if (p != null) ...[
           const Divider(height: 24),
           if (svc.chargesGst) ...[
@@ -869,7 +895,7 @@ class _BillingScreenState extends State<BillingScreen> {
   Widget _lineRow(RiekiStore store, SaleLineDraft l, SalePreview? p) {
     final t = Theme.of(context);
     final item = store.item(l.itemId!)!;
-    final idx = p?.lines.indexOf(l) ?? -1;
+    final idx = p?.source.indexOf(l) ?? -1;
     final il = idx >= 0 ? p!.invoice.lines[idx] : null;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -947,6 +973,62 @@ class _BillingScreenState extends State<BillingScreen> {
   }
 
   /// Change quantity, unit or price of a line, or remove it.
+  /// Bill discount: ₹ flat or % of the bill (docs R9a).
+  Future<void> _discountDialog() async {
+    var percent = draft.discountPercent;
+    var value = draft.discount;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: const Text('Discount on this bill'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SegmentedButton<bool>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: false, label: Text('₹ Flat')),
+                  ButtonSegment(value: true, label: Text('% Percent')),
+                ],
+                selected: {percent},
+                onSelectionChanged: (x) => set(() => percent = x.first),
+              ),
+              const SizedBox(height: 14),
+              DecimalField(
+                key: ValueKey('disc-$percent'),
+                value: value,
+                prefix: percent ? null : '₹',
+                suffix: percent ? '%' : null,
+                width: 160,
+                onChanged: (v) => value = v,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                percent ? 'Percent of the bill amount.' : 'Rupees off the bill amount.',
+                style: Theme.of(c).textTheme.bodySmall,
+              ),
+              Text(
+                'GST is charged on the price after discount.',
+                style: Theme.of(c).textTheme.bodySmall,
+              ),
+            ],
+          ),
+          actions: [
+            if (draft.discount != zero) TextButton(onPressed: () { value = zero; Navigator.pop(c, true); }, child: const Text('No discount')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Apply')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() {
+      draft.discount = value;
+      draft.discountPercent = value == zero ? false : percent;
+    });
+  }
+
   Future<void> _editLine(RiekiStore store, SaleLineDraft l) async {
     final item = store.item(l.itemId!)!;
     final units = store.converter(item.id).usableUnits().map((u) => u.code).toList();

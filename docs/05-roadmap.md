@@ -195,6 +195,7 @@ Goal: see how stock is added and where it goes, for any period.
 4. [x] **Export** stock summary + register as CSV/Excel with the accountant export.
    Where: Reports → Stock report, or Stock → Stock report (tabs Summary / All movements / Leakage);
    Excel sheets "Stock summary" and "Stock movements". Rules: docs/03 R23.
+5. [x] Billing: bill discount ₹ flat or % (R9a). 6. [x] Day-wise summary in Reports + Excel (R24).
 Then: owner tests on Linux + phone → bump version (1.1.3+) → Play only after "yes, push it";
 Linux packages + LINUX_VERSION + gajangi.com version.
 

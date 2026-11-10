@@ -311,7 +311,7 @@ void main() {
 
       // ---- the sheets tie out ----
       final sheets = {for (final s in x.sheets()) s.name: s};
-      expect(sheets.length, 14);
+      expect(sheets.length, 15);
       List<Cell> totalRow(String name) => sheets[name]!.rows.lastWhere((r) => r.isNotEmpty && r.first.value == 'Total');
       final sr = totalRow('Sales');
       final cr = totalRow('Credit notes');
@@ -354,7 +354,7 @@ void main() {
       final zip = ZipDecoder().decodeBytes(bytes);
       String part(String n) => utf8.decode(zip.findFile(n)!.content as List<int>);
       final wb = part('xl/workbook.xml');
-      expect('<sheet '.allMatches(wb).length, 14);
+      expect('<sheet '.allMatches(wb).length, 15);
       expect(wb, contains('name="Profit &amp; Loss"'));
       final salesXml = part('xl/worksheets/sheet3.xml');
       expect(salesXml, contains('<v>120000.00</v>'));
@@ -559,7 +559,7 @@ void main() {
 
     test('empty period still builds every sheet', () async {
       final x = AccountsExport(store, Period('old', DateTime(2020), DateTime(2020, 2)));
-      expect(x.sheets().length, 14);
+      expect(x.sheets().length, 15);
       expect(x.outward.tax, zero);
       expect(buildXlsx(x.sheets()).isNotEmpty, isTrue);
     });

@@ -96,3 +96,30 @@ InvoiceTotals computeInvoice(List<SaleLine> lines, {bool interState = false}) {
   final c = roundMoney(tax / di(2));
   return (c, roundMoney(tax) - c);
 }
+
+/// docs R9a — bill discount. [value] is ₹ off the bill, or a percent of it
+/// when [percent]. Returns the ₹ amount, rounded to paise. Throws when it is
+/// negative or more than the bill.
+Rational billDiscountAmount(Rational billAmount, Rational value, {required bool percent}) {
+  if (value < zero) throw ArgumentError('Discount cannot be negative');
+  if (percent && value > hundred) throw ArgumentError('Discount cannot be more than 100%');
+  final amt = percent ? roundMoney(billAmount * value / hundred) : roundMoney(value);
+  if (amt > billAmount) throw ArgumentError('Discount ${inr(amt)} is more than the bill ${inr(billAmount)}');
+  return amt;
+}
+
+/// Shares a bill discount over the lines in proportion to each line's
+/// amount, so GST is charged on the discounted price (GST Act s.15(3)).
+/// Each share is rounded to paise; the largest line takes the remainder,
+/// so the shares add up to [discount] exactly.
+List<Rational> spreadBillDiscount(List<Rational> amounts, Rational discount) {
+  final total = sumOf(amounts);
+  if (discount == zero || total <= zero) return [for (final _ in amounts) zero];
+  final shares = [for (final a in amounts) roundMoney(discount * a / total)];
+  var big = 0;
+  for (var i = 1; i < amounts.length; i++) {
+    if (amounts[i] > amounts[big]) big = i;
+  }
+  shares[big] += discount - sumOf(shares);
+  return shares;
+}

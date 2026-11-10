@@ -163,3 +163,83 @@ class ReportsService {
     return [for (final e in days.entries) (e.key, e.value.$1, e.value.$2)]..sort((a, b) => a.$1.compareTo(b.$1));
   }
 }
+
+/// One day of business (the day-wise summary).
+class DaySummary {
+  final DateTime day;
+  final int bills;
+
+  /// What customers were billed, incl. GST (cancelled bills left out).
+  final Rational billed;
+  final Rational gst;
+  final ProfitAndLoss pnl;
+
+  /// Money received from customers, by mode (at billing and dues paid later).
+  final Map<PayMode, Rational> received;
+
+  /// Purchase bills entered (amount payable).
+  final Rational purchases;
+
+  /// Paid to suppliers and for expenses, by mode.
+  final Map<PayMode, Rational> paidOut;
+
+  DaySummary({
+    required this.day,
+    required this.bills,
+    required this.billed,
+    required this.gst,
+    required this.pnl,
+    required this.received,
+    required this.purchases,
+    required this.paidOut,
+  });
+
+  Rational get totalReceived => sumOf(received.values);
+  Rational get totalPaidOut => sumOf(paidOut.values);
+
+  /// Change in the cash drawer: cash in − cash out.
+  Rational get cashChange => (received[PayMode.cash] ?? zero) - (paidOut[PayMode.cash] ?? zero);
+
+  bool get quiet =>
+      bills == 0 &&
+      pnl.sales == zero &&
+      pnl.stockLosses == zero &&
+      pnl.totalExpenses == zero &&
+      totalReceived == zero &&
+      purchases == zero &&
+      totalPaidOut == zero;
+}
+
+extension DayWise on ReportsService {
+  /// Every day in [p] that had any activity, newest first.
+  List<DaySummary> dayWise(Period p) {
+    final out = <DaySummary>[];
+    for (var d = p.start; d.isBefore(p.end); d = DateTime(d.year, d.month, d.day + 1)) {
+      final day = Period('', d, DateTime(d.year, d.month, d.day + 1));
+      final sales = salesIn(day).toList();
+      final received = <PayMode, Rational>{};
+      for (final x in store.payments.where((x) => !x.cancelled && day.contains(x.date))) {
+        received[x.mode] = (received[x.mode] ?? zero) + x.amount;
+      }
+      final paid = <PayMode, Rational>{};
+      for (final x in store.supplierPayments.where((x) => !x.cancelled && day.contains(x.date))) {
+        paid[x.mode] = (paid[x.mode] ?? zero) + x.amount;
+      }
+      for (final e in store.expenses.where((e) => !e.removed && day.contains(e.date))) {
+        paid[e.mode] = (paid[e.mode] ?? zero) + e.amount;
+      }
+      final s = DaySummary(
+        day: d,
+        bills: sales.length,
+        billed: sumOf(sales.map((s) => s.total)),
+        gst: gst(day).$1,
+        pnl: pnl(day),
+        received: received,
+        purchases: sumOf(store.purchaseBills.where((b) => !b.reversed && day.contains(b.billDate)).map((b) => b.payable)),
+        paidOut: paid,
+      );
+      if (!s.quiet) out.add(s);
+    }
+    return out.reversed.toList();
+  }
+}

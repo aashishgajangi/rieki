@@ -37,18 +37,15 @@ class AccountsExport {
   // ---- data in the period ----
 
   List<SaleRow> get salesAll =>
-      store.sales.where((s) => period.contains(s.date)).toList()
-        ..sort((a, b) => _byDateThen(a.date, b.date, a.id, b.id));
+      store.sales.where((s) => period.contains(s.date)).toList()..sort((a, b) => _byDateThen(a.date, b.date, a.id, b.id));
   List<SaleRow> get sales => salesAll.where((s) => !s.cancelled).toList();
   List<CreditNoteRow> get creditNotes =>
-      store.creditNotes.where((c) => period.contains(c.date)).toList()
-        ..sort((a, b) => _byDateThen(a.date, b.date, a.id, b.id));
+      store.creditNotes.where((c) => period.contains(c.date)).toList()..sort((a, b) => _byDateThen(a.date, b.date, a.id, b.id));
   List<PurchaseBillRow> get bills =>
       store.purchaseBills.where((b) => !b.reversed && period.contains(b.billDate)).toList()
         ..sort((a, b) => _byDateThen(a.billDate, b.billDate, a.id, b.id));
   List<DebitNoteRow> get debitNotes =>
-      store.debitNotes.where((n) => period.contains(n.date)).toList()
-        ..sort((a, b) => _byDateThen(a.date, b.date, a.id, b.id));
+      store.debitNotes.where((n) => period.contains(n.date)).toList()..sort((a, b) => _byDateThen(a.date, b.date, a.id, b.id));
 
   static int _byDateThen(DateTime a, DateTime b, int ia, int ib) {
     final c = a.compareTo(b);
@@ -57,37 +54,27 @@ class AccountsExport {
 
   SaleRow? sale(int id) => store.sales.where((s) => s.id == id).firstOrNull;
   PurchaseBillRow? bill(int id) => store.purchaseBills.where((b) => b.id == id).firstOrNull;
-  String supplierName(int? id) =>
-      id == null ? 'Cash purchase' : store.suppliers.where((s) => s.id == id).firstOrNull?.name ?? '?';
+  String supplierName(int? id) => id == null ? 'Cash purchase' : store.suppliers.where((s) => s.id == id).firstOrNull?.name ?? '?';
   SupplierRow? supplier(int? id) => id == null ? null : store.suppliers.where((s) => s.id == id).firstOrNull;
   String customerName(int? id) => id == null ? '' : store.customers.where((c) => c.id == id).firstOrNull?.name ?? '?';
 
-  OutwardType typeOf(SaleRow s) => outwardType(
-    hasGstin: (s.customerGstin ?? '').isNotEmpty,
-    interState: s.interState,
-    invoiceTotal: s.total,
-    date: s.date,
-  );
+  OutwardType typeOf(SaleRow s) =>
+      outwardType(hasGstin: (s.customerGstin ?? '').isNotEmpty, interState: s.interState, invoiceTotal: s.total, date: s.date);
 
   /// Purchase GST for one bill, split CGST/SGST or IGST, rounded (R17).
-  ({Rational taxable, Rational cgst, Rational sgst, Rational igst, Rational gst, Rational itc}) billTax(
-    PurchaseBillRow b,
-  ) {
+  ({Rational taxable, Rational cgst, Rational sgst, Rational igst, Rational gst, Rational itc}) billTax(PurchaseBillRow b) {
     final gst = roundMoney(b.gst);
     final (c, s) = b.interState ? (zero, zero) : splitCgstSgst(gst);
     final eligible = regular
         ? sumOf(
-            claimableByRate([
-              for (final l in store.purchaseLines.where((l) => l.billId == b.id && l.itcEligible)) (l.gstRate, l.gst),
-            ]).values,
+            claimableByRate([for (final l in store.purchaseLines.where((l) => l.billId == b.id && l.itcEligible)) (l.gstRate, l.gst)])
+                .values,
           )
         : zero;
     return (taxable: roundMoney(b.taxable), cgst: c, sgst: s, igst: b.interState ? gst : zero, gst: gst, itc: eligible);
   }
 
-  ({Rational taxable, Rational cgst, Rational sgst, Rational igst, Rational gst, Rational itc}) debitTax(
-    DebitNoteRow n,
-  ) {
+  ({Rational taxable, Rational cgst, Rational sgst, Rational igst, Rational gst, Rational itc}) debitTax(DebitNoteRow n) {
     final inter = bill(n.billId)?.interState ?? false;
     final gst = roundMoney(n.gst);
     final (c, s) = inter ? (zero, zero) : splitCgstSgst(gst);
@@ -235,8 +222,7 @@ class AccountsExport {
   ];
 
   List<ExpenseRow> get expenses =>
-      store.expenses.where((e) => !e.removed && period.contains(e.date)).toList()
-        ..sort((a, b) => _byDateThen(a.date, b.date, a.id, b.id));
+      store.expenses.where((e) => !e.removed && period.contains(e.date)).toList()..sort((a, b) => _byDateThen(a.date, b.date, a.id, b.id));
   List<PaymentRow> get received =>
       store.payments.where((p) => !p.cancelled && period.contains(p.date)).toList()
         ..sort((a, b) => _byDateThen(a.date, b.date, a.id, b.id));
@@ -274,6 +260,7 @@ class AccountsExport {
     _received(),
     _paid(),
     _stock(),
+    _days(),
     _stockFlow(),
     _stockMoves(),
   ];
@@ -303,10 +290,7 @@ class AccountsExport {
     s.row([t('Purchases, before GST (net of supplier returns)'), money(inw.tax.taxable)]);
     s.row([t('GST paid on purchases (net)'), money(inw.tax.tax)]);
     s.row([t('Input tax credit claimable'), money(inw.itc)]);
-    s.row([
-      t(net >= zero ? 'GST to pay (estimate)' : 'GST credit carried forward (estimate)'),
-      money(net.abs(), bold: true),
-    ]);
+    s.row([t(net >= zero ? 'GST to pay (estimate)' : 'GST credit carried forward (estimate)'), money(net.abs(), bold: true)]);
     s.gap();
     s.row([t('Gross profit'), money(p.grossProfit)]);
     s.row([t('Expenses'), money(p.totalExpenses)]);
@@ -721,14 +705,7 @@ class AccountsExport {
     if (salesAll.isNotEmpty) {
       final nos = [for (final x in salesAll) x.invoiceNo]..sort();
       final cancelled = salesAll.where((x) => x.cancelled).length;
-      s.row([
-        t('Invoices'),
-        t(nos.first),
-        t(nos.last),
-        Cell(nos.length),
-        Cell(cancelled),
-        Cell(nos.length - cancelled),
-      ]);
+      s.row([t('Invoices'), t(nos.first), t(nos.last), Cell(nos.length), Cell(cancelled), Cell(nos.length - cancelled)]);
     }
     if (creditNotes.isNotEmpty) {
       final nos = [for (final c in creditNotes) c.noteNo]..sort();
@@ -813,14 +790,7 @@ class AccountsExport {
     for (final p in paid) {
       final bl = p.billId == null ? null : bill(p.billId!);
       byMode[p.mode] = (byMode[p.mode] ?? zero) + p.amount;
-      s.row([
-        dateCell(p.date),
-        t(supplierName(p.supplierId)),
-        t(bl?.billNo),
-        t(payModeText(p.mode)),
-        money(p.amount),
-        t(p.note),
-      ]);
+      s.row([dateCell(p.date), t(supplierName(p.supplierId)), t(bl?.billNo), t(payModeText(p.mode)), money(p.amount), t(p.note)]);
     }
     s.row([b('Total'), blank, blank, blank, money(sumOf(byMode.values), bold: true)]);
     for (final m in PayMode.values.where(byMode.containsKey)) {
@@ -883,7 +853,16 @@ class AccountsExport {
         ]);
       }
     }
-    s.row([b('Total'), blank, blank, for (final _ in flows) blank, blank, money(open, bold: true), money(close, bold: true), money(lost, bold: true)]);
+    s.row([
+      b('Total'),
+      blank,
+      blank,
+      for (final _ in flows) blank,
+      blank,
+      money(open, bold: true),
+      money(close, bold: true),
+      money(lost, bold: true),
+    ]);
     s.note('At start + what came in − what went out = at end. Lost = written off + count shortages.');
     return s;
   }
@@ -894,8 +873,7 @@ class AccountsExport {
     _head(s, 'Stock movements');
     s.header(['Date', 'Item', 'What happened', 'From', 'Quantity', 'Unit', 'Value at cost', 'Note']);
     final bySeq = {for (final m in store.movements) m.id: toMovement(m)};
-    final list = store.movements.where((m) => period.contains(m.at)).toList()
-      ..sort((a, b) => _byDateThen(a.at, b.at, a.id, b.id));
+    final list = store.movements.where((m) => period.contains(m.at)).toList()..sort((a, b) => _byDateThen(a.at, b.at, a.id, b.id));
     for (final m in list) {
       final it = store.item(m.itemId);
       final what = m.type == MovementType.reversal
@@ -913,6 +891,54 @@ class AccountsExport {
       ]);
     }
     if (list.isEmpty) s.note('No stock movements in this period.');
+    return s;
+  }
+
+  /// One row per day with activity.
+  Sheet _days() {
+    final s = Sheet('Day-wise', [12, 7, 14, 14, 12, 14, 14, 12, 12, 14, 12, 12, 12, 12, 14, 14]);
+    _head(s, 'Day-wise summary');
+    s.header([
+      'Date',
+      'Bills',
+      'Billed (incl. GST)',
+      'Sales before GST',
+      'GST',
+      'Cost of goods',
+      'Gross profit',
+      'Commission',
+      'Stock lost',
+      'Expenses',
+      'Net profit',
+      'Cash in',
+      'UPI in',
+      'Card / bank in',
+      'Paid out',
+      'Purchases',
+    ]);
+    final days = store.reports.dayWise(period).reversed.toList();
+    for (final d in days) {
+      final p = d.pnl;
+      s.row([
+        dateCell(d.day),
+        Cell(d.bills),
+        money(d.billed),
+        money(p.sales),
+        money(d.gst),
+        money(p.costOfGoods),
+        money(p.grossProfit),
+        money(p.commissions),
+        money(p.stockLosses),
+        money(p.totalExpenses),
+        money(p.netProfit),
+        money(d.received[PayMode.cash] ?? zero),
+        money(d.received[PayMode.upi] ?? zero),
+        money((d.received[PayMode.card] ?? zero) + (d.received[PayMode.bank] ?? zero)),
+        money(d.totalPaidOut),
+        money(d.purchases),
+      ]);
+    }
+    if (days.isEmpty) s.note('No activity in this period.');
     return s;
   }
 }

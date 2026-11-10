@@ -33,6 +33,11 @@ class SaleDraft {
   final List<SaleLineDraft> lines = [];
   final Map<PayMode, Rational> paid = {};
   String notes = '';
+
+  /// Bill discount (docs R9a): ₹ off, or a percent when [discountPercent].
+  /// Shared over the lines when the bill is made.
+  Rational discount = zero;
+  bool discountPercent = false;
 }
 
 class SalePreview {
@@ -49,7 +54,15 @@ class SalePreview {
   final String channelName;
   final Rational commission;
 
+  /// ₹ off the whole bill (already inside the line amounts).
+  final Rational discount;
+
+  /// The draft lines [lines] were made from (same order), for the screen.
+  final List<SaleLineDraft> source;
+
   SalePreview({
+    Rational? discount,
+    List<SaleLineDraft>? source,
     required this.channelName,
     required this.commission,
     required this.invoice,
@@ -60,7 +73,8 @@ class SalePreview {
     required this.placeOfSupply,
     required this.billOfSupply,
     required this.movements,
-  });
+  }) : discount = discount ?? zero,
+       source = source ?? lines;
 
   Rational get costOfGoods => sumOf(lineCosts);
   SaleProfit get profit => SaleProfit(invoice.taxable, costOfGoods);
@@ -102,8 +116,22 @@ class SalesService {
   SalePreview preview(SaleDraft d) => _simulate(_memoryInventory(), d, ref: 'preview');
 
   SalePreview _simulate(Inventory inv, SaleDraft d, {required String ref}) {
-    final lines = d.lines.where((l) => l.itemId != null && l.price != null && l.qty > zero).toList();
-    if (lines.isEmpty) throw ArgumentError('Add at least one item with a price');
+    final picked = d.lines.where((l) => l.itemId != null && l.price != null && l.qty > zero).toList();
+    if (picked.isEmpty) throw ArgumentError('Add at least one item with a price');
+    // Bill discount → shared over the lines (docs R9a).
+    final amounts = [for (final l in picked) roundMoney(l.qty * l.price! - l.discount)];
+    final off = d.discount == zero ? zero : billDiscountAmount(sumOf(amounts), d.discount, percent: d.discountPercent);
+    final shares = spreadBillDiscount(amounts, off);
+    final lines = [
+      for (final (i, l) in picked.indexed)
+        SaleLineDraft()
+          ..itemId = l.itemId
+          ..qty = l.qty
+          ..unit = l.unit
+          ..price = l.price
+          ..discount = l.discount + shares[i]
+          ..gstRate = l.gstRate,
+    ];
     final home = store.business?.stateCode ?? '27';
     final pos = customer(d.customerId)?.stateCode ?? home;
     final inter = isInterState(home, pos);
@@ -131,6 +159,8 @@ class SalesService {
     }
     final ch = channel(d.channelId);
     return SalePreview(
+      discount: off,
+      source: picked,
       channelName: ch?.name ?? 'Counter',
       commission: ch == null
           ? zero
@@ -404,10 +434,11 @@ class SalesService {
           ..qty = l.qty
           ..unit = l.unit
           ..price = l.price
-          ..discount = l.discount
           ..gstRate = chargesGst ? l.gstRate : (store.item(l.itemId)?.gstRate ?? zero),
       );
     }
+    // Discounts come back as one ₹ bill discount.
+    d.discount = sumOf(lines.map((l) => l.discount));
     for (final x in store.payments.where((x) => x.saleId == saleId && !x.cancelled)) {
       d.paid[x.mode] = (d.paid[x.mode] ?? zero) + x.amount;
     }

@@ -103,6 +103,46 @@ void main() {
     expect(store.salesSvc.outstanding(dealer), zero);
   });
 
+  test('R9a bill discount: 10% and flat ₹, GST on the discounted price, kept on edit', () async {
+    await setUpWith(GstScheme.regular);
+    final b = dealerBill(customer: dealer)
+      ..discount = di(10)
+      ..discountPercent = true;
+    final p = store.salesSvc.preview(b);
+    expect(p.discount, di(120)); // 10% of ₹1,200
+    expect(p.invoice.taxable, di(1080));
+    expect(p.invoice.tax, d('54'));
+    expect(p.total, di(1134));
+    expect(b.lines.single.discount, zero); // the draft itself is unchanged
+    final flat = dealerBill(customer: dealer)..discount = di(100);
+    expect(store.salesSvc.preview(flat).invoice.taxable, di(1100));
+    expect(() => store.salesSvc.preview(dealerBill()..discount = di(2000)), throwsArgumentError);
+    await store.salesSvc.post(b);
+    await settle();
+    final s = store.sales.single;
+    expect(s.total, di(1134));
+    expect(store.saleLines.single.discount, di(120));
+    final again = store.salesSvc.draftFrom(s.id);
+    expect(again.discount, di(120));
+    expect(again.discountPercent, isFalse);
+    expect(again.lines.single.discount, zero);
+  });
+
+  test('day-wise summary: bills, profit and money received per day', () async {
+    await setUpWith(GstScheme.regular);
+    await store.salesSvc.post(dealerBill(customer: dealer, paid: di(760)));
+    await settle();
+    final days = store.reports.dayWise(Period('Nov', DateTime(2026, 11, 1), DateTime(2026, 12, 1)));
+    final day = days.firstWhere((x) => x.day == DateTime(2026, 11, 6));
+    expect(day.bills, 1);
+    expect(day.billed, di(1260));
+    expect(day.gst, di(60));
+    expect(day.pnl.sales, di(1200));
+    expect(day.received[PayMode.upi], di(760));
+    expect(day.cashChange, zero);
+    expect(days.every((x) => !x.quiet), isTrue);
+  });
+
   test('other state → IGST; next number continues', () async {
     await setUpWith(GstScheme.regular);
     await store.salesSvc.post(dealerBill(customer: dealer, paid: di(1260)));

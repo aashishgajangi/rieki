@@ -176,6 +176,8 @@ Future<Uint8List> buildInvoicePdf(RiekiStore store, int saleId, {pw.ThemeData? t
               width: 210,
               child: pw.Column(
                 children: [
+                  if (sumOf(lines.map((l) => l.discount)) > zero)
+                    kv('Discount given (in the rates above)', '- ${inr(sumOf(lines.map((l) => l.discount)))}'),
                   kv('Taxable value', inr(s.taxable)),
                   if (s.igst > zero) kv('IGST', inr(s.igst)),
                   if (s.cgst > zero) kv('CGST', inr(s.cgst)),

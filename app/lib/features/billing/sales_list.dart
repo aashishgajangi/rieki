@@ -224,6 +224,7 @@ class SaleDetail extends StatelessWidget {
               trailing: Text(inr(l.taxable + l.cgst + l.sgst + l.igst), style: tabular),
             ),
           const Divider(height: 24),
+          if (sumOf(lines.map((l) => l.discount)) > zero) kv('Discount given', '− ${inr(sumOf(lines.map((l) => l.discount)))}'),
           kv('Taxable value', inr(s.taxable)),
           if (s.igst > zero) kv('IGST', inr(s.igst)),
           if (s.cgst > zero) ...[kv('CGST', inr(s.cgst)), kv('SGST', inr(s.sgst))],

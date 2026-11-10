@@ -501,3 +501,25 @@ start ≤ date < end:
   class; value totals are sums of rounded rows, and the end total equals the
   Closing stock sheet) and "Stock movements" (every movement, oldest first,
   with its source document).
+
+## R9a. Bill discount (sales)
+
+- The cashier gives a discount on the whole bill: **₹ flat** or **% of the
+  bill**. The bill amount is the sum of line amounts (qty × price, as entered:
+  incl. GST for MRP-style prices). A percent is rounded to paise. A discount
+  below zero, over 100 %, or over the bill is refused.
+- The discount is shared over the lines in proportion to each line's amount,
+  rounded to paise; the largest line takes the remainder so shares add up
+  exactly. Each share is stored as that line's discount, so GST is charged on
+  the discounted price (GST Act s.15(3): discount shown on the invoice).
+- Printed bill: "Discount given (in the rates above)". On edit, the bill comes
+  back with its discount as ₹ flat.
+
+## R24. Day-wise summary
+
+Per calendar day with any activity: bills (not cancelled), billed incl. GST,
+the R12 profit & loss for that day (sales net of returns, cost, commission,
+stock lost, expenses, net profit), money received by mode (bill payments and
+dues paid), money paid out by mode (suppliers + expenses), purchase bills
+entered, and cash drawer change = cash in − cash out. Also an Excel sheet
+"Day-wise" in the accountant export.
