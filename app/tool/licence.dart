@@ -1,3 +1,4 @@
+// ignore_for_file: avoid_print
 // Rieki Pro licence files — Gajangi only. Run from app/:
 import 'dart:typed_data';
 //   dart run tool/licence.dart keygen
