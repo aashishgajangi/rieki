@@ -216,13 +216,9 @@ class _AppShellState extends State<AppShell> {
                 padding: const EdgeInsets.only(top: 12, bottom: 12),
                 child: Tooltip(
                   message: store.business?.name ?? 'Rieki',
-                  child: CircleAvatar(
-                    radius: 22,
-                    backgroundColor: scheme.primary,
-                    child: Text(
-                      'R',
-                      style: TextStyle(color: scheme.onPrimary, fontSize: 22, fontWeight: FontWeight.w700),
-                    ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.asset('assets/icon.png', width: 46, height: 46, semanticLabel: 'Rieki'),
                   ),
                 ),
               ),

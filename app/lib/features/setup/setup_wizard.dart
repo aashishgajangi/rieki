@@ -82,13 +82,9 @@ class _SetupWizardState extends State<SetupWizard> {
                 children: [
                   Row(
                     children: [
-                      CircleAvatar(
-                        radius: 20,
-                        backgroundColor: t.colorScheme.primary,
-                        child: Text(
-                          'R',
-                          style: TextStyle(color: t.colorScheme.onPrimary, fontWeight: FontWeight.w700),
-                        ),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.asset('assets/icon.png', width: 42, height: 42, semanticLabel: 'Rieki'),
                       ),
                       const SizedBox(width: 12),
                       Text('Welcome to Rieki', style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
