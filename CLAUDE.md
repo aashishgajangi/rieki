@@ -95,6 +95,9 @@ front, self-signed origin cert (Cloudflare mode "Full"). No JS on the site
 (CSP blocks scripts) — keep it that way (privacy promise).
 
 ## Linux release
+`tool/build_linux.sh` → app/build/dist (.deb, .tar.gz, SHA256SUMS; needs glibc 2.34+);
+`tool/publish_linux.sh` uploads to /var/www/rieki/downloads (https://rieki.app/downloads/),
+then bump `LINUX_VERSION` in website/src/consts.ts and deploy the site.
 `third_party/pdfrx_engine` is a patched copy (Linux release compiler crash) —
 see its RIEKI_PATCH.md before upgrading pdfrx or Flutter.
 
