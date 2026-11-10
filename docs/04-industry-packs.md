@@ -29,3 +29,10 @@ capability to the core and switch it on here.
 1. Owner-verified golden cases for that industry pass.
 2. At least one real business has used it daily for 2 weeks.
 3. Starter templates reviewed by someone from the industry.
+
+## Words on screens
+
+Each pack also carries the words its screens use: `formulaTerm` (Recipe / Kit / BOM),
+`runTerm` (Batch / Assembly / Work order), `inputTerm` (ingredients / items /
+components), `productExamples` and `runExample` (hint text in New recipe).
+No screen hard-codes food words.

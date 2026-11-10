@@ -58,7 +58,7 @@ void main() {
     await tester.tap(find.text('Next: add ingredients'));
     await tester.pump();
     expect(find.text('Type the product name'), findsOneWidget);
-    await tester.enterText(find.widgetWithText(TextField, 'What do you make?'), 'Bread loaf 400 g');
+    await tester.enterText(find.widgetWithText(TextField, 'Product name'), 'Bread loaf 400 g');
     expect(find.text('How many pcs does one batch make?'), findsOneWidget);
     await tester.enterText(find.byType(TextField).last, '40');
     await tester.tap(find.text('Next: add ingredients'));
@@ -74,7 +74,7 @@ void main() {
 
   testWidgets('by weight: no batch count asked, worked out from ingredients', (tester) async {
     final store = await openDialog(tester);
-    await tester.enterText(find.widgetWithText(TextField, 'What do you make?'), 'Kaju katli');
+    await tester.enterText(find.widgetWithText(TextField, 'Product name'), 'Kaju katli');
     await tester.tap(find.text('By weight (kg)'));
     await tester.pump();
     expect(find.textContaining('How many'), findsNothing);

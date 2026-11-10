@@ -679,8 +679,8 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
                   textCapitalization: TextCapitalization.sentences,
                   onChanged: (_) => error == null ? null : setState(() => error = null),
                   decoration: InputDecoration(
-                    labelText: 'What do you make?',
-                    hintText: 'e.g. Bread loaf 400 g, Kaju katli',
+                    labelText: 'Product name',
+                    hintText: 'e.g. ${store.pack.productExamples}',
                     errorText: error,
                   ),
                 ),
@@ -715,26 +715,26 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
               ],
               if (byWeight)
                 Text(
-                  'Rieki works out how much one batch makes from the weight of the ingredients. '
+                  'Rieki works out how much one ${store.pack.runTerm.toLowerCase()} makes from the weight of the ${store.pack.inputTerm}. '
                   'You can enter the weighed output (after baking or drying) on the next screen.',
                   style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
                 )
               else ...[
                 Row(
                   children: [
-                    Expanded(child: Text('How many $unit does one batch make?', style: t.textTheme.titleSmall)),
+                    Expanded(child: Text('How many $unit does one ${store.pack.runTerm.toLowerCase()} make?', style: t.textTheme.titleSmall)),
                     DecimalField(value: qty, allowZero: false, width: 90, onChanged: (v) => qty = v),
                   ],
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'For example one batch of dough → 40 loaves. Not sure? Leave 1 and change it later.',
+                  'For example ${store.pack.runExample}. Not sure? Leave 1 and change it later.',
                   style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
                 ),
               ],
               const SizedBox(height: 12),
               Text(
-                'Next you add the ingredients; Rieki shows the cost and a selling price for your margin.',
+                'Next you add the ${store.pack.inputTerm}; Rieki shows the cost and a selling price for your margin.',
                 style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
               ),
             ],
@@ -771,7 +771,7 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
             }
             if (context.mounted) Navigator.pop(context, id);
           },
-          child: const Text('Next: add ingredients'),
+          child: Text('Next: add ${store.pack.inputTerm}'),
         ),
       ],
     );
