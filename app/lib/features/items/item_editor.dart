@@ -5,10 +5,10 @@ import 'package:rieki_core/rieki_core.dart';
 import '../../data/db.dart';
 import '../../data/store.dart';
 import '../../widgets/decimal_field.dart';
+import '../../widgets/gst_choice.dart';
 
 /// GST rate quick picks (current slabs after the Sept 2025 rationalisation,
 /// plus special rates). Any other rate can be typed.
-final _gstQuick = ['0', '0.25', '3', '5', '18', '40'];
 
 class _ConvDraft {
   Rational fromQty;
@@ -37,7 +37,9 @@ class _ItemEditorState extends State<ItemEditor> {
   late int? shelfLife = widget.item?.shelfLifeDays;
   late bool warranty = widget.item?.warrantyTracked ?? false;
   late int? warrantyMonths = widget.item?.warrantyMonths;
-  late Rational gst = widget.item?.gstRate ?? di(5);
+  /// Null until chosen for a new item — never silently 5%.
+  late Rational? gst = widget.item?.gstRate;
+  String? gstError;
   late Rational? stdCost = widget.item?.standardCost;
   late Rational? salePrice = widget.item?.salePrice;
   late Rational? minStock = widget.item?.minStock;
@@ -61,7 +63,18 @@ class _ItemEditorState extends State<ItemEditor> {
 
   bool get _buys => kind != ItemKind.manufactured;
 
+  /// Items you sell must have the GST you charge chosen; bought-only items
+  /// may skip it (0 %, each purchase takes the rate from its bill).
+  bool get _sells => kind != ItemKind.purchased || salePrice != null;
+
   Future<void> _save() async {
+    if (gst == null && _sells) {
+      setState(() {
+        gstError = 'Choose the GST you charge customers';
+        error = 'Choose the GST rate before saving';
+      });
+      return;
+    }
     if (name.text.trim().isEmpty) {
       setState(() => error = 'Name is required');
       return;
@@ -106,7 +119,7 @@ class _ItemEditorState extends State<ItemEditor> {
         shelfLifeDays: Value(expiry ? shelfLife : null),
         warrantyTracked: Value(warranty),
         warrantyMonths: Value(warranty ? warrantyMonths : null),
-        gstRate: Value(gst),
+        gstRate: Value(gst ?? zero),
         hsn: Value(hsn.text.trim()),
         standardCost: Value(_buys ? stdCost : null),
         salePrice: Value(salePrice),
@@ -317,27 +330,16 @@ class _ItemEditorState extends State<ItemEditor> {
             ],
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              const Text('GST'),
-              const SizedBox(width: 12),
-              DecimalField(value: gst, suffix: '%', width: 90, onChanged: (v) => setState(() => gst = v)),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Wrap(
-                  spacing: 6,
-                  children: [
-                    for (final g in _gstQuick)
-                      ActionChip(
-                        label: Text('$g%'),
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () => setState(() => gst = d(g)),
-                      ),
-                  ],
-                ),
-              ),
-            ],
+          GstChoice(
+            value: gst,
+            forSale: _sells,
+            error: gstError,
+            onChanged: (v) => setState(() {
+              gst = v;
+              gstError = null;
+            }),
           ),
+          const SizedBox(height: 8),
           if (pack.expiry)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,

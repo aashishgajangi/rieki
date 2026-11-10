@@ -6,6 +6,7 @@ import '../../data/db.dart';
 import '../../data/store.dart';
 import '../../widgets/common.dart';
 import '../../widgets/decimal_field.dart';
+import '../../widgets/gst_choice.dart';
 import '../items/set_price_dialog.dart' show fullCostOf;
 
 /// Opens the step-by-step recipe guide. Returns the new formula id.
@@ -42,6 +43,7 @@ class _RecipeWizardState extends State<RecipeWizard> {
   String sellUnit = 'pcs';
   Rational perBatch = di(20);
   Rational? pieceGrams;
+  Rational? productGst;
   final ingredients = <_Line>[_Line()];
   final packing = <_Line>[];
   Rational? gas, power, labour;
@@ -75,6 +77,7 @@ class _RecipeWizardState extends State<RecipeWizard> {
           return setState(() => error = '"$n" already exists. Use another name, or open it in ${store.pack.formulaTerm}s.');
         }
         if (pieces && perBatch <= zero) return setState(() => error = 'How many pieces does one $run make?');
+        if (productGst == null) return setState(() => error = 'Choose the GST you charge customers on it');
       case 1:
         final ok = ingredients.where((l) => l.ready).toList();
         if (ok.isEmpty) return setState(() => error = 'Add at least one ${store.pack.inputTerm.replaceAll(RegExp(r's$'), '')}');
@@ -101,7 +104,7 @@ class _RecipeWizardState extends State<RecipeWizard> {
         stockUnit: l.newUnit,
         category: Value(isPacking ? 'Packing material' : 'Raw material'),
         tracking: store.pack.defaultTracking,
-        gstRate: di(isPacking ? 18 : 5),
+        gstRate: zero, // not asked here: each purchase takes the rate from its bill
         standardCost: Value(l.newCost),
         stockClass: Value(isPacking ? StockClass.packing : null),
       ),
@@ -122,7 +125,7 @@ class _RecipeWizardState extends State<RecipeWizard> {
             stockUnit: sellUnit,
             category: Value(store.pack.categories.contains('Finished goods') ? 'Finished goods' : ''),
             tracking: Tracking.none,
-            gstRate: di(5),
+            gstRate: productGst!,
           ),
           const [],
         );
@@ -319,6 +322,8 @@ class _RecipeWizardState extends State<RecipeWizard> {
           'You can enter the weighed output later in the $term.',
           style: t.textTheme.bodyMedium,
         ),
+      const SizedBox(height: 20),
+      GstChoice(value: productGst, forSale: true, onChanged: (v) => setState(() => productGst = v)),
     ],
   );
 

@@ -36,6 +36,13 @@ void main() {
     await tester.enterText(find.byType(TextField).at(1), '40');
     await tester.enterText(find.byType(TextField).at(2), '25');
     await tester.tap(find.text('Next'));
+    await tester.pump();
+    expect(find.widgetWithText(TextField, 'Item'), findsNothing); // no silent 5%: still on step 1
+    await tester.ensureVisible(find.text('5%'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('5%'));
+    await tester.pump();
+    await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
 
     // 2. A new ingredient: Kaju at ₹800/kg, 0.5 kg in the batch.
@@ -80,6 +87,8 @@ void main() {
     await tester.tap(find.text('Done'));
     await flush();
     expect(store.items.firstWhere((i) => i.name == 'Kaju katli').salePrice, di(36));
+    expect(store.items.firstWhere((i) => i.name == 'Kaju katli').gstRate, di(5));
+    expect(store.items.firstWhere((i) => i.name == 'Kaju').gstRate, Rational.zero); // bought: rate comes from each bill
 
     await tester.pumpWidget(const SizedBox());
     store.dispose();

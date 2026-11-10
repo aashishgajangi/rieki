@@ -11,6 +11,7 @@ import '../../widgets/help_texts.dart';
 import '../../widgets/decimal_field.dart';
 import 'cost_cards.dart';
 import 'recipe_wizard.dart';
+import '../../widgets/gst_choice.dart';
 
 /// Turns engine errors into messages a business owner understands.
 String explainError(Object e, RiekiStore store) => switch (e) {
@@ -668,6 +669,7 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
   String unit = 'pcs';
   Rational qty = one;
   Rational? price;
+  Rational? gst;
   String? error;
 
   @override
@@ -791,6 +793,10 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
                   ),
                 ],
               ),
+              if (existing == null) ...[
+                const SizedBox(height: 16),
+                GstChoice(value: gst, forSale: true, onChanged: (v) => setState(() => gst = v)),
+              ],
               const SizedBox(height: 12),
               Text(
                 'Next you add the ${store.pack.inputTerm}; Rieki shows the cost, your profit, and a selling price for your margin.',
@@ -811,6 +817,7 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
               if (store.activeItems.any((i) => i.name.toLowerCase() == n.toLowerCase())) {
                 return setState(() => error = 'An item with this name already exists — pick it above');
               }
+              if (gst == null) return setState(() => error = 'Choose the GST you charge customers below');
               itemId = await store.db.saveItem(
                 ItemsCompanion.insert(
                   name: n,
@@ -818,7 +825,7 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
                   stockUnit: unit,
                   category: Value(store.pack.categories.contains('Finished goods') ? 'Finished goods' : ''),
                   tracking: Tracking.none,
-                  gstRate: di(5),
+                  gstRate: gst!,
                   salePrice: Value(price),
                 ),
                 const [],

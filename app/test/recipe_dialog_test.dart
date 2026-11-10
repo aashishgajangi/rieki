@@ -61,13 +61,20 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Product name'), 'Bread loaf 400 g');
     expect(find.text('How many pcs does one batch make?'), findsOneWidget);
     await tester.enterText(find.byType(TextField).at(1), '40');
-    await tester.enterText(find.byType(TextField).last, '35');
+    await tester.enterText(find.byType(TextField).at(2), '35');
+    await tester.tap(find.text('Next: add ingredients'));
+    await tester.pump();
+    expect(find.text('Choose the GST you charge customers below'), findsOneWidget); // no silent 5%
+    await tester.ensureVisible(find.text('5%'));
+    await tester.tap(find.text('5%'));
+    await tester.pump();
     await tester.tap(find.text('Next: add ingredients'));
     await flush(tester, 10);
     final bread = store.items.singleWhere((i) => i.name == 'Bread loaf 400 g');
     expect(bread.kind, ItemKind.manufactured);
     expect(bread.stockUnit, 'pcs');
     expect(bread.salePrice, di(35)); // optional price given at creation
+    expect(bread.gstRate, di(5));
     final f = store.formulaForItem(bread.id)!;
     expect(f.outputQty, di(40));
     expect(f.outputMode, isNot(OutputMode.fromIngredients));
@@ -81,6 +88,9 @@ void main() {
     await tester.pump();
     expect(find.textContaining('How many'), findsNothing);
     expect(find.textContaining('from the weight of the ingredients'), findsOneWidget);
+    await tester.ensureVisible(find.text('0%'));
+    await tester.tap(find.text('0%'));
+    await tester.pump();
     await tester.tap(find.text('Next: add ingredients'));
     await flush(tester, 10);
     final katli = store.items.singleWhere((i) => i.name == 'Kaju katli');
