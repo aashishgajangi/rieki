@@ -1,0 +1,88 @@
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rieki/data/db.dart';
+import 'package:rieki/data/store.dart';
+import 'package:rieki/features/recipes/recipe_wizard.dart';
+import 'package:rieki_core/rieki_core.dart';
+
+// "Make a recipe" guide, start to finish, typing new items as we go.
+void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+
+  testWidgets('product → new ingredient → new packing → gas & labour → price', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final db = AppDatabase(NativeDatabase.memory());
+    db.saveBusiness(
+      BusinessesCompanion.insert(name: 'N', type: BusinessType.manufacturer, gstScheme: GstScheme.regular, stateCode: '27', packId: 'food'),
+    );
+    final store = RiekiStore(db);
+    Future<void> flush([int n = 6]) async {
+      for (var i = 0; i < n; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    await tester.pumpWidget(AppScope(store: store, child: const MaterialApp(home: RecipeWizard())));
+    await flush();
+    Finder field(String label) => find.widgetWithText(TextField, label);
+
+    // 1. Product: 40 pieces of 25 g.
+    await tester.enterText(field('Product name'), 'Kaju katli');
+    await tester.enterText(find.byType(TextField).at(1), '40');
+    await tester.enterText(find.byType(TextField).at(2), '25');
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    // 2. A new ingredient: Kaju at ₹800/kg, 0.5 kg in the batch.
+    await tester.enterText(field('Item'), 'Kaju');
+    await tester.pump();
+    expect(find.text('New item — what do you pay?'), findsOneWidget);
+    await tester.enterText(field('price'), '800');
+    await tester.enterText(find.byType(TextField).last, '0.5'); // kg
+    await tester.pump();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    // 3. Packing: one box (₹5) per piece.
+    await tester.tap(find.text('Add packing'));
+    await tester.pump();
+    await tester.enterText(field('Packing item'), 'Box');
+    await tester.pump();
+    await tester.enterText(field('price'), '5');
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    // 4. Gas ₹50, labour ₹200 for the batch.
+    await tester.enterText(find.byType(TextField).at(0), '50');
+    await tester.enterText(find.byType(TextField).at(2), '200');
+    await tester.pump();
+    await tester.tap(find.text('See the cost'));
+    await flush(12);
+
+    // (400 kaju + 40 boxes × 5 + 50 + 200) / 40 pieces = ₹21.25 a piece.
+    expect(find.text('Kaju katli costs ₹21.25 per pcs'), findsOneWidget);
+    final f = store.formulas.single;
+    expect(f.outputQty, di(40));
+    final lines = store.linesOf(f.id);
+    expect(lines.map((l) => '${store.item(l.itemId)!.name} ${qtyText(l.qty)} ${l.unit}'), ['Kaju 0.5 kg', 'Box 40 pcs']);
+    expect(store.items.firstWhere((i) => i.name == 'Box').stockClass, StockClass.packing);
+    expect(store.directCostsOf(f.id).map((c) => c.name), ['Gas', 'Labour']);
+
+    // 5. 40% margin → ₹36 (rounded up to the rupee); profit shown; Done saves it.
+    await tester.tap(find.textContaining('40% margin'));
+    await tester.pump();
+    expect(find.text('You earn ₹14.75 on every pcs'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await flush();
+    expect(store.items.firstWhere((i) => i.name == 'Kaju katli').salePrice, di(36));
+
+    await tester.pumpWidget(const SizedBox());
+    store.dispose();
+    await tester.pump(Duration.zero);
+  });
+}

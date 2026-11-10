@@ -10,6 +10,7 @@ import '../../widgets/common.dart';
 import '../../widgets/help_texts.dart';
 import '../../widgets/decimal_field.dart';
 import 'cost_cards.dart';
+import 'recipe_wizard.dart';
 
 /// Turns engine errors into messages a business owner understands.
 String explainError(Object e, RiekiStore store) => switch (e) {
@@ -49,16 +50,27 @@ class _RecipeCostingScreenState extends State<RecipeCostingScreen> {
       help: Help.recipes,
       title: '$term costing',
       subtitle: 'Change any quantity, wastage or cost — every number updates instantly.',
-      action: FilledButton.icon(
-        onPressed: () async {
-          final id = await showDialog<int>(
-            context: context,
-            builder: (_) => NewFormulaDialog(store: store),
-          );
-          if (id != null) setState(() => selectedId = id);
-        },
-        icon: const Icon(Icons.add),
-        label: Text('New ${term.toLowerCase()}'),
+      action: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          FilledButton.icon(
+            onPressed: () async {
+              final id = await showRecipeWizard(context);
+              if (id != null) setState(() => selectedId = id);
+            },
+            icon: const Icon(Icons.add),
+            label: Text('New ${term.toLowerCase()}'),
+          ),
+          if (store.activeItems.any((i) => i.kind != ItemKind.purchased && store.formulaForItem(i.id) == null))
+            TextButton(
+              onPressed: () async {
+                final id = await showDialog<int>(context: context, builder: (_) => NewFormulaDialog(store: store));
+                if (id != null) setState(() => selectedId = id);
+              },
+              child: const Text('For a product already in Items'),
+            ),
+        ],
       ),
     );
 

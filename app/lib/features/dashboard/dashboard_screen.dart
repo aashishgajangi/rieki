@@ -13,6 +13,7 @@ import '../items/set_price_dialog.dart';
 import '../production/production_screen.dart' show RunEditor;
 import '../purchase/purchase_screen.dart' show PurchaseEditor;
 import '../settings/devices_screen.dart' show DevicesScreen;
+import '../recipes/recipe_wizard.dart' show showRecipeWizard;
 
 /// One step of the getting-started checklist.
 class _Step {
@@ -59,8 +60,8 @@ class DashboardScreen extends StatelessWidget {
           'List every ${pack.inputTerm.replaceAll('ingredients', 'ingredient').replaceAll('components', 'component')} for one '
               '${pack.runTerm.toLowerCase()}, plus packing, gas and labour — Rieki shows the real cost per piece and per kg.',
           store.formulas.any((f) => store.linesOf(f.id).length >= 2),
-          'Open ${pack.formulaTerm.toLowerCase()}s',
-          () => go('${pack.formulaTerm}s'),
+          'Make a ${pack.formulaTerm.toLowerCase()}',
+          () => showRecipeWizard(context),
         ),
       _Step(
         'Enter a purchase bill',
