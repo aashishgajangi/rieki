@@ -4,6 +4,7 @@ import 'package:rieki_core/rieki_core.dart';
 
 import '../../data/db.dart';
 import '../../data/sample_data.dart';
+import '../../data/business_kind.dart';
 import '../settings/devices_screen.dart' show joinBusiness;
 import '../../data/store.dart';
 
@@ -247,15 +248,11 @@ class _SetupWizardState extends State<SetupWizard> {
 
   void _setType(BusinessType v) => setState(() {
     type = v;
-    if (v == BusinessType.reseller) {
-      pack = resellerPack;
-    } else if (pack == resellerPack) {
-      pack = foodPack;
-    }
+    pack = packAfterTypeChange(v, pack.id);
   });
 
   Widget _industryStep() {
-    final options = type == BusinessType.reseller ? [resellerPack] : industryPacks.where((p) => p.production).toList();
+    final options = packsFor(type);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

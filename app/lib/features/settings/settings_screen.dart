@@ -6,6 +6,7 @@ import '../../data/db.dart';
 import '../../data/store.dart';
 import '../../widgets/common.dart';
 import 'backup_panel.dart';
+import '../../data/business_kind.dart';
 import '../../data/sample_data.dart';
 import 'devices_screen.dart';
 import 'about_screen.dart';
@@ -178,24 +179,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   hintText: 'e.g. Goods once sold will not be taken back. Best before 15 days.',
                 ),
               ),
-              const SizedBox(height: 12),
+              section('What you do'),
+              Text(
+                'Make: you produce goods from raw materials (recipes, batches). Resell: you buy and sell ready goods. '
+                'Both: some of each. Switch any time — your data stays.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 10),
               SegmentedButton<BusinessType>(
                 segments: const [
-                  ButtonSegment(value: BusinessType.manufacturer, label: Text('Make')),
-                  ButtonSegment(value: BusinessType.reseller, label: Text('Resell')),
-                  ButtonSegment(value: BusinessType.hybrid, label: Text('Both')),
+                  ButtonSegment(value: BusinessType.manufacturer, label: Text('Make'), icon: Icon(Icons.precision_manufacturing_outlined)),
+                  ButtonSegment(value: BusinessType.reseller, label: Text('Resell'), icon: Icon(Icons.storefront_outlined)),
+                  ButtonSegment(value: BusinessType.hybrid, label: Text('Both'), icon: Icon(Icons.sync_alt)),
                 ],
                 selected: {type},
                 onSelectionChanged: (s) => setState(() {
                   type = s.first;
+                  packId = packAfterTypeChange(type, packId).id;
                   saved = false;
                 }),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
+                key: ValueKey('pack-$type'),
                 initialValue: packId,
-                decoration: const InputDecoration(labelText: 'Industry'),
-                items: [for (final p in industryPacks) DropdownMenuItem(value: p.id, child: Text(p.name))],
+                decoration: InputDecoration(
+                  labelText: 'Industry',
+                  helperText: type == BusinessType.reseller
+                      ? 'Reselling has no recipes or production'
+                      : 'Recipes and production are switched on',
+                ),
+                items: [for (final p in packsFor(type)) DropdownMenuItem(value: p.id, child: Text(p.name))],
                 onChanged: (v) => setState(() {
                   packId = v!;
                   saved = false;
