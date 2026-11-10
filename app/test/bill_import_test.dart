@@ -154,6 +154,20 @@ void main() {
     'Total                                          11,000.00',
   ];
 
+  test('Kaju on the bill finds the item Cashew; an existing item on a memo stays at 0%', () async {
+    final cashew = await db.saveItem(
+      ItemsCompanion.insert(name: 'Cashew W320', kind: ItemKind.purchased, stockUnit: 'kg', tracking: Tracking.none, gstRate: di(5)),
+      const [],
+    );
+    await settle();
+    final b = readBill(words([...memo.take(7), 'KAJU W-320       5         KGS   800.00        4,000.00', 'Total                                          4,000.00']), ownGstin: own);
+    final d = billToDraft(store, b);
+    expect(d.lines.single.itemId, cashew);
+    expect(d.lines.single.matchedBy, MatchedBy.name); // shown for checking
+    expect(d.gstBill, isFalse);
+    expect(d.lines.single.gstRate, zero); // not the item's 5%
+  });
+
   test('cash memo without GSTIN: supplier found by name; lines at 0% GST; total matches', () async {
     final sharda = await db.saveSupplier(SuppliersCompanion.insert(name: 'Sharda Dry Fruits Co', phone: const Value('9800012345')));
     await settle();
@@ -162,9 +176,10 @@ void main() {
     expect(d.supplierId, sharda);
     expect(d.lines.single.gstRate, zero);
     expect(d.lines.single.gstFromBill, isTrue);
-    // New item from a cash memo: the item gets the usual GST, not the memo's 0%.
+    expect(d.gstBill, isFalse); // no GST on the memo → a No GST bill, never the items' 5%
+    // New item from a cash memo: no rate guessed (0%, the owner may set it).
     final c = NewItemChoice(d.lines.single, suggestionFor(d.lines.single, billChargesGst: b.chargesGst));
-    expect(c.gstRate, di(5));
+    expect(c.gstRate, zero);
     await createItemsFromBill(store, d, [c]);
     expect(d.lines.single.gstRate, zero); // the bill line stays at the bill's 0%
     expect(store.stock.preview(d)!.payable, di(11000));

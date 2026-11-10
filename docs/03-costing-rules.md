@@ -439,6 +439,20 @@ Nothing is posted without the owner reviewing every field.
     ("Bill says: 30 kg × ₹1,011.00 = ₹30,330.00") and turns red when the line
     as entered no longer matches.
 
+- **No GST on the bill** (`chargesNoGst`): no CGST/SGST/IGST amount and no
+  line rate read, and the line amounts add up to the total (±₹1) — or, with
+  no seller GSTIN, nothing to compare. The draft then becomes a No GST bill:
+  every line 0%, no input credit; items' own rates are never filled in. A
+  GST bill whose tax could not be read is not taken as tax-free.
+- **Matching bill text to items**: a remembered text (same supplier first)
+  wins and is shown as "same as an earlier bill"; otherwise the word score
+  (≥ 60 and a clear winner). Words also match their abbreviation, a
+  one-letter slip in words of 4+ letters with the same first letter
+  ("kaaju", "suger"), the industry pack's synonyms ("kaju" = "cashew",
+  "badam" = "almond") and grades written apart ("W-320" = "W320"). A name
+  match is shown "check this" on the line and listed before posting; the
+  owner's choice is remembered on posting.
+
 ## R22. Stock classes and stock audit
 
 Inventory is reported and counted in classes (AS-2 / Schedule III):

@@ -286,4 +286,20 @@ Total                            15,000.00
     expect(b.isEmpty, isTrue);
     expect(b.checks.single.state, CheckState.fail);
   });
+
+  test('a bill with no GST is recognised; unreadable tax on a GST bill is not', () {
+    ReadLine line(String amt, {String? gst}) =>
+        ReadLine(description: 'Kaju', unit: 'kg', amount: d(amt), gstRate: gst == null ? null : d(gst));
+    // Cash memo, no GSTIN: tax-free.
+    expect(ReadBill(lines: [line('800'), line('200')], total: di(1000)).chargesNoGst, isTrue);
+    // GSTIN printed, lines add up to the total: tax-free (composition / bill of supply).
+    expect(ReadBill(sellerGstin: '27AAAAA0000A1Z5', lines: [line('800'), line('200')], total: di(1000)).chargesNoGst, isTrue);
+    // GSTIN printed, total is more than the lines: tax there but unread → not tax-free.
+    expect(ReadBill(sellerGstin: '27AAAAA0000A1Z5', lines: [line('800'), line('200')], total: di(1050)).chargesNoGst, isFalse);
+    // GSTIN printed, no total read: unsure → not tax-free.
+    expect(ReadBill(sellerGstin: '27AAAAA0000A1Z5', lines: [line('800')]).chargesNoGst, isFalse);
+    // Any rate or tax amount → GST bill.
+    expect(ReadBill(lines: [line('800', gst: '5')], total: di(840)).chargesNoGst, isFalse);
+    expect(ReadBill(lines: [line('800')], cgst: di(20), sgst: di(20), total: di(840)).chargesNoGst, isFalse);
+  });
 }

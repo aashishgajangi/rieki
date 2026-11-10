@@ -110,6 +110,20 @@ class ReadBill {
   });
   /// True when the bill charges GST (some CGST/SGST/IGST amount).
   bool get chargesGst => [cgst, sgst, igst].any((v) => v != null && v != zero);
+
+  /// No GST at all on this bill (cash memo, unregistered or composition
+  /// seller): no tax amount and no line rate read, and the line amounts
+  /// add up to the total by themselves (within ₹1 rounding) — or, with no
+  /// seller GSTIN, nothing to compare. A GST bill whose tax could not be
+  /// read is not taken as tax-free.
+  bool get chargesNoGst {
+    if (chargesGst || lines.any((l) => l.gstRate != null && l.gstRate! > zero)) return false;
+    final amounts = [for (final l in lines) l.amount];
+    final comparable = total != null && amounts.isNotEmpty && amounts.every((a) => a != null);
+    if (!comparable) return sellerGstin == null && lines.isNotEmpty;
+    final sum = amounts.fold<Rational>(zero, (a, b) => a + b!) + (roundOff ?? zero);
+    return (sum - total!).abs() <= one;
+  }
   /// The same reading with notes added first (e.g. about photo quality).
   ReadBill withNotes(List<BillCheck> notes) => ReadBill(
     sellerGstin: sellerGstin,

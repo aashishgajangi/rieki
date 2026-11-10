@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:rieki_core/rieki_core.dart';
 
@@ -172,8 +173,9 @@ class _RunEditorState extends State<RunEditor> {
   /// recipe says (normal the first time): offer to use the real count.
   Future<void> _offerRecount(RiekiStore store, RunDraft d) async {
     final f = store.formulas.where((x) => x.id == d.formulaId).firstOrNull;
-    if (f == null || f.outputUnit != 'pcs' || f.outputMode == OutputMode.fromIngredients) return;
-    if (d.outputQty == null || d.batches <= zero) return;
+    if (f == null || d.outputQty == null || d.batches <= zero) return;
+    if (f.outputMode == OutputMode.fromIngredients) return _offerYield(store, d, f);
+    if (f.outputUnit != 'pcs') return _offerWeighed(store, d, f);
     final made = d.outputQty! / d.batches;
     if (made == f.outputQty || made <= zero) return;
     final name = store.item(f.outputItemId)?.name ?? '';
@@ -195,6 +197,48 @@ class _RunEditorState extends State<RunEditor> {
     );
     if (yes == true) await store.db.setPiecesPerBatch(f.id, made);
   }
+
+  /// Output worked out from the ingredients: learn the real yield %.
+  Future<void> _offerYield(RiekiStore store, RunDraft d, FormulaRow f) async {
+    final y = store.production.runYieldPct(d, f, d.outputQty!);
+    if (y == null || y <= zero || y > hundred) return;
+    final real = roundTo(y, 1);
+    if (real == f.yieldPct) return;
+    final name = store.item(f.outputItemId)?.name ?? '';
+    final yes = await _ask(
+      'The recipe for $name expects ${fixed(f.yieldPct, 1)}% yield. This batch gave ${fixed(real, 1)}%.\n\n'
+          'Use ${fixed(real, 1)}% from now on? Cost per ${f.outputUnit} follows the real output.',
+      'Use ${fixed(real, 1)}%',
+    );
+    if (yes) await store.db.updateFormula(f.id, FormulasCompanion(yieldPct: Value(real)));
+  }
+
+  /// Weighed output: learn what one batch really gives.
+  Future<void> _offerWeighed(RiekiStore store, RunDraft d, FormulaRow f) async {
+    final made = d.outputQty! / d.batches;
+    if (made == f.outputQty || made <= zero) return;
+    final name = store.item(f.outputItemId)?.name ?? '';
+    final yes = await _ask(
+      'The recipe for $name says one ${store.pack.runTerm.toLowerCase()} gives ${qtyText(f.outputQty)} ${f.outputUnit}. '
+          'This one gave ${qtyText(made)} ${f.outputUnit}.\n\nUse ${qtyText(made)} ${f.outputUnit} from now on?',
+      'Use ${qtyText(made)} ${f.outputUnit}',
+    );
+    if (yes) await store.db.updateFormula(f.id, FormulasCompanion(outputQty: Value(made)));
+  }
+
+  Future<bool> _ask(String text, String yesLabel) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Update the recipe?'),
+          content: Text(text),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep as it is')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(yesLabel)),
+          ],
+        ),
+      ) ==
+      true;
 
   String _explain(Object e, RiekiStore store) => switch (e) {
     InsufficientStock(:final itemId, :final requested, :final available) =>
@@ -345,8 +389,21 @@ class _RunEditorState extends State<RunEditor> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Ingredients used', style: t.textTheme.titleSmall),
-            Text('Planned from the recipe — change any quantity to what you really used.', style: muted),
+            Row(
+              children: [
+                Expanded(child: Text('Ingredients used', style: t.textTheme.titleSmall)),
+                if (d.actual.isNotEmpty)
+                  TextButton.icon(
+                    onPressed: () => setState(() {
+                      d.actual.clear();
+                      fieldGen++;
+                    }),
+                    icon: const Icon(Icons.restart_alt, size: 18),
+                    label: const Text('Same as recipe'),
+                  ),
+              ],
+            ),
+            Text('Planned from the recipe — change any quantity to what you really used (spilled, extra added…).', style: muted),
             const SizedBox(height: 10),
             for (var i = 0; i < lines.length; i++)
               Builder(
@@ -426,6 +483,19 @@ class _RunEditorState extends State<RunEditor> {
       def = store.production.defaultOutputQty(d, f);
     } catch (_) {}
     final counted = f.outputMode == OutputMode.counted;
+    // Yield of this batch, by weight, in words.
+    String? yieldText;
+    final outQ = d.outputQty ?? def;
+    if (outQ != null) {
+      final y = store.production.runYieldPct(d, f, outQ);
+      final inG = store.production.inputGrams(d, f);
+      final outG = gramsOf(outQ, Units.parse(f.outputUnit), store.converter(f.outputItemId));
+      if (y != null && outG != null) {
+        yieldText = 'Yield ${fixed(y, 1)}% — ${qtyText(roundTo(outG / di(1000), 3))} kg out of '
+            '${qtyText(roundTo(inG / di(1000), 3))} kg of ${store.pack.inputTerm}'
+            '${y > hundred ? ' (more than went in — check the output or a missing ingredient)' : ''}.';
+      }
+    }
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -449,11 +519,38 @@ class _RunEditorState extends State<RunEditor> {
                 '${fixed(exec.summary.outputPct, 1)}% of expected',
                 color: exec.summary.outputPct < hundred ? Colors.deepOrange : t.colorScheme.tertiary,
               ),
+            if (yieldText != null) SizedBox(width: double.infinity, child: Text(yieldText, style: t.textTheme.bodyMedium)),
+            TextButton.icon(
+              onPressed: () => _yieldHelp(store, f),
+              icon: const Icon(Icons.help_outline, size: 18),
+              label: const Text('What is yield?'),
+            ),
           ],
         ),
       ),
     );
   }
+
+  void _yieldHelp(RiekiStore store, FormulaRow f) => showDialog<void>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('What is yield?'),
+      content: SingleChildScrollView(
+        child: Text(
+          'Yield is how much finished product you get from the ingredients, by weight.\n\n'
+          'Example: 2.35 kg of besan, sugar and ghee become 2.28 kg of ladoo → yield 97%. '
+          'The 3% is lost to roasting (water dries out), sticking to the pan and tasting.\n\n'
+          '• 100% = nothing lost.\n'
+          '• Sweets and snacks: usually 90–98%.\n'
+          '• Fried items can gain oil; boiled or baked items can lose a lot of water.\n\n'
+          'Why it matters: the same ingredient cost spread over less product makes each kg or piece costlier. '
+          'Weigh (or count) what comes out of your first few batches and record it here — '
+          'Rieki then offers to use the real figure in the ${store.pack.formulaTerm.toLowerCase()}.',
+        ),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+    ),
+  );
 
   Widget _summary(RiekiStore store, RunExec e) {
     final t = Theme.of(context);

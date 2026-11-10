@@ -32,6 +32,10 @@ class IndustryPack {
   final List<String> preferredUnits;
   final Tracking defaultTracking;
 
+  /// Words that name the same thing on suppliers' bills ("kaju" = "cashew"),
+  /// each mapped to one shared word. Used when matching bill lines to items.
+  final Map<String, String> nameSynonyms;
+
   const IndustryPack({
     required this.id,
     required this.name,
@@ -48,8 +52,53 @@ class IndustryPack {
     required this.categories,
     required this.preferredUnits,
     required this.defaultTracking,
+    this.nameSynonyms = const {},
   });
 }
+
+/// Hindi / regional and English names of common food items, as suppliers
+/// write them. Each word maps to one shared word.
+const indianFoodSynonyms = {
+  'kaju': 'cashew', 'cashews': 'cashew', 'cashewnut': 'cashew', 'cashewnuts': 'cashew',
+  'badam': 'almond', 'almonds': 'almond', 'badaam': 'almond',
+  'pista': 'pistachio', 'pistachios': 'pistachio', 'pistas': 'pistachio',
+  'kishmish': 'raisin', 'kismis': 'raisin', 'raisins': 'raisin', 'manuka': 'raisin',
+  'akhrot': 'walnut', 'walnuts': 'walnut',
+  'khajur': 'dates', 'khajoor': 'dates', 'date': 'dates',
+  'anjeer': 'fig', 'anjir': 'fig', 'figs': 'fig',
+  'makhana': 'foxnut', 'makhane': 'foxnut',
+  'elaichi': 'cardamom', 'ilaichi': 'cardamom', 'velchi': 'cardamom',
+  'jeera': 'cumin', 'jira': 'cumin',
+  'haldi': 'turmeric',
+  'dalchini': 'cinnamon',
+  'laung': 'clove', 'lavang': 'clove', 'cloves': 'clove',
+  'saunf': 'fennel', 'badishep': 'fennel',
+  'til': 'sesame', 'teel': 'sesame',
+  'ajwain': 'carom', 'ova': 'carom',
+  'methi': 'fenugreek',
+  'hing': 'asafoetida',
+  'kalonji': 'nigella',
+  'kesar': 'saffron',
+  'jaiphal': 'nutmeg',
+  'dhania': 'coriander', 'dhaniya': 'coriander',
+  'mirchi': 'chilli', 'mirch': 'chilli', 'chili': 'chilli', 'chillies': 'chilli',
+  'gud': 'jaggery', 'gur': 'jaggery', 'gul': 'jaggery',
+  'cheeni': 'sugar', 'chini': 'sugar', 'shakkar': 'sugar', 'sakhar': 'sugar',
+  'namak': 'salt', 'mith': 'salt',
+  'tel': 'oil',
+  'tup': 'ghee',
+  'sooji': 'semolina', 'suji': 'semolina', 'rava': 'semolina', 'rawa': 'semolina',
+  'chawal': 'rice', 'tandul': 'rice',
+  'doodh': 'milk', 'dudh': 'milk',
+  'dahi': 'curd', 'yogurt': 'curd', 'yoghurt': 'curd',
+  'mawa': 'khoa', 'khoya': 'khoa',
+  'nariyal': 'coconut', 'naral': 'coconut', 'copra': 'coconut', 'khopra': 'coconut',
+  'imli': 'tamarind', 'chinch': 'tamarind',
+  'moongfali': 'peanut', 'mungfali': 'peanut', 'shengdana': 'peanut', 'groundnut': 'peanut', 'peanuts': 'peanut',
+  'pyaz': 'onion', 'kanda': 'onion', 'onions': 'onion',
+  'lehsun': 'garlic', 'lasun': 'garlic',
+  'adrak': 'ginger', 'aale': 'ginger',
+};
 
 const foodPack = IndustryPack(
   id: 'food',
@@ -73,6 +122,7 @@ const foodPack = IndustryPack(
   ],
   preferredUnits: ['kg', 'g', 'l', 'ml', 'pcs'],
   defaultTracking: Tracking.batch,
+  nameSynonyms: indianFoodSynonyms,
 );
 
 const resellerPack = IndustryPack(
@@ -91,6 +141,7 @@ const resellerPack = IndustryPack(
   categories: ['Goods for resale', 'Packing material', 'Consumables'],
   preferredUnits: ['pcs', 'kg', 'l', 'dozen'],
   defaultTracking: Tracking.none,
+  nameSynonyms: indianFoodSynonyms,
 );
 
 const electronicsPack = IndustryPack(

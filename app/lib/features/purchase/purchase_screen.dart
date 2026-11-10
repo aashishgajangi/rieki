@@ -291,6 +291,14 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
     draft.billNo = billNo.text;
     final out = <String>[];
     // Bill lines without an item are left out of the posted bill.
+    // Found by name only: say where the stock goes, once, before posting.
+    final byName = [
+      for (final l in draft.lines)
+        if (l.itemId != null && l.matchedBy == MatchedBy.name) '"${l.billText}" → ${store.item(l.itemId!)?.name}',
+    ];
+    if (byName.isNotEmpty) {
+      out.add('Matched by name — check the stock goes to the right item: ${byName.join('; ')}.');
+    }
     final skipped = [for (final l in draft.lines) if (l.itemId == null && l.billText.isNotEmpty) l.billText];
     if (skipped.isNotEmpty) {
       out.add(
@@ -980,13 +988,14 @@ class _LineCard extends StatelessWidget {
                     expandedInsets: EdgeInsets.zero,
                     enableFilter: true,
                     requestFocusOnTap: true,
-                    label: const Text('Item'),
+                    label: Text(l.billText.isNotEmpty ? 'Adds stock to' : 'Item'),
                     dropdownMenuEntries: [for (final i in items) DropdownMenuEntry(value: i.id, label: i.name)],
                     onSelected: (id) {
                       if (id == null) return;
                       final it = store.item(id)!;
                       if (l.billText.isNotEmpty) {
-                        applyItemToBillLine(store, l, it, billDate);
+                        applyItemToBillLine(store, l, it, billDate, gstBill: gstBill);
+                        l.matchedBy = null; // chosen by the owner
                         onChanged();
                         return;
                       }
@@ -1004,15 +1013,7 @@ class _LineCard extends StatelessWidget {
                   IconButton(onPressed: onRemove, icon: const Icon(Icons.close), tooltip: 'Remove line'),
               ],
             ),
-            if (l.billText.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  'On bill: ${l.billText}${l.billUnit.isEmpty ? '' : ' (${l.billUnit})'}'
-                  '${l.itemId == null ? ' — choose the item' : ''}',
-                  style: t.textTheme.bodySmall?.copyWith(color: l.itemId == null ? RiekiColors.loss : null),
-                ),
-              ),
+            if (l.billText.isNotEmpty) _MatchNote(line: l, item: item),
             if (l.billAmount != null) _BillFigures(l),
             if (l.billText.isNotEmpty && l.itemId == null && onNewItem != null)
               Align(
@@ -1409,6 +1410,52 @@ class BillDetail extends StatelessWidget {
 }
 
 /// What the scanned e-invoice QR says.
+/// What the bill says and how sure Rieki is that it goes into [item]'s
+/// stock: remembered (confirmed on an earlier bill), found by name (check
+/// it), picked by you, or not found.
+class _MatchNote extends StatelessWidget {
+  final PurchaseLineDraft line;
+  final ItemRow? item;
+  const _MatchNote({required this.line, required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final l = line;
+    final (IconData icon, Color color, String note) = switch ((item, l.matchedBy)) {
+      (null, _) => (Icons.help_outline, RiekiColors.loss, 'Not found in your items — pick the item above, or add it as new.'),
+      (_, MatchedBy.remembered) => (Icons.verified_outlined, RiekiColors.profit, 'Same as on an earlier bill.'),
+      (_, MatchedBy.name) => (
+        Icons.warning_amber_rounded,
+        Colors.deepOrange,
+        'Matched by name — check this is ${item!.name}. Rieki remembers it once you save.',
+      ),
+      _ => (Icons.check, t.colorScheme.onSurfaceVariant, 'Picked by you — Rieki remembers it once you save.'),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Bill says: ${l.billText}${l.billUnit.isEmpty ? '' : ' (${l.billUnit})'}',
+            style: t.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 2),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, size: 16, color: color),
+              const SizedBox(width: 4),
+              Expanded(child: Text(note, style: t.textTheme.bodySmall?.copyWith(color: color))),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ReadBillCard extends StatelessWidget {
   final ReadBill b;
   final List<String> notes;

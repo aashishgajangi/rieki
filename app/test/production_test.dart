@@ -181,4 +181,28 @@ void main() {
     expect(store.runs, isEmpty);
     expect(store.inventory.onHand('$besan'), d('0.5'));
   });
+
+  test('batch yield: weighed output ÷ net ingredient weight (docs R5a)', () async {
+    final besan = await buyItem('Besan', '1');
+    final sugar = await buyItem('Sugar', '1');
+    final ladooKg = await db.saveItem(
+      ItemsCompanion.insert(name: 'Ladoo loose', kind: ItemKind.manufactured, stockUnit: 'kg', tracking: Tracking.none, gstRate: di(5)),
+      const [],
+    );
+    final f = await db.createFormula(ladooKg, one, 'kg');
+    await db.updateFormula(f, const FormulasCompanion(outputMode: Value(OutputMode.fromIngredients)));
+    await db.addFormulaLine(f, besan, one, 'kg');
+    await db.addFormulaLine(f, sugar, di(1500), 'g');
+    await start();
+    final row = store.formulas.single;
+    final draft = RunDraft(f);
+    expect(store.production.inputGrams(draft, row), di(2500));
+    expect(store.production.defaultOutputQty(draft, row), d('2.5')); // 100% yield in the recipe
+    // 2.4 kg came out → 96%.
+    expect(store.production.runYieldPct(draft, row, d('2.4')), di(96));
+    // The recipe learns it: next batch expects 2.4 kg.
+    await db.updateFormula(f, FormulasCompanion(yieldPct: Value(di(96))));
+    await settle();
+    expect(store.production.defaultOutputQty(RunDraft(f), store.formulas.single), d('2.4'));
+  });
 }

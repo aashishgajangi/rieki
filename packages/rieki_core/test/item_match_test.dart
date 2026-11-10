@@ -17,8 +17,26 @@ void main() {
 
   test('unsure → null (owner picks)', () {
     expect(matchItem('Oil 15L', items), isNull); // refined or sunflower?
-    expect(matchItem('Suger', items), isNull); // spelling not guessed
     expect(matchItem('Cashew W240', items), isNull);
+  });
+
+  test('one-letter slips in longer words are forgiven (owner, 2026-11-10)', () {
+    expect(matchItem('Suger M-30', items), 2);
+    expect(matchItem('MAYDA 50kg', items), 1);
+    expect(matchItem('Nugar', items), isNull); // a different first letter is never guessed
+  });
+
+  test('pack synonyms: Kaju = Cashew, Badam = Almonds', () {
+    final dry = {1: 'Cashew W320', 2: 'Almonds', 3: 'Raisins', 4: 'Pista Salted'};
+    final syn = foodPack.nameSynonyms;
+    expect(matchItem('KAJU W-320 1KG', dry, synonyms: syn), 1);
+    expect(matchItem('Badam Californian', dry, synonyms: syn), 2);
+    expect(matchItem('Kishmish Indian', dry, synonyms: syn), 3);
+    expect(matchItem('Pistachio salted 250g', dry, synonyms: syn), 4);
+    expect(matchItem('Kaaju W320', dry, synonyms: syn), 1); // spelling slip
+    expect(matchItem('KAJU W-320 1KG', dry), isNull); // without the pack's words
+    expect(findItem('Kaju W320', dry, synonyms: syn)?.$2, MatchedBy.name);
+    expect(findItem('Kaju W320', dry, rememberedAny: {'kaju w320': 1})?.$2, MatchedBy.remembered);
   });
 
   test('remembered names win, same supplier first', () {

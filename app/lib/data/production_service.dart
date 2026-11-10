@@ -111,6 +111,19 @@ class ProductionService {
   /// from ingredients → actual ingredient weight × yield (docs R5a).
   Rational defaultOutputQty(RunDraft d, FormulaRow f) {
     if (f.outputMode != OutputMode.fromIngredients) return store.outputQtyOf(f) * d.batches;
+    return outputForYield(inputGrams(d, f), f.yieldPct, Units.parse(f.outputUnit), store.converter(f.outputItemId));
+  }
+
+  /// Yield of this run: [outputQty] (in the recipe's output unit) as a
+  /// share of the net ingredient weight used, ×100 (docs R5a). Null when
+  /// the output or the ingredients have no weight.
+  Rational? runYieldPct(RunDraft d, FormulaRow f, Rational outputQty) {
+    final out = gramsOf(outputQty, Units.parse(f.outputUnit), store.converter(f.outputItemId));
+    return YieldAnalysis(inputGrams(d, f), const [], out).impliedYieldPct;
+  }
+
+  /// Net weight of the ingredients this run uses, in grams (wastage out).
+  Rational inputGrams(RunDraft d, FormulaRow f) {
     final lines = store.linesOf(f.id);
     final planned = plan(f, d.batches);
     final actual = actualStockQty(d, f, planned);
@@ -121,7 +134,7 @@ class ProductionService {
       final net = actual[i] * (one - pct(lines[i].wastagePct));
       grams += gramsOf(net, conv.stockUnit, conv) ?? zero;
     }
-    return outputForYield(grams, f.yieldPct, Units.parse(f.outputUnit), store.converter(f.outputItemId));
+    return grams;
   }
 
   Inventory _memoryInventory() => Inventory.replay(store.lots.map(toLotInfo), store.movements.map(toMovement));

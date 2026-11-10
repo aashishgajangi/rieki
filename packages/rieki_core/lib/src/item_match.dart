@@ -18,21 +18,64 @@ const _noise = {
   'pkt', 'pack', 'packet', 'of', 'the', 'and', 'x', 'per', 'qty', 'new', 'brand', 'quality', 'premium', 'best',
 };
 
-Set<String> _tokens(String s) => {
-  for (final t in normalizeItemText(s).split(' '))
-    if (t.isNotEmpty && !_noise.contains(t) && !RegExp(r'^\d+$').hasMatch(t)) t,
+Set<String> _tokens(String s, Map<String, String> synonyms) => {
+  // "W320" and "W-320" are the same grade: split letters from digits.
+  for (final t in normalizeItemText(s).replaceAllMapped(RegExp(r'([a-z])(\d)'), (m) => '${m[1]} ${m[2]}').split(' '))
+    if (t.isNotEmpty && !_noise.contains(t) && !RegExp(r'^\d+$').hasMatch(t)) _canon(t, synonyms),
 };
+
+/// The pack's shared word for [t] — also for a one-letter slip ("kaaju").
+String _canon(String t, Map<String, String> synonyms) {
+  final s = synonyms[t];
+  if (s != null) return s;
+  if (t.length >= 4) {
+    for (final e in synonyms.entries) {
+      if (e.key.length >= 4 && e.key[0] == t[0] && _oneLetterOff(t, e.key)) return e.value;
+    }
+  }
+  return t;
+}
+
+/// True when [a] becomes [b] by one changed, added or removed letter.
+bool _oneLetterOff(String a, String b) {
+  if ((a.length - b.length).abs() > 1) return false;
+  var i = 0, j = 0, edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] == b[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    if (++edits > 1) return false;
+    if (a.length > b.length) {
+      i++;
+    } else if (b.length > a.length) {
+      j++;
+    } else {
+      i++;
+      j++;
+    }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+}
+
+bool _sameWord(String x, String w) =>
+    x == w ||
+    (x.length >= 3 && w.length >= 3 && (x.startsWith(w) || w.startsWith(x))) ||
+    // A one-letter slip in a longer word ("kaaju", "almod").
+    (x.length >= 4 && w.length >= 4 && x[0] == w[0] && _oneLetterOff(x, w));
 
 /// Similarity 0–100 between a bill text and an item name: the share of
 /// the item name's words found on the bill (a word also matches its
-/// abbreviation, e.g. "ref" ↔ "refined"; misspellings are not guessed),
-/// less 5 for each extra word on the bill.
-int nameScore(String billText, String itemName) {
-  final a = _tokens(billText), b = _tokens(itemName);
+/// abbreviation, e.g. "ref" ↔ "refined", a one-letter slip in a word of 4+
+/// letters, and the pack's [synonyms], e.g. "kaju" ↔ "cashew"), less 5 for
+/// each extra word on the bill.
+int nameScore(String billText, String itemName, {Map<String, String> synonyms = const {}}) {
+  final a = _tokens(billText, synonyms), b = _tokens(itemName, synonyms);
   if (a.isEmpty || b.isEmpty) return 0;
   var hit = 0;
   for (final w in b) {
-    if (a.any((x) => x == w || (x.length >= 3 && w.length >= 3 && (x.startsWith(w) || w.startsWith(x))))) hit++;
+    if (a.any((x) => _sameWord(x, w))) hit++;
   }
   // Every item word found → strong; extra bill words lower it a little.
   final cover = hit * 100 ~/ b.length;
@@ -49,14 +92,40 @@ K? matchItem<K>(
   Map<K, String> itemNames, {
   Map<String, K> rememberedForSupplier = const {},
   Map<String, K> rememberedAny = const {},
+  Map<String, String> synonyms = const {},
+}) =>
+    findItem(
+      billText,
+      itemNames,
+      rememberedForSupplier: rememberedForSupplier,
+      rememberedAny: rememberedAny,
+      synonyms: synonyms,
+    )?.$1;
+
+/// How a bill line found its item.
+enum MatchedBy {
+  /// This exact bill text was saved to this item before (owner confirmed).
+  remembered,
+
+  /// Found by the name only — the owner should check it.
+  name,
+}
+
+/// [matchItem] that also says how the item was found.
+(K, MatchedBy)? findItem<K>(
+  String billText,
+  Map<K, String> itemNames, {
+  Map<String, K> rememberedForSupplier = const {},
+  Map<String, K> rememberedAny = const {},
+  Map<String, String> synonyms = const {},
 }) {
   final key = normalizeItemText(billText);
   final r = rememberedForSupplier[key] ?? rememberedAny[key];
-  if (r != null && itemNames.containsKey(r)) return r;
+  if (r != null && itemNames.containsKey(r)) return (r, MatchedBy.remembered);
   K? best;
   var bestScore = 0, second = 0;
   for (final e in itemNames.entries) {
-    final s = nameScore(billText, e.value);
+    final s = nameScore(billText, e.value, synonyms: synonyms);
     if (s > bestScore) {
       second = bestScore;
       bestScore = s;
@@ -67,7 +136,7 @@ K? matchItem<K>(
   }
   // A perfect match (every word, nothing extra) beats any partial one.
   final clear = bestScore - second >= 15 || (bestScore == 100 && second < 100);
-  return bestScore >= 60 && clear ? best : null;
+  return bestScore >= 60 && clear && best != null ? (best, MatchedBy.name) : null;
 }
 
 /// A new item suggested from a bill line the business does not have yet

@@ -15,6 +15,10 @@ import 'sync_service.dart';
 
 class PurchaseLineDraft {
   int? itemId;
+
+  /// How a line read from a bill found its item (null: picked by the owner
+  /// or typed by hand). Name matches are shown for checking.
+  MatchedBy? matchedBy;
   Rational qty = one;
   String unit = '';
   Rational? rate;

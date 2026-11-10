@@ -25,6 +25,7 @@ PurchaseDraft billToDraft(RiekiStore store, ReadBill b, {PurchaseDraft? into}) {
       if (supplier != null && a.supplierId == supplier.id) a.billText: a.itemId,
   };
   final remAny = {for (final a in store.itemAliases) a.billText: a.itemId};
+  final synonyms = store.pack.nameSynonyms;
 
   d.lines.clear();
   for (final r in b.lines) {
@@ -42,11 +43,18 @@ PurchaseDraft billToDraft(RiekiStore store, ReadBill b, {PurchaseDraft? into}) {
       ..billAmount = r.amount;
     // A discount as big as the line is a misread, never a real discount.
     if (l.rate != null && l.discount >= l.qty * l.rate!) l.discount = zero;
-    l.itemId = matchItem(r.description, buyable, rememberedForSupplier: remSupplier, rememberedAny: remAny);
-    if (l.itemId != null) applyItemToBillLine(store, l, store.item(l.itemId!)!, d.date);
+    final found = findItem(r.description, buyable, rememberedForSupplier: remSupplier, rememberedAny: remAny, synonyms: synonyms);
+    if (found != null) {
+      applyItemToBillLine(store, l, store.item(found.$1)!, d.date);
+      l.matchedBy = found.$2;
+    }
     d.lines.add(l);
   }
   if (d.lines.isEmpty) d.lines.add(PurchaseLineDraft());
+  // No GST on the bill → a No GST bill: 0% everywhere, no input credit —
+  // never the items' own rates (owner, 2026-11-10).
+  d.gstBill = true;
+  if (b.chargesNoGst) noGstBill(d);
   return d;
 }
 
@@ -74,14 +82,15 @@ SupplierRow? supplierForBill(RiekiStore store, ReadBill b) {
     for (final s in active)
       if (b.sellerGstin == null || s.gstin == null || s.gstin!.isEmpty) s.id: s.name,
   };
-  final id = matchItem(name, candidates);
+  final id = matchItem(name, candidates);  // supplier names: no item synonyms
   return id == null ? null : active.firstWhere((s) => s.id == id);
 }
 
 /// Sets [item] on a line read from a bill: the bill's unit if the item
 /// knows it (kg, or a packing unit like "Bag" set up as a conversion),
-/// else the stock unit; the bill's GST rate if printed, else the item's.
-void applyItemToBillLine(RiekiStore store, PurchaseLineDraft l, ItemRow item, DateTime billDate) {
+/// else the stock unit; the bill's GST rate if printed, else the item's —
+/// on a No GST bill always 0.
+void applyItemToBillLine(RiekiStore store, PurchaseLineDraft l, ItemRow item, DateTime billDate, {bool gstBill = true}) {
   l.itemId = item.id;
   final usable = store.converter(item.id).usableUnits().map((u) => u.code).toList();
   final printed = l.billUnit.trim();
@@ -90,7 +99,11 @@ void applyItemToBillLine(RiekiStore store, PurchaseLineDraft l, ItemRow item, Da
     (u) => u == std || u.toLowerCase() == printed.toLowerCase().replaceAll('.', ''),
     orElse: () => item.stockUnit,
   );
-  if (!l.gstFromBill) l.gstRate = item.gstRate;
+  if (!gstBill) {
+    l.gstRate = zero;
+  } else if (!l.gstFromBill) {
+    l.gstRate = item.gstRate;
+  }
   if (item.expiryTracked && item.shelfLifeDays != null && l.expiry == null) {
     l.expiry = billDate.add(Duration(days: item.shelfLifeDays!));
   }
@@ -153,7 +166,7 @@ class NewItemChoice {
     : name = s.name,
       stockUnit = s.stockUnit,
       pack = s.pack,
-      gstRate = s.gstRate ?? defaultGst ?? di(5),
+      gstRate = s.gstRate ?? defaultGst ?? zero, // never a silent 5%: each bill brings its rate
       hsn = s.hsn;
 }
 
@@ -203,6 +216,6 @@ Future<void> createItemsFromBill(RiekiStore store, PurchaseDraft d, List<NewItem
   }
   for (final e in ids.entries) {
     final it = store.item(e.value);
-    if (it != null) applyItemToBillLine(store, e.key, it, d.date);
+    if (it != null) applyItemToBillLine(store, e.key, it, d.date, gstBill: d.gstBill);
   }
 }
