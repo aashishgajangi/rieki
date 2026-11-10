@@ -10,4 +10,4 @@ export const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.gajan
 export const EMAIL = 'support@rieki.app'
 export const COMPANY_SITE = 'https://www.gajangi.com'
 export const PRO_PRICE = '₹1,999'
-export const UPDATED = '9 November 2026'
+export const UPDATED = '10 November 2026'

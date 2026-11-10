@@ -30,7 +30,7 @@ const features = [
 ]
 
 const privacy = [
-  ['No internet needed', 'Rieki works fully offline. On Android it does not even have permission to use the internet. You can check this in your phone’s app settings.'],
+  ['Works offline — no internet needed', 'Rieki works fully offline. It talks only to your own phones and computers on your Wi-Fi, to keep them in sync — never the internet, and there is no server to send anything to.'],
   ['No account, no sign-up', 'Nothing to register. Your business name and figures never leave the phone or computer they are typed on.'],
   ['No ads, no tracking', 'No advertising, no analytics, no data collection. Bills are read on your own phone, not on a server.'],
 ]
@@ -50,7 +50,7 @@ const app = {
   applicationCategory: 'BusinessApplication',
   operatingSystem: 'Android',
   downloadUrl: 'https://play.google.com/store/apps/details?id=com.gajangi.rieki',
-  description: 'Offline recipe costing, purchases, stock, production and GST billing for small food businesses in India. No internet, no account, no tracking.',
+  description: 'Offline recipe costing, purchases, stock, production and GST billing for small food businesses in India. Works offline, no account, no tracking.',
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
 }
 const faqLd = {
@@ -61,7 +61,7 @@ const faqLd = {
 ---
 <Base
   title="Rieki — recipe costing and GST billing that never leaves your device"
-  description="Know the true cost of everything you make. Offline recipe costing, purchases, stock, production and GST billing for small food businesses in India. No internet, no account, no tracking."
+  description="Know the true cost of everything you make. Offline recipe costing, purchases, stock, production and GST billing for small food businesses in India. Works offline, no account, no tracking."
   jsonLd={[app, faqLd]}
 >
   <!-- Hero -->
@@ -76,7 +76,7 @@ const faqLd = {
       </h1>
       <p class="max-w-xl text-lg leading-relaxed text-muted">
         Recipe costing, purchases, stock, production and GST billing for small food businesses — on your phone and computer, with{' '}
-        <strong class="font-semibold text-ink">no internet, no account and nothing sent anywhere.</strong>
+        <strong class="font-semibold text-ink">no account, no tracking and nothing sent to any server.</strong>
       </p>
       <div class="flex flex-wrap items-center gap-3">
         <a href={PLAY_URL} rel="noopener" class="rounded-full bg-forest px-6 py-3 text-base font-semibold text-white hover:bg-forest-deep">Get it on Google Play — free</a>
