@@ -75,5 +75,5 @@ chmod 755 "$TAR/install-menu-entry.sh"
 printf 'Rieki %s for Linux (x64)\n\nRun ./rieki — or ./install-menu-entry.sh to add it to your app menu.\nNeeds glibc 2.34+ and GTK 3 (Ubuntu 22.04+, Debian 12+, Fedora 35+).\nhttps://rieki.app · support@rieki.app\n' "$VER" > "$TAR/README.txt"
 tar -C "$(dirname "$TAR")" -czf "$DIST/rieki-${VER}-linux-x64.tar.gz" rieki
 
-(cd "$DIST" && sha256sum *.deb *.tar.gz > SHA256SUMS)
+(cd "$DIST" && sha256sum *.deb *.tar.gz > SHA256SUMS && md5sum *.deb *.tar.gz > MD5SUMS)
 ls -lh "$DIST"

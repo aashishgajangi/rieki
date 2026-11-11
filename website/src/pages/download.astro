@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro'
-import { EMAIL, PLAY_URL, LINUX_VERSION } from '../consts'
+import { EMAIL, PLAY_URL, LINUX_VERSION, LINUX_DEB_MD5 } from '../consts'
 const deb = `/downloads/rieki_${LINUX_VERSION}_amd64.deb`
 const tgz = `/downloads/rieki-${LINUX_VERSION}-linux-x64.tar.gz`
 const platforms = [
@@ -28,7 +28,8 @@ const platforms = [
       <p class="mt-2 text-muted">Ubuntu 22.04+, Debian 12+, Linux Mint 21+, Fedora 35+ (64-bit).</p>
       <a href={deb} class="mt-4 block rounded-full bg-forest px-5 py-2.5 text-center font-semibold text-white hover:bg-forest-deep">Download .deb</a>
       <a href={tgz} class="mt-2 block rounded-full border border-forest/30 px-5 py-2.5 text-center font-semibold text-forest hover:bg-cream">Download .tar.gz</a>
-      <p class="mt-3 text-xs text-muted">Version {LINUX_VERSION} · <a href="/downloads/SHA256SUMS" class="underline underline-offset-2">SHA-256 checksums</a></p>
+      <p class="mt-3 text-xs text-muted">Version {LINUX_VERSION} · <a href="/downloads/SHA256SUMS" class="underline underline-offset-2">SHA-256</a> · <a href="/downloads/MD5SUMS" class="underline underline-offset-2">MD5</a> checksums</p>
+      <p class="mt-1 break-all text-xs text-muted">.deb MD5: <code>{LINUX_DEB_MD5}</code></p>
     </div>
   </section>
   <section class="mx-auto max-w-3xl px-4 pb-4 sm:px-6">
