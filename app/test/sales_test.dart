@@ -229,6 +229,37 @@ void main() {
     File('test/screens/demo_invoice.pdf').writeAsBytesSync(bytes);
   });
 
+  test('thermal receipts 80 mm and 58 mm (saved to test/screens/demo_receipt_*.pdf)', () async {
+    await setUpWith(GstScheme.regular);
+    await (db.update(db.businesses)).write(
+      const BusinessesCompanion(
+        gstin: Value('27AAPFU0939F1ZV'),
+        address: Value('Shop 4, Market Road, Pune 411001'),
+        phone: Value('9890000000'),
+        upiId: Value('nisargalahari@okicici'),
+        invoiceNote: Value('Best before 15 days from date of bill.'),
+      ),
+    );
+    final b = dealerBill(customer: dealer, paid: di(500))
+      ..pricesIncludeTax = true
+      ..discount = di(5)
+      ..discountPercent = true;
+    final id = await store.salesSvc.post(b);
+    await settle();
+    Directory('test/screens').createSync(recursive: true);
+    for (final p in [BillPaper.roll80, BillPaper.roll58]) {
+      final bytes = await billPdf(store, id, paper: p);
+      expect(bytes.length, greaterThan(1000));
+      File('test/screens/demo_receipt_${p.name}.pdf').writeAsBytesSync(bytes);
+    }
+    // The device's choice is used when no size is given.
+    await db.update(db.thisDevice).write(const ThisDeviceCompanion(billPaper: Value(BillPaper.roll58)));
+    await settle();
+    expect(store.device!.billPaper, BillPaper.roll58);
+    final a4 = await billPdf(store, id, paper: BillPaper.a4);
+    expect(a4.length, greaterThan(1000));
+  });
+
   test('owner channel with commission: bill → saved → reports net of commission', () async {
     await setUpWith(GstScheme.regular);
     expect(store.channels.map((c) => c.name), containsAll(['Counter', 'Dealer / wholesale', 'Online', 'Orders']));

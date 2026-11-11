@@ -6,7 +6,9 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:rieki_core/rieki_core.dart';
 
+import '../../data/db.dart';
 import '../../data/store.dart';
+import 'receipt_pdf.dart';
 
 pw.ThemeData? _theme;
 
@@ -245,13 +247,38 @@ Future<Uint8List> buildInvoicePdf(RiekiStore store, int saleId, {pw.ThemeData? t
 String _fileName(RiekiStore store, int saleId) =>
     '${store.sales.firstWhere((s) => s.id == saleId).invoiceNo.replaceAll('/', '-')}.pdf';
 
-/// Share sheet (WhatsApp, email…) on phones; save/share on desktop.
-Future<void> shareInvoicePdf(RiekiStore store, int saleId) async =>
-    Printing.sharePdf(bytes: await buildInvoicePdf(store, saleId), filename: _fileName(store, saleId));
+/// The bill as a PDF on [paper] (default: this device's bill paper).
+Future<Uint8List> billPdf(RiekiStore store, int saleId, {BillPaper? paper}) {
+  final p = paper ?? store.device?.billPaper ?? BillPaper.a4;
+  return p == BillPaper.a4 ? buildInvoicePdf(store, saleId) : buildReceiptPdf(store, saleId, p);
+}
 
-/// System print dialog (any printer the device supports, or "Save as PDF").
-Future<void> printInvoicePdf(RiekiStore store, int saleId) async =>
-    Printing.layoutPdf(name: _fileName(store, saleId), onLayout: (_) async => buildInvoicePdf(store, saleId));
+PdfPageFormat _format(BillPaper p) => switch (p) {
+  BillPaper.a4 => PdfPageFormat.a4,
+  BillPaper.roll80 => PdfPageFormat.roll80,
+  BillPaper.roll58 => PdfPageFormat.roll57,
+};
+
+/// Share sheet (WhatsApp, email…) on phones; save/share on desktop.
+Future<void> shareInvoicePdf(RiekiStore store, int saleId, {BillPaper? paper}) async =>
+    Printing.sharePdf(bytes: await billPdf(store, saleId, paper: paper), filename: _fileName(store, saleId));
+
+/// Prints on this device's paper. Desktop with a saved printer: straight to
+/// it; otherwise the system print dialog (any printer, or "Save as PDF").
+Future<void> printInvoicePdf(RiekiStore store, int saleId, {BillPaper? paper}) async {
+  final p = paper ?? store.device?.billPaper ?? BillPaper.a4;
+  final url = store.device?.printerUrl ?? '';
+  if (url.isNotEmpty && (await Printing.info()).directPrint) {
+    final ok = await Printing.directPrintPdf(
+      printer: Printer(url: url),
+      name: _fileName(store, saleId),
+      format: _format(p),
+      onLayout: (_) => billPdf(store, saleId, paper: p),
+    );
+    if (ok) return;
+  }
+  await Printing.layoutPdf(name: _fileName(store, saleId), format: _format(p), onLayout: (_) => billPdf(store, saleId, paper: p));
+}
 
 /// UPI deep link (NPCI format) with the exact amount and bill reference.
 String upiPayLink(String upiId, String payeeName, Rational amount, String note) {

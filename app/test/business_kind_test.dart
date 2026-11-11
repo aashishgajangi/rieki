@@ -13,5 +13,8 @@ void main() {
     expect(packAfterTypeChange(BusinessType.reseller, 'food').id, 'retail');
     expect(packsFor(BusinessType.reseller).map((p) => p.id), ['retail']);
     expect(packsFor(BusinessType.manufacturer).every((p) => p.production), isTrue);
+    // Food first: new makers are not offered electronics; a business using it keeps it.
+    expect(packsFor(BusinessType.manufacturer).map((p) => p.id), ['food']);
+    expect(packsFor(BusinessType.manufacturer, keep: 'electronics').map((p) => p.id), ['food', 'electronics']);
   });
 }

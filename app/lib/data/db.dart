@@ -549,9 +549,19 @@ class ThisDevice extends Table {
   /// (schema v19). Always a local-network address.
   TextColumn get mainAddress => text().withDefault(const Constant(''))();
 
+  /// Paper this device prints bills on (schema v24): A4, or an 80/58 mm
+  /// thermal roll. Per device — the counter phone and the office PC differ.
+  TextColumn get billPaper => textEnum<BillPaper>().withDefault(Constant(BillPaper.a4.name))();
+
+  /// Desktop: the printer bills go to without asking ('' = ask each time).
+  TextColumn get printerUrl => text().withDefault(const Constant(''))();
+
   @override
   Set<Column> get primaryKey => {id};
 }
+
+/// Bill paper (stored by name — append only).
+enum BillPaper { a4, roll80, roll58 }
 
 /// What a helper recorded, waiting to be sent to the main device (v17).
 /// `payload` is the original draft as JSON; `docNo` the number it got here.
@@ -713,12 +723,14 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 23;
+  int get schemaVersion => 24;
 
   /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
   /// add a column only if it is not there yet.
   Future<void> _addColumnIfMissing(Migrator m, TableInfo table, GeneratedColumn column) async {
     final cols = await customSelect('PRAGMA table_info(${table.actualTableName})').get();
+    // No table yet (a much older book): a later step creates it whole.
+    if (cols.isEmpty) return;
     if (cols.any((r) => r.read<String>('name') == column.name)) return;
     await m.addColumn(table, column);
   }
@@ -739,6 +751,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
+      }
+      if (from < 24) {
+        await _addColumnIfMissing(m, thisDevice, thisDevice.billPaper);
+        await _addColumnIfMissing(m, thisDevice, thisDevice.printerUrl);
       }
       if (from < 23) {
         await _addColumnIfMissing(m, purchaseBills, purchaseBills.gstBill);

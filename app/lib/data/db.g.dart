@@ -782,6 +782,28 @@ class $ThisDeviceTable extends ThisDevice
     defaultValue: const Constant(''),
   );
   @override
+  late final GeneratedColumnWithTypeConverter<BillPaper, String> billPaper =
+      GeneratedColumn<String>(
+        'bill_paper',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: Constant(BillPaper.a4.name),
+      ).withConverter<BillPaper>($ThisDeviceTable.$converterbillPaper);
+  static const VerificationMeta _printerUrlMeta = const VerificationMeta(
+    'printerUrl',
+  );
+  @override
+  late final GeneratedColumn<String> printerUrl = GeneratedColumn<String>(
+    'printer_url',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     deviceId,
@@ -790,6 +812,8 @@ class $ThisDeviceTable extends ThisDevice
     seriesCode,
     pairingId,
     mainAddress,
+    billPaper,
+    printerUrl,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -841,6 +865,12 @@ class $ThisDeviceTable extends ThisDevice
         ),
       );
     }
+    if (data.containsKey('printer_url')) {
+      context.handle(
+        _printerUrlMeta,
+        printerUrl.isAcceptableOrUnknown(data['printer_url']!, _printerUrlMeta),
+      );
+    }
     return context;
   }
 
@@ -880,6 +910,16 @@ class $ThisDeviceTable extends ThisDevice
         DriftSqlType.string,
         data['${effectivePrefix}main_address'],
       )!,
+      billPaper: $ThisDeviceTable.$converterbillPaper.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}bill_paper'],
+        )!,
+      ),
+      printerUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}printer_url'],
+      )!,
     );
   }
 
@@ -890,6 +930,8 @@ class $ThisDeviceTable extends ThisDevice
 
   static JsonTypeConverter2<DeviceRole, String, String> $converterrole =
       const EnumNameConverter<DeviceRole>(DeviceRole.values);
+  static JsonTypeConverter2<BillPaper, String, String> $converterbillPaper =
+      const EnumNameConverter<BillPaper>(BillPaper.values);
 }
 
 class DeviceRow extends DataClass implements Insertable<DeviceRow> {
@@ -907,6 +949,13 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
   /// Helper only: where the main device was last found, "192.168.1.5:47321"
   /// (schema v19). Always a local-network address.
   final String mainAddress;
+
+  /// Paper this device prints bills on (schema v24): A4, or an 80/58 mm
+  /// thermal roll. Per device — the counter phone and the office PC differ.
+  final BillPaper billPaper;
+
+  /// Desktop: the printer bills go to without asking ('' = ask each time).
+  final String printerUrl;
   const DeviceRow({
     required this.id,
     required this.deviceId,
@@ -915,6 +964,8 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
     required this.seriesCode,
     this.pairingId,
     required this.mainAddress,
+    required this.billPaper,
+    required this.printerUrl,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -932,6 +983,12 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
       map['pairing_id'] = Variable<String>(pairingId);
     }
     map['main_address'] = Variable<String>(mainAddress);
+    {
+      map['bill_paper'] = Variable<String>(
+        $ThisDeviceTable.$converterbillPaper.toSql(billPaper),
+      );
+    }
+    map['printer_url'] = Variable<String>(printerUrl);
     return map;
   }
 
@@ -946,6 +1003,8 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
           ? const Value.absent()
           : Value(pairingId),
       mainAddress: Value(mainAddress),
+      billPaper: Value(billPaper),
+      printerUrl: Value(printerUrl),
     );
   }
 
@@ -964,6 +1023,10 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
       seriesCode: serializer.fromJson<String>(json['seriesCode']),
       pairingId: serializer.fromJson<String?>(json['pairingId']),
       mainAddress: serializer.fromJson<String>(json['mainAddress']),
+      billPaper: $ThisDeviceTable.$converterbillPaper.fromJson(
+        serializer.fromJson<String>(json['billPaper']),
+      ),
+      printerUrl: serializer.fromJson<String>(json['printerUrl']),
     );
   }
   @override
@@ -979,6 +1042,10 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
       'seriesCode': serializer.toJson<String>(seriesCode),
       'pairingId': serializer.toJson<String?>(pairingId),
       'mainAddress': serializer.toJson<String>(mainAddress),
+      'billPaper': serializer.toJson<String>(
+        $ThisDeviceTable.$converterbillPaper.toJson(billPaper),
+      ),
+      'printerUrl': serializer.toJson<String>(printerUrl),
     };
   }
 
@@ -990,6 +1057,8 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
     String? seriesCode,
     Value<String?> pairingId = const Value.absent(),
     String? mainAddress,
+    BillPaper? billPaper,
+    String? printerUrl,
   }) => DeviceRow(
     id: id ?? this.id,
     deviceId: deviceId ?? this.deviceId,
@@ -998,6 +1067,8 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
     seriesCode: seriesCode ?? this.seriesCode,
     pairingId: pairingId.present ? pairingId.value : this.pairingId,
     mainAddress: mainAddress ?? this.mainAddress,
+    billPaper: billPaper ?? this.billPaper,
+    printerUrl: printerUrl ?? this.printerUrl,
   );
   DeviceRow copyWithCompanion(ThisDeviceCompanion data) {
     return DeviceRow(
@@ -1012,6 +1083,10 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
       mainAddress: data.mainAddress.present
           ? data.mainAddress.value
           : this.mainAddress,
+      billPaper: data.billPaper.present ? data.billPaper.value : this.billPaper,
+      printerUrl: data.printerUrl.present
+          ? data.printerUrl.value
+          : this.printerUrl,
     );
   }
 
@@ -1024,14 +1099,25 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
           ..write('role: $role, ')
           ..write('seriesCode: $seriesCode, ')
           ..write('pairingId: $pairingId, ')
-          ..write('mainAddress: $mainAddress')
+          ..write('mainAddress: $mainAddress, ')
+          ..write('billPaper: $billPaper, ')
+          ..write('printerUrl: $printerUrl')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, deviceId, name, role, seriesCode, pairingId, mainAddress);
+  int get hashCode => Object.hash(
+    id,
+    deviceId,
+    name,
+    role,
+    seriesCode,
+    pairingId,
+    mainAddress,
+    billPaper,
+    printerUrl,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1042,7 +1128,9 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
           other.role == this.role &&
           other.seriesCode == this.seriesCode &&
           other.pairingId == this.pairingId &&
-          other.mainAddress == this.mainAddress);
+          other.mainAddress == this.mainAddress &&
+          other.billPaper == this.billPaper &&
+          other.printerUrl == this.printerUrl);
 }
 
 class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
@@ -1053,6 +1141,8 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
   final Value<String> seriesCode;
   final Value<String?> pairingId;
   final Value<String> mainAddress;
+  final Value<BillPaper> billPaper;
+  final Value<String> printerUrl;
   const ThisDeviceCompanion({
     this.id = const Value.absent(),
     this.deviceId = const Value.absent(),
@@ -1061,6 +1151,8 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
     this.seriesCode = const Value.absent(),
     this.pairingId = const Value.absent(),
     this.mainAddress = const Value.absent(),
+    this.billPaper = const Value.absent(),
+    this.printerUrl = const Value.absent(),
   });
   ThisDeviceCompanion.insert({
     this.id = const Value.absent(),
@@ -1070,6 +1162,8 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
     this.seriesCode = const Value.absent(),
     this.pairingId = const Value.absent(),
     this.mainAddress = const Value.absent(),
+    this.billPaper = const Value.absent(),
+    this.printerUrl = const Value.absent(),
   }) : deviceId = Value(deviceId);
   static Insertable<DeviceRow> custom({
     Expression<int>? id,
@@ -1079,6 +1173,8 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
     Expression<String>? seriesCode,
     Expression<String>? pairingId,
     Expression<String>? mainAddress,
+    Expression<String>? billPaper,
+    Expression<String>? printerUrl,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1088,6 +1184,8 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
       if (seriesCode != null) 'series_code': seriesCode,
       if (pairingId != null) 'pairing_id': pairingId,
       if (mainAddress != null) 'main_address': mainAddress,
+      if (billPaper != null) 'bill_paper': billPaper,
+      if (printerUrl != null) 'printer_url': printerUrl,
     });
   }
 
@@ -1099,6 +1197,8 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
     Value<String>? seriesCode,
     Value<String?>? pairingId,
     Value<String>? mainAddress,
+    Value<BillPaper>? billPaper,
+    Value<String>? printerUrl,
   }) {
     return ThisDeviceCompanion(
       id: id ?? this.id,
@@ -1108,6 +1208,8 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
       seriesCode: seriesCode ?? this.seriesCode,
       pairingId: pairingId ?? this.pairingId,
       mainAddress: mainAddress ?? this.mainAddress,
+      billPaper: billPaper ?? this.billPaper,
+      printerUrl: printerUrl ?? this.printerUrl,
     );
   }
 
@@ -1137,6 +1239,14 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
     if (mainAddress.present) {
       map['main_address'] = Variable<String>(mainAddress.value);
     }
+    if (billPaper.present) {
+      map['bill_paper'] = Variable<String>(
+        $ThisDeviceTable.$converterbillPaper.toSql(billPaper.value),
+      );
+    }
+    if (printerUrl.present) {
+      map['printer_url'] = Variable<String>(printerUrl.value);
+    }
     return map;
   }
 
@@ -1149,7 +1259,9 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
           ..write('role: $role, ')
           ..write('seriesCode: $seriesCode, ')
           ..write('pairingId: $pairingId, ')
-          ..write('mainAddress: $mainAddress')
+          ..write('mainAddress: $mainAddress, ')
+          ..write('billPaper: $billPaper, ')
+          ..write('printerUrl: $printerUrl')
           ..write(')'))
         .toString();
   }
@@ -19907,6 +20019,8 @@ typedef $$ThisDeviceTableCreateCompanionBuilder = ThisDeviceCompanion Function({
   Value<String> seriesCode,
   Value<String?> pairingId,
   Value<String> mainAddress,
+  Value<BillPaper> billPaper,
+  Value<String> printerUrl,
 });
 typedef $$ThisDeviceTableUpdateCompanionBuilder = ThisDeviceCompanion Function({
   Value<int> id,
@@ -19916,6 +20030,8 @@ typedef $$ThisDeviceTableUpdateCompanionBuilder = ThisDeviceCompanion Function({
   Value<String> seriesCode,
   Value<String?> pairingId,
   Value<String> mainAddress,
+  Value<BillPaper> billPaper,
+  Value<String> printerUrl,
 });
 
 class $$ThisDeviceTableFilterComposer
@@ -19960,6 +20076,17 @@ class $$ThisDeviceTableFilterComposer
 
   ColumnFilters<String> get mainAddress => $composableBuilder(
     column: $table.mainAddress,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<BillPaper, BillPaper, String> get billPaper =>
+      $composableBuilder(
+        column: $table.billPaper,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get printerUrl => $composableBuilder(
+    column: $table.printerUrl,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -20007,6 +20134,16 @@ class $$ThisDeviceTableOrderingComposer
     column: $table.mainAddress,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get billPaper => $composableBuilder(
+    column: $table.billPaper,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get printerUrl => $composableBuilder(
+    column: $table.printerUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ThisDeviceTableAnnotationComposer
@@ -20040,6 +20177,14 @@ class $$ThisDeviceTableAnnotationComposer
 
   GeneratedColumn<String> get mainAddress => $composableBuilder(
     column: $table.mainAddress,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<BillPaper, String> get billPaper =>
+      $composableBuilder(column: $table.billPaper, builder: (column) => column);
+
+  GeneratedColumn<String> get printerUrl => $composableBuilder(
+    column: $table.printerUrl,
     builder: (column) => column,
   );
 }
@@ -20082,6 +20227,8 @@ class $$ThisDeviceTableTableManager
                 Value<String> seriesCode = const Value.absent(),
                 Value<String?> pairingId = const Value.absent(),
                 Value<String> mainAddress = const Value.absent(),
+                Value<BillPaper> billPaper = const Value.absent(),
+                Value<String> printerUrl = const Value.absent(),
               }) => ThisDeviceCompanion(
                 id: id,
                 deviceId: deviceId,
@@ -20090,6 +20237,8 @@ class $$ThisDeviceTableTableManager
                 seriesCode: seriesCode,
                 pairingId: pairingId,
                 mainAddress: mainAddress,
+                billPaper: billPaper,
+                printerUrl: printerUrl,
               ),
           createCompanionCallback:
               ({
@@ -20100,6 +20249,8 @@ class $$ThisDeviceTableTableManager
                 Value<String> seriesCode = const Value.absent(),
                 Value<String?> pairingId = const Value.absent(),
                 Value<String> mainAddress = const Value.absent(),
+                Value<BillPaper> billPaper = const Value.absent(),
+                Value<String> printerUrl = const Value.absent(),
               }) => ThisDeviceCompanion.insert(
                 id: id,
                 deviceId: deviceId,
@@ -20108,6 +20259,8 @@ class $$ThisDeviceTableTableManager
                 seriesCode: seriesCode,
                 pairingId: pairingId,
                 mainAddress: mainAddress,
+                billPaper: billPaper,
+                printerUrl: printerUrl,
               ),
           withReferenceMapper: (p0) => p0
               .map(

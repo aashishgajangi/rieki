@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:rieki_core/rieki_core.dart';
 
+import '../../data/db.dart';
 import '../../data/store.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/edit_history.dart';
 import 'billing_screen.dart' show BillingScreen, payLabel;
 import 'invoice_pdf.dart';
+import 'receipt_pdf.dart';
 import 'return_editor.dart';
 
 /// All bills, newest first.
@@ -141,6 +143,15 @@ class SaleDetail extends StatelessWidget {
             tooltip: 'Print',
             onPressed: () => printInvoicePdf(store, saleId),
             icon: const Icon(Icons.print_outlined),
+          ),
+          PopupMenuButton<(bool, BillPaper)>(
+            tooltip: 'Other paper size',
+            onSelected: (x) => x.$1 ? printInvoicePdf(store, saleId, paper: x.$2) : shareInvoicePdf(store, saleId, paper: x.$2),
+            itemBuilder: (_) => [
+              for (final p in BillPaper.values) PopupMenuItem(value: (true, p), child: Text('Print on ${paperLabel[p]}')),
+              const PopupMenuDivider(),
+              for (final p in BillPaper.values) PopupMenuItem(value: (false, p), child: Text('Share ${paperLabel[p]} PDF')),
+            ],
           ),
           if (!s.cancelled &&
               store.saleLines.where((l) => l.saleId == s.id).any((l) => store.returns.returnableQty(l) > zero))

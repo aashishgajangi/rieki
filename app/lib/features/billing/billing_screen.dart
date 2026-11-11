@@ -414,6 +414,11 @@ class _BillingScreenState extends State<BillingScreen> {
               icon: const Icon(Icons.share_outlined),
               label: const Text('Share PDF'),
             ),
+            TextButton.icon(
+              onPressed: () => printInvoicePdf(store, id),
+              icon: const Icon(Icons.print_outlined),
+              label: const Text('Print'),
+            ),
             FilledButton(onPressed: () => Navigator.pop(c), child: const Text('New bill')),
           ],
         ),

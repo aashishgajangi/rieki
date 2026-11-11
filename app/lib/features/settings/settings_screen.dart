@@ -9,6 +9,7 @@ import 'backup_panel.dart';
 import '../../data/business_kind.dart';
 import '../../data/sample_data.dart';
 import 'devices_screen.dart';
+import 'print_settings.dart';
 import 'about_screen.dart';
 import '../../version.dart';
 import '../../pro/pro_screen.dart';
@@ -209,7 +210,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ? 'Reselling has no recipes or production'
                       : 'Recipes and production are switched on',
                 ),
-                items: [for (final p in packsFor(type)) DropdownMenuItem(value: p.id, child: Text(p.name))],
+                items: [for (final p in packsFor(type, keep: store.business?.packId)) DropdownMenuItem(value: p.id, child: Text(p.name))],
                 onChanged: (v) => setState(() {
                   packId = v!;
                   saved = false;
@@ -305,6 +306,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => showPro(context),
               ),
+              section('Printing (this device)'),
+              const PrintSettings(),
               section('Devices & sync'),
               ListTile(
                 contentPadding: EdgeInsets.zero,

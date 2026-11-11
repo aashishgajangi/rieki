@@ -85,7 +85,12 @@ orders → one bill screen with a **channel** field; tracks credit (udhaar).
 - ✅ Bills list (today's sales & profit), bill detail, Share PDF / Print
 - ✅ Customers: dues, ledger with running balance, receive payment
 - ✅ Invoice PDF (A4, ₹ font bundled): tax summary, amount in words, due
-- ○ M4c Bluetooth thermal printing (ESC/POS 58/80 mm) — when owner has a printer
+- ✅ M4c-1 (2026-11-10, schema v24): bill paper per device — A4 / 80 mm / 58 mm roll receipt PDF;
+  Print + Share use it, ⋮ menu for other sizes, Print after saving a bill; desktop remembers the
+  printer (prints without dialog); phone uses Android printing (printer's print app / RawBT)
+- ○ M4c-2 direct Bluetooth ESC/POS (no dialog) — after the owner picks a printer model
+- ○ Packing labels (FSSAI) + barcodes — to discuss with owner (see chat 2026-11-10)
+- ✅ Onboarding: Electronics hidden for new businesses (food first); existing users keep it
 - ✅ Sales channels configurable by owner (no hard-coded third parties), with
   commission % + fee per bill; profit/reports net of commission
 - ○ M4d advance orders/bookings; per-channel price lists
