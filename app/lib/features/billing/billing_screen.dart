@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../widgets/barcode_scan.dart';
 import 'package:rieki_core/rieki_core.dart';
 
 import '../../data/db.dart';
@@ -256,6 +258,23 @@ class _BillingScreenState extends State<BillingScreen> {
   /// What is paid, by mode, for a bill of [total].
   Map<PayMode, Rational> _paid(Rational total) =>
       split ? draft.paid : (payMode == null ? {} : {payMode!: total});
+
+  /// Phone camera: scan pack after pack; each adds one to the bill.
+  Future<void> _cameraScan(RiekiStore store, List<ItemRow> sellable) => Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (_) => BarcodeScanPage(
+        title: 'Scan to bill',
+        onCode: (code) {
+          final hit = store.itemByGtin(code);
+          if (hit == null) return ScanResult(false, 'No product has barcode $code');
+          if (!sellable.contains(hit)) return ScanResult(false, '${hit.name} has no selling price yet');
+          _add(store, hit);
+          final q = draft.lines.where((l) => l.itemId == hit.id).fold(zero, (a, l) => a + l.qty);
+          return ScanResult(true, '${hit.name} added · ${qtyText(q)} on bill');
+        },
+      ),
+    ),
+  );
 
   void _add(RiekiStore store, ItemRow item) {
     setState(() {
@@ -627,7 +646,13 @@ class _BillingScreenState extends State<BillingScreen> {
                   prefixIcon: const Icon(Icons.search),
                   hintText: 'Search product or scan barcode',
                   suffixIcon: query.isEmpty
-                      ? null
+                      ? (canScanWithCamera
+                            ? IconButton(
+                                tooltip: 'Scan barcode with camera',
+                                onPressed: () => _cameraScan(store, sellable),
+                                icon: const Icon(Icons.qr_code_scanner),
+                              )
+                            : null)
                       : IconButton(
                           tooltip: 'Clear',
                           onPressed: () => setState(() {

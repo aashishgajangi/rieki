@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:rieki_core/rieki_core.dart';
 
 import '../../data/db.dart';
+import '../../widgets/barcode_scan.dart';
 import '../../widgets/food_mark.dart';
 import '../../data/store.dart';
 import '../../widgets/decimal_field.dart';
@@ -507,9 +508,23 @@ class _ItemEditorState extends State<ItemEditor> {
         decoration: InputDecoration(
           labelText: 'Barcode number — GTIN / EAN (optional)',
           helperText: 'From GS1 India if you supply shops; or make a free code for your own shop',
-          suffixIcon: TextButton(
-            onPressed: () => setState(() => gtin.text = _shopCode(store)),
-            child: const Text('Make shop code'),
+          suffixIcon: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (canScanWithCamera)
+                IconButton(
+                  tooltip: 'Scan the barcode on the pack',
+                  onPressed: () async {
+                    final c = await scanBarcodeOnce(context);
+                    if (c != null && mounted) setState(() => gtin.text = c);
+                  },
+                  icon: const Icon(Icons.qr_code_scanner),
+                ),
+              TextButton(
+                onPressed: () => setState(() => gtin.text = _shopCode(store)),
+                child: const Text('Make shop code'),
+              ),
+            ],
           ),
         ),
       ),

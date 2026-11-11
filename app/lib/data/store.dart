@@ -365,7 +365,9 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
   ItemRow? itemByGtin(String code) {
     final c = code.trim();
     if (c.isEmpty) return null;
-    return items.where((i) => !i.archived && i.gtin == c).firstOrNull;
+    // UPC-A (12 digits) is the same code as EAN-13 with a leading 0.
+    final forms = {c, if (c.length == 12) '0$c', if (c.length == 13 && c.startsWith('0')) c.substring(1)};
+    return items.where((i) => !i.archived && i.gtin.isNotEmpty && forms.contains(i.gtin)).firstOrNull;
   }
 
   /// Stock class of an item (docs R22): the owner's choice, else from how
