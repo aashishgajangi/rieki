@@ -347,6 +347,27 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
     return best;
   }
 
+  /// FSSAI mark of an item: its own, else the business default (pure veg →
+  /// veg, non-veg → non-veg). Null = not set / not a food business.
+  FoodMark? foodMarkOf(ItemRow i) {
+    if (!pack.foodLabels) return null;
+    return i.foodMark ??
+        switch (business?.diet) {
+          Diet.veg => FoodMark.veg,
+          Diet.nonVeg => FoodMark.nonVeg,
+          _ => null,
+        };
+  }
+
+  SoldAs soldAsOf(ItemRow i) => i.soldAs ?? business?.soldAs ?? SoldAs.packed;
+
+  /// Item with this barcode number (GTIN), if any.
+  ItemRow? itemByGtin(String code) {
+    final c = code.trim();
+    if (c.isEmpty) return null;
+    return items.where((i) => !i.archived && i.gtin == c).firstOrNull;
+  }
+
   /// Stock class of an item (docs R22): the owner's choice, else from how
   /// the item is used.
   StockClass stockClassOfItem(ItemRow i) => stockClassOf(

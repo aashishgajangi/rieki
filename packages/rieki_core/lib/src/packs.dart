@@ -36,6 +36,10 @@ class IndustryPack {
   /// each mapped to one shared word. Used when matching bill lines to items.
   final Map<String, String> nameSynonyms;
 
+  /// Food labelling (FSSAI): veg / non-veg mark, FSSAI number on bills,
+  /// packed or loose. Off for industries that don't sell food.
+  final bool foodLabels;
+
   const IndustryPack({
     required this.id,
     required this.name,
@@ -53,6 +57,7 @@ class IndustryPack {
     required this.preferredUnits,
     required this.defaultTracking,
     this.nameSynonyms = const {},
+    this.foodLabels = false,
   });
 }
 
@@ -123,6 +128,7 @@ const foodPack = IndustryPack(
   preferredUnits: ['kg', 'g', 'l', 'ml', 'pcs'],
   defaultTracking: Tracking.batch,
   nameSynonyms: indianFoodSynonyms,
+  foodLabels: true,
 );
 
 const resellerPack = IndustryPack(
@@ -142,6 +148,7 @@ const resellerPack = IndustryPack(
   preferredUnits: ['pcs', 'kg', 'l', 'dozen'],
   defaultTracking: Tracking.none,
   nameSynonyms: indianFoodSynonyms,
+  foodLabels: true,
 );
 
 const electronicsPack = IndustryPack(

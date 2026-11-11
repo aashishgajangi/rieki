@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:rieki_core/rieki_core.dart';
 
 import '../../data/db.dart';
+import '../../widgets/food_mark.dart';
 import '../../data/store.dart';
 import '../../widgets/decimal_field.dart';
 import '../../widgets/gst_choice.dart';
@@ -44,6 +45,9 @@ class _ItemEditorState extends State<ItemEditor> {
   late Rational? salePrice = widget.item?.salePrice;
   late Rational? minStock = widget.item?.minStock;
   late StockClass? stockClass = widget.item?.stockClass;
+  late FoodMark? foodMark = widget.item?.foodMark;
+  late SoldAs? soldAs = widget.item?.soldAs;
+  late final gtin = TextEditingController(text: widget.item?.gtin ?? '');
 
   /// New bought items: what is on the shelf today (recorded as opening stock).
   Rational? stockNow;
@@ -58,6 +62,7 @@ class _ItemEditorState extends State<ItemEditor> {
     name.dispose();
     category.dispose();
     hsn.dispose();
+    gtin.dispose();
     super.dispose();
   }
 
@@ -102,6 +107,16 @@ class _ItemEditorState extends State<ItemEditor> {
         return;
       }
     }
+    final code = gtin.text.replaceAll(' ', '');
+    if (code.isNotEmpty && !validGtin(code)) {
+      setState(() => error = 'Barcode number $code is not right — check the digits (the last one is a check digit)');
+      return;
+    }
+    final clash = code.isEmpty ? null : store.items.where((i) => i.gtin == code && i.id != widget.item?.id).firstOrNull;
+    if (clash != null) {
+      setState(() => error = 'Barcode $code is already on “${clash.name}”');
+      return;
+    }
     final opening = widget.item == null && _buys && stockNow != null && stockNow! > zero ? stockNow : null;
     if (opening != null && stdCost == null) {
       setState(() => error = 'Enter the cost per $stockUnit so the stock you have now has a value');
@@ -125,6 +140,9 @@ class _ItemEditorState extends State<ItemEditor> {
         salePrice: Value(salePrice),
         minStock: Value(minStock),
         stockClass: Value(stockClass),
+        foodMark: Value(foodMark),
+        soldAs: Value(soldAs),
+        gtin: Value(code),
       ),
       [
         for (final c in convs)
@@ -197,12 +215,16 @@ class _ItemEditorState extends State<ItemEditor> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
+          // Always one slot: inserting the message would shift the form and
+          // close "More options" (where the field to fix may be).
           if (error != null)
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(color: t.colorScheme.errorContainer, borderRadius: BorderRadius.circular(10)),
               child: Text(error!, style: TextStyle(color: t.colorScheme.onErrorContainer)),
-            ),
+            )
+          else
+            const SizedBox.shrink(),
           const SizedBox(height: 8),
           TextField(
             controller: name,
@@ -428,12 +450,82 @@ class _ItemEditorState extends State<ItemEditor> {
                   controller: hsn,
                   decoration: const InputDecoration(labelText: 'HSN code (optional)'),
                 ),
+                if (pack.foodLabels) ..._labelOptions(store, t),
               ],
             ),
           ),
         ],
       ),
     );
+  }
+
+  /// FSSAI mark, packed / loose, barcode number (GTIN).
+  List<Widget> _labelOptions(RiekiStore store, ThemeData t) {
+    final diet = store.business?.diet;
+    final defaultSold = store.business?.soldAs ?? SoldAs.packed;
+    const soldLabel = {SoldAs.packed: 'Packed', SoldAs.loose: 'Loose', SoldAs.both: 'Both'};
+    return [
+      const SizedBox(height: 16),
+      Text('Food label & barcode', style: t.textTheme.titleSmall),
+      const SizedBox(height: 8),
+      if (diet == Diet.veg)
+        const Row(children: [FoodMarkIcon(FoodMark.veg), SizedBox(width: 8), Text('Veg (your business is pure veg)')])
+      else
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            for (final m in FoodMark.values)
+              ChoiceChip(
+                avatar: FoodMarkIcon(m),
+                label: Text(m == FoodMark.veg ? 'Veg' : 'Non-veg (incl. egg)'),
+                selected: (foodMark ?? (diet == Diet.nonVeg ? FoodMark.nonVeg : null)) == m,
+                onSelected: (_) => setState(() => foodMark = m),
+              ),
+          ],
+        ),
+      const SizedBox(height: 12),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          const Text('Sold'),
+          for (final v in SoldAs.values)
+            ChoiceChip(
+              label: Text(soldLabel[v]! + (soldAs == null && v == defaultSold ? ' (usual)' : '')),
+              selected: (soldAs ?? defaultSold) == v,
+              onSelected: (_) => setState(() => soldAs = v == defaultSold ? null : v),
+            ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: gtin,
+        keyboardType: TextInputType.number,
+        decoration: InputDecoration(
+          labelText: 'Barcode number — GTIN / EAN (optional)',
+          helperText: 'From GS1 India if you supply shops; or make a free code for your own shop',
+          suffixIcon: TextButton(
+            onPressed: () => setState(() => gtin.text = _shopCode(store)),
+            child: const Text('Make shop code'),
+          ),
+        ),
+      ),
+    ];
+  }
+
+  /// Free in-store EAN-13 (prefix 200, for use in this shop only — not GS1).
+  String _shopCode(RiekiStore store) {
+    final used = {for (final i in store.items) i.gtin};
+    var n = (widget.item?.id ?? (store.items.fold(0, (a, i) => i.id > a ? i.id : a) + 1));
+    while (true) {
+      final body = '200${n.toString().padLeft(9, '0')}';
+      final code = '$body${gtinCheckDigit(body)}';
+      if (!used.contains(code)) return code;
+      n++;
+    }
   }
 }
 

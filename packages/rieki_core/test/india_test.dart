@@ -32,4 +32,17 @@ void main() {
     expect(codes, containsAll(['kg', 'g', 'bag', 'l', 'ml']));
     expect(codes, isNot(contains('pcs')));
   });
+
+  test('GTIN check digit (EAN-13, EAN-8, UPC-A, GTIN-14) and FSSAI number', () {
+    expect(validGtin('8901063010031'), isTrue); // EAN-13 with the GS1 India prefix 890
+    expect(validGtin('8901063010032'), isFalse); // one digit wrong
+    expect(validGtin('96385074'), isTrue); // EAN-8
+    expect(validGtin('036000291452'), isTrue); // UPC-A
+    expect(validGtin('10012345678902'), isTrue); // GTIN-14
+    expect(validGtin('12345'), isFalse);
+    expect(validGtin('890106301003A'), isFalse);
+    expect(gtinCheckDigit('890106301003'), 1);
+    expect(cleanFssai('1152 1999 0001 23'), '11521999000123');
+    expect(cleanFssai('1152199900012'), isNull); // 13 digits
+  });
 }

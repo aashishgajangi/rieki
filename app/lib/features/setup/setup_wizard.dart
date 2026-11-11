@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:rieki_core/rieki_core.dart';
 
 import '../../data/db.dart';
+import '../../widgets/food_mark.dart';
 import '../../data/sample_data.dart';
 import '../../data/business_kind.dart';
 import '../settings/devices_screen.dart' show joinBusiness;
@@ -26,16 +27,21 @@ class _SetupWizardState extends State<SetupWizard> {
   String? gstinError;
   bool sample = false;
   bool saving = false;
+  Diet? diet;
+  SoldAs soldAs = SoldAs.packed;
+  final fssai = TextEditingController();
 
   @override
   void dispose() {
     name.dispose();
     gstin.dispose();
+    fssai.dispose();
     super.dispose();
   }
 
   bool get _canNext => switch (step) {
     0 => name.text.trim().isNotEmpty,
+    1 => !pack.foodLabels || (diet != null && (fssai.text.trim().isEmpty || cleanFssai(fssai.text) != null)),
     2 => scheme == GstScheme.unregistered || gstin.text.trim().isEmpty || gstinError == null,
     _ => true,
   };
@@ -62,6 +68,9 @@ class _SetupWizardState extends State<SetupWizard> {
         stateCode: stateCode,
         gstin: Value(scheme == GstScheme.unregistered || g.isEmpty ? null : g),
         packId: pack.id,
+        diet: Value(pack.foodLabels ? diet : null),
+        soldAs: Value(soldAs),
+        fssaiNo: Value(pack.foodLabels ? (cleanFssai(fssai.text) ?? '') : ''),
       ),
     );
   }
@@ -271,11 +280,57 @@ class _SetupWizardState extends State<SetupWizard> {
                 : Icons.storefront_outlined,
             (v) => setState(() => pack = v),
           ),
-        const SizedBox(height: 4),
-        Text(
-          'More industries are coming. Choose the closest one for now.',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
+        if (pack.foodLabels) ...[
+          const SizedBox(height: 16),
+          Text('Your food is…', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (d, label) in const [(Diet.veg, 'Pure veg'), (Diet.nonVeg, 'Non-veg'), (Diet.mixed, 'Both veg & non-veg')])
+                ChoiceChip(
+                  avatar: d == Diet.mixed ? null : FoodMarkIcon(d == Diet.veg ? FoodMark.veg : FoodMark.nonVeg, size: 16),
+                  label: Text(label),
+                  selected: diet == d,
+                  onSelected: (_) => setState(() => diet = d),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Sets the green / brown FSSAI mark on your products. With both, you choose per product.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 16),
+          Text('You sell…', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (v, label) in const [(SoldAs.packed, 'Packed (with label)'), (SoldAs.loose, 'Loose, by weight'), (SoldAs.both, 'Both')])
+                ChoiceChip(label: Text(label), selected: soldAs == v, onSelected: (_) => setState(() => soldAs = v)),
+            ],
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: fssai,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: 'FSSAI licence / registration no. (optional)',
+              helperText: 'Printed on your bills and labels. You can add it later in Settings.',
+              errorText: fssai.text.trim().isEmpty || cleanFssai(fssai.text) != null ? null : 'Should be 14 digits',
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+        ] else ...[
+          const SizedBox(height: 4),
+          Text(
+            'More industries are coming. Choose the closest one for now.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
       ],
     );
   }

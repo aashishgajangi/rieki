@@ -89,7 +89,12 @@ orders → one bill screen with a **channel** field; tracks credit (udhaar).
   Print + Share use it, ⋮ menu for other sizes, Print after saving a bill; desktop remembers the
   printer (prints without dialog); phone uses Android printing (printer's print app / RawBT)
 - ○ M4c-2 direct Bluetooth ESC/POS (no dialog) — after the owner picks a printer model
-- ○ Packing labels (FSSAI) + barcodes — to discuss with owner (see chat 2026-11-10)
+- ✅ Food basics (2026-11-11, schema v25): onboarding asks pure veg / non-veg / both + packed / loose /
+  both + FSSAI no. (also in Settings); FSSAI no. on every bill (A4, roll, credit note); per item: veg mark
+  (business default), sold as, GTIN with check digit + free in-store code (200…); scanner at billing
+  (type/scan code + Enter adds the item)
+- ○ Packing labels (FSSAI fields, barcode, batch, dates, MRP, net qty) — next; nutrition optional per
+  item (owner's lab values); allergens per ingredient → product
 - ✅ Onboarding: Electronics hidden for new businesses (food first); existing users keep it
 - ✅ Sales channels configurable by owner (no hard-coded third parties), with
   commission % + fee per bill; profit/reports net of commission

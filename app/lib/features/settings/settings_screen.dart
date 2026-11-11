@@ -32,6 +32,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late final email = TextEditingController(text: b.email);
   late final upi = TextEditingController(text: b.upiId);
   late final note = TextEditingController(text: b.invoiceNote);
+  late final fssai = TextEditingController(text: b.fssaiNo);
+  late Diet? diet = b.diet;
+  late SoldAs soldAs = b.soldAs;
+  String? fssaiError;
   late BusinessType type = b.type;
   late String packId = b.packId;
   late GstScheme scheme = b.gstScheme;
@@ -52,7 +56,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   void dispose() {
-    for (final c in [name, legal, gstin, address, phone, email, upi, note]) {
+    for (final c in [name, legal, gstin, address, phone, email, upi, note, fssai]) {
       c.dispose();
     }
     super.dispose();
@@ -61,8 +65,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _save() async {
     final g = gstin.text.trim().toUpperCase();
     final err = g.isEmpty ? null : validateGstin(g);
-    if (name.text.trim().isEmpty || err != null) {
-      setState(() => gstinError = err);
+    final f = fssai.text.trim();
+    final fErr = f.isEmpty || cleanFssai(f) != null ? null : 'Should be 14 digits';
+    if (name.text.trim().isEmpty || err != null || fErr != null) {
+      setState(() {
+        gstinError = err;
+        fssaiError = fErr;
+      });
       return;
     }
     await store.db.saveBusiness(
@@ -79,9 +88,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         stateCode: Value(stateCode),
         gstin: Value(scheme == GstScheme.unregistered || g.isEmpty ? null : g),
         packId: Value(packId),
+        fssaiNo: Value(cleanFssai(f) ?? ''),
+        diet: Value(diet),
+        soldAs: Value(soldAs),
       ),
     );
-    setState(() => saved = true);
+    setState(() {
+      saved = true;
+      fssaiError = null;
+    });
   }
 
   @override
@@ -161,6 +176,57 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               ),
               const SizedBox(height: 12),
+              if (packById(packId).foodLabels) ...[
+                TextField(
+                  controller: fssai,
+                  keyboardType: TextInputType.number,
+                  onChanged: (_) => setState(() => saved = false),
+                  decoration: InputDecoration(
+                    labelText: 'FSSAI licence / registration no.',
+                    helperText: 'FSSAI asks for it on every bill — printed on bills and labels',
+                    errorText: fssaiError,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text('Your food is', style: t.textTheme.bodyMedium),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final (d, label) in const [(Diet.veg, 'Pure veg'), (Diet.nonVeg, 'Non-veg'), (Diet.mixed, 'Both')])
+                      ChoiceChip(
+                        label: Text(label),
+                        selected: diet == d,
+                        onSelected: (_) => setState(() {
+                          diet = d;
+                          saved = false;
+                        }),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text('You usually sell', style: t.textTheme.bodyMedium),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final (v, label) in const [(SoldAs.packed, 'Packed'), (SoldAs.loose, 'Loose, by weight'), (SoldAs.both, 'Both')])
+                      ChoiceChip(
+                        label: Text(label),
+                        selected: soldAs == v,
+                        onSelected: (_) => setState(() {
+                          soldAs = v;
+                          saved = false;
+                        }),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text('Each product can be set differently in its own settings.', style: t.textTheme.bodySmall),
+                const SizedBox(height: 12),
+              ],
               TextField(
                 controller: upi,
                 onChanged: (_) => setState(() => saved = false),

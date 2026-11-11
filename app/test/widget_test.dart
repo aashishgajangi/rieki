@@ -157,7 +157,13 @@ void main() {
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue')).onPressed, isNull);
     await tester.enterText(find.byType(TextField).first, 'Sai Bakers');
     await tester.pump();
-    for (var i = 0; i < 3; i++) {
+    await tester.tap(find.text('Continue'));
+    await tester.pump(const Duration(milliseconds: 400));
+    // Food: must say veg / non-veg before going on.
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue')).onPressed, isNull);
+    await tester.tap(find.text('Pure veg'));
+    await tester.pump();
+    for (var i = 0; i < 2; i++) {
       await tester.tap(find.text('Continue'));
       await tester.pump(const Duration(milliseconds: 400));
     }
@@ -170,6 +176,7 @@ void main() {
     }
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Namaste, Sai Bakers'), findsOneWidget);
+    expect(store.business!.diet, Diet.veg);
 
     await tester.tap(find.descendant(of: find.byType(NavigationRail), matching: find.text('Recipes')));
     await tester.pump(const Duration(milliseconds: 400));

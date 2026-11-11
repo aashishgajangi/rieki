@@ -2629,6 +2629,37 @@ class $BusinessesTable extends Businesses
     defaultValue: const Constant(''),
   );
   @override
+  late final GeneratedColumnWithTypeConverter<Diet?, String> diet =
+      GeneratedColumn<String>(
+        'diet',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<Diet?>($BusinessesTable.$converterdietn);
+  static const VerificationMeta _fssaiNoMeta = const VerificationMeta(
+    'fssaiNo',
+  );
+  @override
+  late final GeneratedColumn<String> fssaiNo = GeneratedColumn<String>(
+    'fssai_no',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<SoldAs, String> soldAs =
+      GeneratedColumn<String>(
+        'sold_as',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: Constant(SoldAs.packed.name),
+      ).withConverter<SoldAs>($BusinessesTable.$convertersoldAs);
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     name,
@@ -2645,6 +2676,9 @@ class $BusinessesTable extends Businesses
     invoiceNote,
     tallyLedgers,
     legalName,
+    diet,
+    fssaiNo,
+    soldAs,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2745,6 +2779,12 @@ class $BusinessesTable extends Businesses
         legalName.isAcceptableOrUnknown(data['legal_name']!, _legalNameMeta),
       );
     }
+    if (data.containsKey('fssai_no')) {
+      context.handle(
+        _fssaiNoMeta,
+        fssaiNo.isAcceptableOrUnknown(data['fssai_no']!, _fssaiNoMeta),
+      );
+    }
     return context;
   }
 
@@ -2818,6 +2858,22 @@ class $BusinessesTable extends Businesses
         DriftSqlType.string,
         data['${effectivePrefix}legal_name'],
       )!,
+      diet: $BusinessesTable.$converterdietn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}diet'],
+        ),
+      ),
+      fssaiNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fssai_no'],
+      )!,
+      soldAs: $BusinessesTable.$convertersoldAs.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}sold_as'],
+        )!,
+      ),
     );
   }
 
@@ -2830,6 +2886,12 @@ class $BusinessesTable extends Businesses
       const EnumNameConverter<BusinessType>(BusinessType.values);
   static JsonTypeConverter2<GstScheme, String, String> $convertergstScheme =
       const EnumNameConverter<GstScheme>(GstScheme.values);
+  static JsonTypeConverter2<Diet, String, String> $converterdiet =
+      const EnumNameConverter<Diet>(Diet.values);
+  static JsonTypeConverter2<Diet?, String?, String?> $converterdietn =
+      JsonTypeConverter2.asNullable($converterdiet);
+  static JsonTypeConverter2<SoldAs, String, String> $convertersoldAs =
+      const EnumNameConverter<SoldAs>(SoldAs.values);
 }
 
 class BusinessRow extends DataClass implements Insertable<BusinessRow> {
@@ -2857,6 +2919,16 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
   /// Legal name as on the GST registration, when the business trades under
   /// another name (schema v22). Printed under the name on bills. '' = same.
   final String legalName;
+
+  /// Food businesses (schema v25): pure veg, non-veg or both — the default
+  /// veg mark of items. Null = not asked (non-food).
+  final Diet? diet;
+
+  /// FSSAI licence / registration number (14 digits), printed on bills.
+  final String fssaiNo;
+
+  /// How products are usually sold; items can differ.
+  final SoldAs soldAs;
   const BusinessRow({
     required this.id,
     required this.name,
@@ -2873,6 +2945,9 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     required this.invoiceNote,
     required this.tallyLedgers,
     required this.legalName,
+    this.diet,
+    required this.fssaiNo,
+    required this.soldAs,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2902,6 +2977,17 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     map['invoice_note'] = Variable<String>(invoiceNote);
     map['tally_ledgers'] = Variable<String>(tallyLedgers);
     map['legal_name'] = Variable<String>(legalName);
+    if (!nullToAbsent || diet != null) {
+      map['diet'] = Variable<String>(
+        $BusinessesTable.$converterdietn.toSql(diet),
+      );
+    }
+    map['fssai_no'] = Variable<String>(fssaiNo);
+    {
+      map['sold_as'] = Variable<String>(
+        $BusinessesTable.$convertersoldAs.toSql(soldAs),
+      );
+    }
     return map;
   }
 
@@ -2924,6 +3010,9 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
       invoiceNote: Value(invoiceNote),
       tallyLedgers: Value(tallyLedgers),
       legalName: Value(legalName),
+      diet: diet == null && nullToAbsent ? const Value.absent() : Value(diet),
+      fssaiNo: Value(fssaiNo),
+      soldAs: Value(soldAs),
     );
   }
 
@@ -2952,6 +3041,13 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
       invoiceNote: serializer.fromJson<String>(json['invoiceNote']),
       tallyLedgers: serializer.fromJson<String>(json['tallyLedgers']),
       legalName: serializer.fromJson<String>(json['legalName']),
+      diet: $BusinessesTable.$converterdietn.fromJson(
+        serializer.fromJson<String?>(json['diet']),
+      ),
+      fssaiNo: serializer.fromJson<String>(json['fssaiNo']),
+      soldAs: $BusinessesTable.$convertersoldAs.fromJson(
+        serializer.fromJson<String>(json['soldAs']),
+      ),
     );
   }
   @override
@@ -2977,6 +3073,13 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
       'invoiceNote': serializer.toJson<String>(invoiceNote),
       'tallyLedgers': serializer.toJson<String>(tallyLedgers),
       'legalName': serializer.toJson<String>(legalName),
+      'diet': serializer.toJson<String?>(
+        $BusinessesTable.$converterdietn.toJson(diet),
+      ),
+      'fssaiNo': serializer.toJson<String>(fssaiNo),
+      'soldAs': serializer.toJson<String>(
+        $BusinessesTable.$convertersoldAs.toJson(soldAs),
+      ),
     };
   }
 
@@ -2996,6 +3099,9 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     String? invoiceNote,
     String? tallyLedgers,
     String? legalName,
+    Value<Diet?> diet = const Value.absent(),
+    String? fssaiNo,
+    SoldAs? soldAs,
   }) => BusinessRow(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -3012,6 +3118,9 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     invoiceNote: invoiceNote ?? this.invoiceNote,
     tallyLedgers: tallyLedgers ?? this.tallyLedgers,
     legalName: legalName ?? this.legalName,
+    diet: diet.present ? diet.value : this.diet,
+    fssaiNo: fssaiNo ?? this.fssaiNo,
+    soldAs: soldAs ?? this.soldAs,
   );
   BusinessRow copyWithCompanion(BusinessesCompanion data) {
     return BusinessRow(
@@ -3034,6 +3143,9 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
           ? data.tallyLedgers.value
           : this.tallyLedgers,
       legalName: data.legalName.present ? data.legalName.value : this.legalName,
+      diet: data.diet.present ? data.diet.value : this.diet,
+      fssaiNo: data.fssaiNo.present ? data.fssaiNo.value : this.fssaiNo,
+      soldAs: data.soldAs.present ? data.soldAs.value : this.soldAs,
     );
   }
 
@@ -3054,7 +3166,10 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
           ..write('upiId: $upiId, ')
           ..write('invoiceNote: $invoiceNote, ')
           ..write('tallyLedgers: $tallyLedgers, ')
-          ..write('legalName: $legalName')
+          ..write('legalName: $legalName, ')
+          ..write('diet: $diet, ')
+          ..write('fssaiNo: $fssaiNo, ')
+          ..write('soldAs: $soldAs')
           ..write(')'))
         .toString();
   }
@@ -3076,6 +3191,9 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     invoiceNote,
     tallyLedgers,
     legalName,
+    diet,
+    fssaiNo,
+    soldAs,
   );
   @override
   bool operator ==(Object other) =>
@@ -3095,7 +3213,10 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
           other.upiId == this.upiId &&
           other.invoiceNote == this.invoiceNote &&
           other.tallyLedgers == this.tallyLedgers &&
-          other.legalName == this.legalName);
+          other.legalName == this.legalName &&
+          other.diet == this.diet &&
+          other.fssaiNo == this.fssaiNo &&
+          other.soldAs == this.soldAs);
 }
 
 class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
@@ -3114,6 +3235,9 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
   final Value<String> invoiceNote;
   final Value<String> tallyLedgers;
   final Value<String> legalName;
+  final Value<Diet?> diet;
+  final Value<String> fssaiNo;
+  final Value<SoldAs> soldAs;
   const BusinessesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -3130,6 +3254,9 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     this.invoiceNote = const Value.absent(),
     this.tallyLedgers = const Value.absent(),
     this.legalName = const Value.absent(),
+    this.diet = const Value.absent(),
+    this.fssaiNo = const Value.absent(),
+    this.soldAs = const Value.absent(),
   });
   BusinessesCompanion.insert({
     this.id = const Value.absent(),
@@ -3147,6 +3274,9 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     this.invoiceNote = const Value.absent(),
     this.tallyLedgers = const Value.absent(),
     this.legalName = const Value.absent(),
+    this.diet = const Value.absent(),
+    this.fssaiNo = const Value.absent(),
+    this.soldAs = const Value.absent(),
   }) : name = Value(name),
        type = Value(type),
        gstScheme = Value(gstScheme),
@@ -3168,6 +3298,9 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     Expression<String>? invoiceNote,
     Expression<String>? tallyLedgers,
     Expression<String>? legalName,
+    Expression<String>? diet,
+    Expression<String>? fssaiNo,
+    Expression<String>? soldAs,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3185,6 +3318,9 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
       if (invoiceNote != null) 'invoice_note': invoiceNote,
       if (tallyLedgers != null) 'tally_ledgers': tallyLedgers,
       if (legalName != null) 'legal_name': legalName,
+      if (diet != null) 'diet': diet,
+      if (fssaiNo != null) 'fssai_no': fssaiNo,
+      if (soldAs != null) 'sold_as': soldAs,
     });
   }
 
@@ -3204,6 +3340,9 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     Value<String>? invoiceNote,
     Value<String>? tallyLedgers,
     Value<String>? legalName,
+    Value<Diet?>? diet,
+    Value<String>? fssaiNo,
+    Value<SoldAs>? soldAs,
   }) {
     return BusinessesCompanion(
       id: id ?? this.id,
@@ -3221,6 +3360,9 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
       invoiceNote: invoiceNote ?? this.invoiceNote,
       tallyLedgers: tallyLedgers ?? this.tallyLedgers,
       legalName: legalName ?? this.legalName,
+      diet: diet ?? this.diet,
+      fssaiNo: fssaiNo ?? this.fssaiNo,
+      soldAs: soldAs ?? this.soldAs,
     );
   }
 
@@ -3276,6 +3418,19 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     if (legalName.present) {
       map['legal_name'] = Variable<String>(legalName.value);
     }
+    if (diet.present) {
+      map['diet'] = Variable<String>(
+        $BusinessesTable.$converterdietn.toSql(diet.value),
+      );
+    }
+    if (fssaiNo.present) {
+      map['fssai_no'] = Variable<String>(fssaiNo.value);
+    }
+    if (soldAs.present) {
+      map['sold_as'] = Variable<String>(
+        $BusinessesTable.$convertersoldAs.toSql(soldAs.value),
+      );
+    }
     return map;
   }
 
@@ -3296,7 +3451,10 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
           ..write('upiId: $upiId, ')
           ..write('invoiceNote: $invoiceNote, ')
           ..write('tallyLedgers: $tallyLedgers, ')
-          ..write('legalName: $legalName')
+          ..write('legalName: $legalName, ')
+          ..write('diet: $diet, ')
+          ..write('fssaiNo: $fssaiNo, ')
+          ..write('soldAs: $soldAs')
           ..write(')'))
         .toString();
   }
@@ -3497,6 +3655,34 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
         requiredDuringInsert: false,
       ).withConverter<StockClass?>($ItemsTable.$converterstockClassn);
   @override
+  late final GeneratedColumnWithTypeConverter<FoodMark?, String> foodMark =
+      GeneratedColumn<String>(
+        'food_mark',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<FoodMark?>($ItemsTable.$converterfoodMarkn);
+  @override
+  late final GeneratedColumnWithTypeConverter<SoldAs?, String> soldAs =
+      GeneratedColumn<String>(
+        'sold_as',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<SoldAs?>($ItemsTable.$convertersoldAsn);
+  static const VerificationMeta _gtinMeta = const VerificationMeta('gtin');
+  @override
+  late final GeneratedColumn<String> gtin = GeneratedColumn<String>(
+    'gtin',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     name,
@@ -3515,6 +3701,9 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
     archived,
     minStock,
     stockClass,
+    foodMark,
+    soldAs,
+    gtin,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3599,6 +3788,12 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
       context.handle(
         _archivedMeta,
         archived.isAcceptableOrUnknown(data['archived']!, _archivedMeta),
+      );
+    }
+    if (data.containsKey('gtin')) {
+      context.handle(
+        _gtinMeta,
+        gtin.isAcceptableOrUnknown(data['gtin']!, _gtinMeta),
       );
     }
     return context;
@@ -3692,6 +3887,22 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
           data['${effectivePrefix}stock_class'],
         ),
       ),
+      foodMark: $ItemsTable.$converterfoodMarkn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}food_mark'],
+        ),
+      ),
+      soldAs: $ItemsTable.$convertersoldAsn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}sold_as'],
+        ),
+      ),
+      gtin: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}gtin'],
+      )!,
     );
   }
 
@@ -3718,6 +3929,14 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
       const EnumNameConverter<StockClass>(StockClass.values);
   static JsonTypeConverter2<StockClass?, String?, String?>
   $converterstockClassn = JsonTypeConverter2.asNullable($converterstockClass);
+  static JsonTypeConverter2<FoodMark, String, String> $converterfoodMark =
+      const EnumNameConverter<FoodMark>(FoodMark.values);
+  static JsonTypeConverter2<FoodMark?, String?, String?> $converterfoodMarkn =
+      JsonTypeConverter2.asNullable($converterfoodMark);
+  static JsonTypeConverter2<SoldAs, String, String> $convertersoldAs =
+      const EnumNameConverter<SoldAs>(SoldAs.values);
+  static JsonTypeConverter2<SoldAs?, String?, String?> $convertersoldAsn =
+      JsonTypeConverter2.asNullable($convertersoldAs);
 }
 
 class ItemRow extends DataClass implements Insertable<ItemRow> {
@@ -3746,6 +3965,15 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
   /// Owner's stock class for audits and the books (schema v16); null =
   /// automatic (docs R22).
   final StockClass? stockClass;
+
+  /// Food mark; null = the business default (pure veg → veg). Schema v25.
+  final FoodMark? foodMark;
+
+  /// Null = the business default.
+  final SoldAs? soldAs;
+
+  /// Barcode number (GTIN / EAN) printed on the pack; '' = none.
+  final String gtin;
   const ItemRow({
     required this.id,
     required this.name,
@@ -3764,6 +3992,9 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     required this.archived,
     this.minStock,
     this.stockClass,
+    this.foodMark,
+    this.soldAs,
+    required this.gtin,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3815,6 +4046,17 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
         $ItemsTable.$converterstockClassn.toSql(stockClass),
       );
     }
+    if (!nullToAbsent || foodMark != null) {
+      map['food_mark'] = Variable<String>(
+        $ItemsTable.$converterfoodMarkn.toSql(foodMark),
+      );
+    }
+    if (!nullToAbsent || soldAs != null) {
+      map['sold_as'] = Variable<String>(
+        $ItemsTable.$convertersoldAsn.toSql(soldAs),
+      );
+    }
+    map['gtin'] = Variable<String>(gtin);
     return map;
   }
 
@@ -3849,6 +4091,13 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       stockClass: stockClass == null && nullToAbsent
           ? const Value.absent()
           : Value(stockClass),
+      foodMark: foodMark == null && nullToAbsent
+          ? const Value.absent()
+          : Value(foodMark),
+      soldAs: soldAs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(soldAs),
+      gtin: Value(gtin),
     );
   }
 
@@ -3881,6 +4130,13 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       stockClass: $ItemsTable.$converterstockClassn.fromJson(
         serializer.fromJson<String?>(json['stockClass']),
       ),
+      foodMark: $ItemsTable.$converterfoodMarkn.fromJson(
+        serializer.fromJson<String?>(json['foodMark']),
+      ),
+      soldAs: $ItemsTable.$convertersoldAsn.fromJson(
+        serializer.fromJson<String?>(json['soldAs']),
+      ),
+      gtin: serializer.fromJson<String>(json['gtin']),
     );
   }
   @override
@@ -3910,6 +4166,13 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       'stockClass': serializer.toJson<String?>(
         $ItemsTable.$converterstockClassn.toJson(stockClass),
       ),
+      'foodMark': serializer.toJson<String?>(
+        $ItemsTable.$converterfoodMarkn.toJson(foodMark),
+      ),
+      'soldAs': serializer.toJson<String?>(
+        $ItemsTable.$convertersoldAsn.toJson(soldAs),
+      ),
+      'gtin': serializer.toJson<String>(gtin),
     };
   }
 
@@ -3931,6 +4194,9 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     bool? archived,
     Value<Rational?> minStock = const Value.absent(),
     Value<StockClass?> stockClass = const Value.absent(),
+    Value<FoodMark?> foodMark = const Value.absent(),
+    Value<SoldAs?> soldAs = const Value.absent(),
+    String? gtin,
   }) => ItemRow(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -3953,6 +4219,9 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     archived: archived ?? this.archived,
     minStock: minStock.present ? minStock.value : this.minStock,
     stockClass: stockClass.present ? stockClass.value : this.stockClass,
+    foodMark: foodMark.present ? foodMark.value : this.foodMark,
+    soldAs: soldAs.present ? soldAs.value : this.soldAs,
+    gtin: gtin ?? this.gtin,
   );
   ItemRow copyWithCompanion(ItemsCompanion data) {
     return ItemRow(
@@ -3985,6 +4254,9 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       stockClass: data.stockClass.present
           ? data.stockClass.value
           : this.stockClass,
+      foodMark: data.foodMark.present ? data.foodMark.value : this.foodMark,
+      soldAs: data.soldAs.present ? data.soldAs.value : this.soldAs,
+      gtin: data.gtin.present ? data.gtin.value : this.gtin,
     );
   }
 
@@ -4007,7 +4279,10 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
           ..write('salePrice: $salePrice, ')
           ..write('archived: $archived, ')
           ..write('minStock: $minStock, ')
-          ..write('stockClass: $stockClass')
+          ..write('stockClass: $stockClass, ')
+          ..write('foodMark: $foodMark, ')
+          ..write('soldAs: $soldAs, ')
+          ..write('gtin: $gtin')
           ..write(')'))
         .toString();
   }
@@ -4031,6 +4306,9 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     archived,
     minStock,
     stockClass,
+    foodMark,
+    soldAs,
+    gtin,
   );
   @override
   bool operator ==(Object other) =>
@@ -4052,7 +4330,10 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
           other.salePrice == this.salePrice &&
           other.archived == this.archived &&
           other.minStock == this.minStock &&
-          other.stockClass == this.stockClass);
+          other.stockClass == this.stockClass &&
+          other.foodMark == this.foodMark &&
+          other.soldAs == this.soldAs &&
+          other.gtin == this.gtin);
 }
 
 class ItemsCompanion extends UpdateCompanion<ItemRow> {
@@ -4073,6 +4354,9 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
   final Value<bool> archived;
   final Value<Rational?> minStock;
   final Value<StockClass?> stockClass;
+  final Value<FoodMark?> foodMark;
+  final Value<SoldAs?> soldAs;
+  final Value<String> gtin;
   const ItemsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -4091,6 +4375,9 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     this.archived = const Value.absent(),
     this.minStock = const Value.absent(),
     this.stockClass = const Value.absent(),
+    this.foodMark = const Value.absent(),
+    this.soldAs = const Value.absent(),
+    this.gtin = const Value.absent(),
   });
   ItemsCompanion.insert({
     this.id = const Value.absent(),
@@ -4110,6 +4397,9 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     this.archived = const Value.absent(),
     this.minStock = const Value.absent(),
     this.stockClass = const Value.absent(),
+    this.foodMark = const Value.absent(),
+    this.soldAs = const Value.absent(),
+    this.gtin = const Value.absent(),
   }) : name = Value(name),
        kind = Value(kind),
        stockUnit = Value(stockUnit),
@@ -4133,6 +4423,9 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     Expression<bool>? archived,
     Expression<String>? minStock,
     Expression<String>? stockClass,
+    Expression<String>? foodMark,
+    Expression<String>? soldAs,
+    Expression<String>? gtin,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4152,6 +4445,9 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
       if (archived != null) 'archived': archived,
       if (minStock != null) 'min_stock': minStock,
       if (stockClass != null) 'stock_class': stockClass,
+      if (foodMark != null) 'food_mark': foodMark,
+      if (soldAs != null) 'sold_as': soldAs,
+      if (gtin != null) 'gtin': gtin,
     });
   }
 
@@ -4173,6 +4469,9 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     Value<bool>? archived,
     Value<Rational?>? minStock,
     Value<StockClass?>? stockClass,
+    Value<FoodMark?>? foodMark,
+    Value<SoldAs?>? soldAs,
+    Value<String>? gtin,
   }) {
     return ItemsCompanion(
       id: id ?? this.id,
@@ -4192,6 +4491,9 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
       archived: archived ?? this.archived,
       minStock: minStock ?? this.minStock,
       stockClass: stockClass ?? this.stockClass,
+      foodMark: foodMark ?? this.foodMark,
+      soldAs: soldAs ?? this.soldAs,
+      gtin: gtin ?? this.gtin,
     );
   }
 
@@ -4263,6 +4565,19 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
         $ItemsTable.$converterstockClassn.toSql(stockClass.value),
       );
     }
+    if (foodMark.present) {
+      map['food_mark'] = Variable<String>(
+        $ItemsTable.$converterfoodMarkn.toSql(foodMark.value),
+      );
+    }
+    if (soldAs.present) {
+      map['sold_as'] = Variable<String>(
+        $ItemsTable.$convertersoldAsn.toSql(soldAs.value),
+      );
+    }
+    if (gtin.present) {
+      map['gtin'] = Variable<String>(gtin.value);
+    }
     return map;
   }
 
@@ -4285,7 +4600,10 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
           ..write('salePrice: $salePrice, ')
           ..write('archived: $archived, ')
           ..write('minStock: $minStock, ')
-          ..write('stockClass: $stockClass')
+          ..write('stockClass: $stockClass, ')
+          ..write('foodMark: $foodMark, ')
+          ..write('soldAs: $soldAs, ')
+          ..write('gtin: $gtin')
           ..write(')'))
         .toString();
   }
@@ -20976,6 +21294,9 @@ typedef $$BusinessesTableCreateCompanionBuilder = BusinessesCompanion Function({
   Value<String> invoiceNote,
   Value<String> tallyLedgers,
   Value<String> legalName,
+  Value<Diet?> diet,
+  Value<String> fssaiNo,
+  Value<SoldAs> soldAs,
 });
 typedef $$BusinessesTableUpdateCompanionBuilder = BusinessesCompanion Function({
   Value<int> id,
@@ -20993,6 +21314,9 @@ typedef $$BusinessesTableUpdateCompanionBuilder = BusinessesCompanion Function({
   Value<String> invoiceNote,
   Value<String> tallyLedgers,
   Value<String> legalName,
+  Value<Diet?> diet,
+  Value<String> fssaiNo,
+  Value<SoldAs> soldAs,
 });
 
 class $$BusinessesTableFilterComposer
@@ -21080,6 +21404,23 @@ class $$BusinessesTableFilterComposer
     column: $table.legalName,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnWithTypeConverterFilters<Diet?, Diet, String> get diet =>
+      $composableBuilder(
+        column: $table.diet,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get fssaiNo => $composableBuilder(
+    column: $table.fssaiNo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<SoldAs, SoldAs, String> get soldAs =>
+      $composableBuilder(
+        column: $table.soldAs,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
 }
 
 class $$BusinessesTableOrderingComposer
@@ -21165,6 +21506,21 @@ class $$BusinessesTableOrderingComposer
     column: $table.legalName,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get diet => $composableBuilder(
+    column: $table.diet,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fssaiNo => $composableBuilder(
+    column: $table.fssaiNo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get soldAs => $composableBuilder(
+    column: $table.soldAs,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$BusinessesTableAnnotationComposer
@@ -21224,6 +21580,15 @@ class $$BusinessesTableAnnotationComposer
 
   GeneratedColumn<String> get legalName =>
       $composableBuilder(column: $table.legalName, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Diet?, String> get diet =>
+      $composableBuilder(column: $table.diet, builder: (column) => column);
+
+  GeneratedColumn<String> get fssaiNo =>
+      $composableBuilder(column: $table.fssaiNo, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<SoldAs, String> get soldAs =>
+      $composableBuilder(column: $table.soldAs, builder: (column) => column);
 }
 
 class $$BusinessesTableTableManager
@@ -21272,6 +21637,9 @@ class $$BusinessesTableTableManager
                 Value<String> invoiceNote = const Value.absent(),
                 Value<String> tallyLedgers = const Value.absent(),
                 Value<String> legalName = const Value.absent(),
+                Value<Diet?> diet = const Value.absent(),
+                Value<String> fssaiNo = const Value.absent(),
+                Value<SoldAs> soldAs = const Value.absent(),
               }) => BusinessesCompanion(
                 id: id,
                 name: name,
@@ -21288,6 +21656,9 @@ class $$BusinessesTableTableManager
                 invoiceNote: invoiceNote,
                 tallyLedgers: tallyLedgers,
                 legalName: legalName,
+                diet: diet,
+                fssaiNo: fssaiNo,
+                soldAs: soldAs,
               ),
           createCompanionCallback:
               ({
@@ -21306,6 +21677,9 @@ class $$BusinessesTableTableManager
                 Value<String> invoiceNote = const Value.absent(),
                 Value<String> tallyLedgers = const Value.absent(),
                 Value<String> legalName = const Value.absent(),
+                Value<Diet?> diet = const Value.absent(),
+                Value<String> fssaiNo = const Value.absent(),
+                Value<SoldAs> soldAs = const Value.absent(),
               }) => BusinessesCompanion.insert(
                 id: id,
                 name: name,
@@ -21322,6 +21696,9 @@ class $$BusinessesTableTableManager
                 invoiceNote: invoiceNote,
                 tallyLedgers: tallyLedgers,
                 legalName: legalName,
+                diet: diet,
+                fssaiNo: fssaiNo,
+                soldAs: soldAs,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -21375,6 +21752,9 @@ typedef $$ItemsTableCreateCompanionBuilder = ItemsCompanion Function({
   Value<bool> archived,
   Value<Rational?> minStock,
   Value<StockClass?> stockClass,
+  Value<FoodMark?> foodMark,
+  Value<SoldAs?> soldAs,
+  Value<String> gtin,
 });
 typedef $$ItemsTableUpdateCompanionBuilder = ItemsCompanion Function({
   Value<int> id,
@@ -21394,6 +21774,9 @@ typedef $$ItemsTableUpdateCompanionBuilder = ItemsCompanion Function({
   Value<bool> archived,
   Value<Rational?> minStock,
   Value<StockClass?> stockClass,
+  Value<FoodMark?> foodMark,
+  Value<SoldAs?> soldAs,
+  Value<String> gtin,
 });
 
 final class $$ItemsTableReferences
@@ -21726,6 +22109,23 @@ class $$ItemsTableFilterComposer extends Composer<_$AppDatabase, $ItemsTable> {
   get stockClass => $composableBuilder(
     column: $table.stockClass,
     builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<FoodMark?, FoodMark, String> get foodMark =>
+      $composableBuilder(
+        column: $table.foodMark,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<SoldAs?, SoldAs, String> get soldAs =>
+      $composableBuilder(
+        column: $table.soldAs,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get gtin => $composableBuilder(
+    column: $table.gtin,
+    builder: (column) => ColumnFilters(column),
   );
 
   Expression<bool> itemConversionsRefs(
@@ -22122,6 +22522,21 @@ class $$ItemsTableOrderingComposer
     column: $table.stockClass,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get foodMark => $composableBuilder(
+    column: $table.foodMark,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get soldAs => $composableBuilder(
+    column: $table.soldAs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get gtin => $composableBuilder(
+    column: $table.gtin,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ItemsTableAnnotationComposer
@@ -22197,6 +22612,15 @@ class $$ItemsTableAnnotationComposer
         column: $table.stockClass,
         builder: (column) => column,
       );
+
+  GeneratedColumnWithTypeConverter<FoodMark?, String> get foodMark =>
+      $composableBuilder(column: $table.foodMark, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<SoldAs?, String> get soldAs =>
+      $composableBuilder(column: $table.soldAs, builder: (column) => column);
+
+  GeneratedColumn<String> get gtin =>
+      $composableBuilder(column: $table.gtin, builder: (column) => column);
 
   Expression<T> itemConversionsRefs<T extends Object>(
     Expression<T> Function($$ItemConversionsTableAnnotationComposer a) f,
@@ -22559,6 +22983,9 @@ class $$ItemsTableTableManager
                 Value<bool> archived = const Value.absent(),
                 Value<Rational?> minStock = const Value.absent(),
                 Value<StockClass?> stockClass = const Value.absent(),
+                Value<FoodMark?> foodMark = const Value.absent(),
+                Value<SoldAs?> soldAs = const Value.absent(),
+                Value<String> gtin = const Value.absent(),
               }) => ItemsCompanion(
                 id: id,
                 name: name,
@@ -22577,6 +23004,9 @@ class $$ItemsTableTableManager
                 archived: archived,
                 minStock: minStock,
                 stockClass: stockClass,
+                foodMark: foodMark,
+                soldAs: soldAs,
+                gtin: gtin,
               ),
           createCompanionCallback:
               ({
@@ -22597,6 +23027,9 @@ class $$ItemsTableTableManager
                 Value<bool> archived = const Value.absent(),
                 Value<Rational?> minStock = const Value.absent(),
                 Value<StockClass?> stockClass = const Value.absent(),
+                Value<FoodMark?> foodMark = const Value.absent(),
+                Value<SoldAs?> soldAs = const Value.absent(),
+                Value<String> gtin = const Value.absent(),
               }) => ItemsCompanion.insert(
                 id: id,
                 name: name,
@@ -22615,6 +23048,9 @@ class $$ItemsTableTableManager
                 archived: archived,
                 minStock: minStock,
                 stockClass: stockClass,
+                foodMark: foodMark,
+                soldAs: soldAs,
+                gtin: gtin,
               ),
           withReferenceMapper: (p0) => p0
               .map(

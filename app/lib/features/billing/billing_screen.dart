@@ -596,7 +596,7 @@ class _BillingScreenState extends State<BillingScreen> {
         .toList()
       ..sort((a, b) => a.name.compareTo(b.name));
     final q = query.toLowerCase();
-    final shown = sellable.where((i) => q.isEmpty || i.name.toLowerCase().contains(q)).toList();
+    final shown = sellable.where((i) => q.isEmpty || i.name.toLowerCase().contains(q) || (i.gtin.isNotEmpty && i.gtin == q.trim())).toList();
     final qtyInBill = <int, Rational>{};
     for (final l in draft.lines) {
       qtyInBill[l.itemId!] = (qtyInBill[l.itemId!] ?? zero) + l.qty;
@@ -611,9 +611,21 @@ class _BillingScreenState extends State<BillingScreen> {
               TextField(
                 controller: _search,
                 onChanged: (v) => setState(() => query = v),
+                // A barcode scanner types the code and presses Enter.
+                onSubmitted: (v) {
+                  final hit = store.itemByGtin(v.replaceAll(' ', ''));
+                  if (hit == null) return;
+                  _search.clear();
+                  query = '';
+                  if (sellable.contains(hit)) {
+                    _add(store, hit);
+                  } else {
+                    setState(() => error = '${hit.name} has no selling price yet');
+                  }
+                },
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search),
-                  hintText: 'Search product',
+                  hintText: 'Search product or scan barcode',
                   suffixIcon: query.isEmpty
                       ? null
                       : IconButton(

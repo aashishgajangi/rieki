@@ -47,9 +47,28 @@ class Businesses extends Table {
   /// another name (schema v22). Printed under the name on bills. '' = same.
   TextColumn get legalName => text().withDefault(const Constant(''))();
 
+  /// Food businesses (schema v25): pure veg, non-veg or both — the default
+  /// veg mark of items. Null = not asked (non-food).
+  TextColumn get diet => textEnum<Diet>().nullable()();
+
+  /// FSSAI licence / registration number (14 digits), printed on bills.
+  TextColumn get fssaiNo => text().withDefault(const Constant(''))();
+
+  /// How products are usually sold; items can differ.
+  TextColumn get soldAs => textEnum<SoldAs>().withDefault(Constant(SoldAs.packed.name))();
+
   @override
   Set<Column> get primaryKey => {id};
 }
+
+/// Stored by name — append only.
+enum Diet { veg, nonVeg, mixed }
+
+/// FSSAI symbol on a food item (egg counts as non-veg).
+enum FoodMark { veg, nonVeg }
+
+/// Sold in packs (labelled), loose by weight (from the counter), or both.
+enum SoldAs { packed, loose, both }
 
 @DataClassName('ItemRow')
 class Items extends Table {
@@ -78,6 +97,15 @@ class Items extends Table {
   /// Owner's stock class for audits and the books (schema v16); null =
   /// automatic (docs R22).
   TextColumn get stockClass => textEnum<StockClass>().nullable()();
+
+  /// Food mark; null = the business default (pure veg → veg). Schema v25.
+  TextColumn get foodMark => textEnum<FoodMark>().nullable()();
+
+  /// Null = the business default.
+  TextColumn get soldAs => textEnum<SoldAs>().nullable()();
+
+  /// Barcode number (GTIN / EAN) printed on the pack; '' = none.
+  TextColumn get gtin => text().withDefault(const Constant(''))();
 }
 
 @DataClassName('ConversionRow')
@@ -723,7 +751,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 24;
+  int get schemaVersion => 25;
 
   /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
   /// add a column only if it is not there yet.
@@ -751,6 +779,14 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
+      }
+      if (from < 25) {
+        await _addColumnIfMissing(m, businesses, businesses.diet);
+        await _addColumnIfMissing(m, businesses, businesses.fssaiNo);
+        await _addColumnIfMissing(m, businesses, businesses.soldAs);
+        await _addColumnIfMissing(m, items, items.foodMark);
+        await _addColumnIfMissing(m, items, items.soldAs);
+        await _addColumnIfMissing(m, items, items.gtin);
       }
       if (from < 24) {
         await _addColumnIfMissing(m, thisDevice, thisDevice.billPaper);
