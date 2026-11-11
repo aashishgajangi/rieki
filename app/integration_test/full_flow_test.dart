@@ -112,7 +112,9 @@ void main() {
     expect(find.text('Welcome to Rieki'), findsOneWidget);
     await t.enterText(find.byType(TextField).first, 'E2E Bakery');
     await settle(t);
-    for (var i = 0; i < 3; i++) {
+    await tapText(t, 'Continue');
+    await tapText(t, 'Pure veg'); // food: veg / non-veg is asked
+    for (var i = 0; i < 2; i++) {
       await tapText(t, 'Continue');
     }
     expect(find.text('Start empty (recommended)'), findsOneWidget);
