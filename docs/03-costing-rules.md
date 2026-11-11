@@ -523,3 +523,30 @@ stock lost, expenses, net profit), money received by mode (bill payments and
 dues paid), money paid out by mode (suppliers + expenses), purchase bills
 entered, and cash drawer change = cash in − cash out. Also an Excel sheet
 "Day-wise" in the accountant export.
+
+## R25. Packing labels (FSSAI / Legal Metrology)
+
+From data Rieki already has; confirm the final label with the business's
+FSSAI consultant.
+- **Ingredients**: the recipe's ingredients (packing materials left out),
+  heaviest first by weight going in; unknown weights last; a sub-recipe
+  lists its own ingredients in brackets. The owner may type their own text.
+- **Allergens** ("Contains"): FSSAI list (gluten, milk, tree nuts, peanut,
+  egg, soy, fish, crustacean, sulphite). The product's own setting wins;
+  else gathered from its recipe — each ingredient's setting, else a guess
+  from its name (food pack word list). "None" can be chosen explicitly.
+- **Net quantity** of one pack (qty + g/kg/ml/l/pcs).
+- **MRP** (incl. all taxes): the owner's MRP, else selling price per stock
+  unit × stock units in the pack × (1 + GST), to paise.
+- **Unit sale price** (Legal Metrology 2022): under 1 kg / 1 l → ₹ per g / ml;
+  over → per kg / l; by count → per piece when more than one; not printed
+  when the pack is exactly 1 kg / 1 l / 1 piece. Rounded to paise.
+- **Batch**, **packed on** (batch date), **use by** = batch expiry, else
+  packed on + shelf-life days.
+- Maker (legal name or name) + address, FSSAI licence no., customer care
+  (phone / email), storage text, veg / non-veg mark, barcode (GTIN; EAN-13 /
+  EAN-8 / UPC-A when the check digit is right, else Code 128).
+- Paper: one label per page (label printer 50×25, 75×50, 100×50, 100×75 mm)
+  or A4 sticker sheets (12 / 21 / 65), with "start at sticker no." for a
+  used sheet. Small labels (50×25, 65-per-sheet) carry name, mark, net qty,
+  MRP, unit price, batch, dates, FSSAI no. and barcode.

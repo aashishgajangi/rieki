@@ -1,5 +1,7 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
+
+import '../labels/label_screen.dart';
 import 'package:rieki_core/rieki_core.dart';
 
 import '../../data/db.dart';
@@ -651,10 +653,20 @@ class RunDetail extends StatelessWidget {
     final children = store.runs.where((c) => c.parentRunId == runId).toList();
     final lot = store.lot(r.lotId);
     final unitCost = r.totalCost / r.outputStockQty;
+    final pis = store.labels.packInStock(item);
+    final packs = pis == null || pis <= zero ? null : (r.outputStockQty / pis).floor().toInt();
     return Scaffold(
       appBar: AppBar(
         title: Text(item.name),
         actions: [
+          if (store.pack.foodLabels && !r.reversed)
+            IconButton(
+              tooltip: 'Print packing labels',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => LabelScreen(itemId: item.id, lotId: r.lotId, count: packs == null || packs < 1 ? 1 : packs)),
+              ),
+              icon: const Icon(Icons.label_outline),
+            ),
           if (!r.reversed && r.parentRunId == null)
             TextButton.icon(
               icon: const Icon(Icons.undo),

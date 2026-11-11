@@ -40,6 +40,10 @@ class IndustryPack {
   /// packed or loose. Off for industries that don't sell food.
   final bool foodLabels;
 
+  /// Word in an ingredient name → allergen key (docs R25), to suggest
+  /// "Contains: …" until the owner sets it.
+  final Map<String, String> allergenHints;
+
   const IndustryPack({
     required this.id,
     required this.name,
@@ -58,6 +62,7 @@ class IndustryPack {
     required this.defaultTracking,
     this.nameSynonyms = const {},
     this.foodLabels = false,
+    this.allergenHints = const {},
   });
 }
 
@@ -129,6 +134,7 @@ const foodPack = IndustryPack(
   defaultTracking: Tracking.batch,
   nameSynonyms: indianFoodSynonyms,
   foodLabels: true,
+  allergenHints: indianAllergenHints,
 );
 
 const resellerPack = IndustryPack(
@@ -149,6 +155,7 @@ const resellerPack = IndustryPack(
   defaultTracking: Tracking.none,
   nameSynonyms: indianFoodSynonyms,
   foodLabels: true,
+  allergenHints: indianAllergenHints,
 );
 
 const electronicsPack = IndustryPack(
@@ -174,3 +181,19 @@ const industryPacks = [foodPack, resellerPack, electronicsPack];
 
 IndustryPack packById(String id) =>
     industryPacks.firstWhere((p) => p.id == id, orElse: () => foodPack);
+
+/// Common Indian ingredient words → allergen (suggestions only).
+const indianAllergenHints = {
+  'maida': 'gluten', 'atta': 'gluten', 'wheat': 'gluten', 'gehu': 'gluten', 'sooji': 'gluten', 'suji': 'gluten',
+  'rava': 'gluten', 'semolina': 'gluten', 'dalia': 'gluten', 'barley': 'gluten', 'jau': 'gluten', 'oats': 'gluten',
+  'bread': 'gluten', 'flour': 'gluten',
+  'milk': 'milk', 'doodh': 'milk', 'dudh': 'milk', 'ghee': 'milk', 'butter': 'milk', 'makhan': 'milk', 'khoa': 'milk',
+  'khoya': 'milk', 'mawa': 'milk', 'paneer': 'milk', 'chhena': 'milk', 'curd': 'milk', 'dahi': 'milk', 'cream': 'milk',
+  'malai': 'milk', 'cheese': 'milk', 'whey': 'milk', 'condensed': 'milk',
+  'cashew': 'nuts', 'kaju': 'nuts', 'almond': 'nuts', 'almonds': 'nuts', 'badam': 'nuts', 'pista': 'nuts',
+  'pistachio': 'nuts', 'walnut': 'nuts', 'akhrot': 'nuts', 'hazelnut': 'nuts', 'chironji': 'nuts',
+  'peanut': 'peanut', 'peanuts': 'peanut', 'groundnut': 'peanut', 'moongphali': 'peanut', 'shengdana': 'peanut',
+  'egg': 'egg', 'eggs': 'egg', 'anda': 'egg',
+  'soya': 'soy', 'soy': 'soy', 'soybean': 'soy',
+  'fish': 'fish', 'machli': 'fish', 'prawn': 'crustacean', 'prawns': 'crustacean', 'shrimp': 'crustacean',
+};

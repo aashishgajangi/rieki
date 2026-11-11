@@ -49,6 +49,12 @@ class _ItemEditorState extends State<ItemEditor> {
   late FoodMark? foodMark = widget.item?.foodMark;
   late SoldAs? soldAs = widget.item?.soldAs;
   late final gtin = TextEditingController(text: widget.item?.gtin ?? '');
+  late Rational? packQty = widget.item?.packQty;
+  late String packUnit = (widget.item?.packUnit ?? '').isEmpty ? 'g' : widget.item!.packUnit;
+  late Rational? mrp = widget.item?.mrp;
+  late String allergens = widget.item?.allergens ?? '';
+  late final storage = TextEditingController(text: widget.item?.storage ?? '');
+  late final ingredientsText = TextEditingController(text: widget.item?.ingredientsText ?? '');
 
   /// New bought items: what is on the shelf today (recorded as opening stock).
   Rational? stockNow;
@@ -64,6 +70,8 @@ class _ItemEditorState extends State<ItemEditor> {
     category.dispose();
     hsn.dispose();
     gtin.dispose();
+    storage.dispose();
+    ingredientsText.dispose();
     super.dispose();
   }
 
@@ -144,6 +152,12 @@ class _ItemEditorState extends State<ItemEditor> {
         foodMark: Value(foodMark),
         soldAs: Value(soldAs),
         gtin: Value(code),
+        packQty: Value(packQty),
+        packUnit: Value(packQty == null ? '' : packUnit),
+        mrp: Value(mrp),
+        allergens: Value(allergens),
+        storage: Value(storage.text.trim()),
+        ingredientsText: Value(ingredientsText.text.trim()),
       ),
       [
         for (final c in convs)
@@ -528,6 +542,104 @@ class _ItemEditorState extends State<ItemEditor> {
           ),
         ),
       ),
+      ..._packLabel(store, t),
+    ];
+  }
+
+  /// Packing label: net quantity, MRP, allergens, storage, ingredients.
+  List<Widget> _packLabel(RiekiStore store, ThemeData t) {
+    final it = widget.item;
+    final auto = it == null ? <String>{} : store.labels.allergensOf(it.copyWith(allergens: ''));
+    final none = allergens.trim() == 'none';
+    final own = allergenKeys(allergens).toSet();
+    final shown = none ? <String>{} : (own.isNotEmpty ? own : auto);
+    final autoIngredients = it == null ? '' : store.labels.ingredientsOf(it.copyWith(ingredientsText: ''));
+    final autoMrp = it == null ? null : store.labels.mrpOf(it.copyWith(mrp: const Value(null), packQty: Value(packQty), packUnit: packUnit));
+    void setAllergens(Set<String> keys, {bool noneChosen = false}) => setState(() {
+      allergens = noneChosen ? 'none' : [for (final k in allergenLabels.keys) if (keys.contains(k)) k].join(',');
+    });
+    return [
+      const SizedBox(height: 16),
+      Text(_sells ? 'Packing label' : 'Allergens', style: t.textTheme.titleSmall),
+      const SizedBox(height: 8),
+      if (_sells) ...[
+      Row(
+        children: [
+          const Text('One pack holds'),
+          const SizedBox(width: 10),
+          DecimalField.optional(value: packQty, width: 90, onOptionalChanged: (v) => setState(() => packQty = v)),
+          const SizedBox(width: 6),
+          DropdownButton<String>(
+            value: packUnit,
+            underline: const SizedBox(),
+            items: [for (final u in const ['g', 'kg', 'ml', 'l', 'pcs']) DropdownMenuItem(value: u, child: Text(u))],
+            onChanged: (v) => setState(() => packUnit = v!),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      Row(
+        children: [
+          const Text('MRP of one pack'),
+          const SizedBox(width: 10),
+          DecimalField.optional(
+            key: ValueKey('mrp-$packQty-$packUnit'),
+            value: mrp,
+            prefix: '₹',
+            width: 120,
+            hint: autoMrp == null ? 'not set' : fixed(autoMrp, 2),
+            onOptionalChanged: (v) => setState(() => mrp = v),
+          ),
+        ],
+      ),
+      Text(
+        mrp == null && autoMrp != null
+            ? 'Empty = ${inr(autoMrp)} from your selling price incl. GST. Type to fix your own MRP.'
+            : 'Incl. all taxes. Printed with the unit price the law asks for.',
+        style: t.textTheme.bodySmall,
+      ),
+      const SizedBox(height: 12),
+      ],
+      Text('Contains (allergens)', style: t.textTheme.bodyMedium),
+      const SizedBox(height: 6),
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final e in allergenLabels.entries)
+            FilterChip(
+              label: Text(e.value),
+              selected: shown.contains(e.key),
+              onSelected: (on) => setAllergens(on ? {...shown, e.key} : ({...shown}..remove(e.key))),
+            ),
+          FilterChip(label: const Text('None'), selected: none, onSelected: (on) => setAllergens({}, noneChosen: on)),
+        ],
+      ),
+      Text(
+        own.isEmpty && !none && auto.isNotEmpty
+            ? 'Found from the recipe — tap to change.'
+            : 'Set this on ingredients too: products pick it up from their recipes.',
+        style: t.textTheme.bodySmall,
+      ),
+      if (_sells) ...[
+      const SizedBox(height: 12),
+      TextField(
+        controller: storage,
+        decoration: const InputDecoration(labelText: 'Storage (optional)', hintText: 'Store in a cool, dry place'),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: ingredientsText,
+        maxLines: 3,
+        minLines: 1,
+        decoration: InputDecoration(
+          labelText: 'Ingredients on the label',
+          hintText: autoIngredients.isEmpty ? 'e.g. Cashew, Sugar, Ghee' : autoIngredients,
+          helperText: autoIngredients.isEmpty ? 'Or add a recipe — Rieki lists them heaviest first' : 'Empty = from the recipe (shown above), heaviest first',
+          helperMaxLines: 2,
+        ),
+      ),
+      ],
     ];
   }
 

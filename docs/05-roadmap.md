@@ -93,8 +93,10 @@ orders → one bill screen with a **channel** field; tracks credit (udhaar).
   both + FSSAI no. (also in Settings); FSSAI no. on every bill (A4, roll, credit note); per item: veg mark
   (business default), sold as, GTIN with check digit + free in-store code (200…); scanner at billing
   (type/scan code + Enter adds the item)
-- ○ Packing labels (FSSAI fields, barcode, batch, dates, MRP, net qty) — next; nutrition optional per
-  item (owner's lab values); allergens per ingredient → product
+- ✅ Packing labels (2026-11-11, schema v26, R25): batch → Print labels; label printer sizes + A4 sticker
+  sheets; all FSSAI / Legal Metrology fields; allergens from recipe; item: pack size, MRP, storage,
+  ingredients text. Camera barcode scan at billing + into item barcode.
+- ○ Nutrition panel (optional per product: lab values or calculated from recipe); official FSSAI logo image
 - ✅ Onboarding: Electronics hidden for new businesses (food first); existing users keep it
 - ✅ Sales channels configurable by owner (no hard-coded third parties), with
   commission % + fee per bill; profit/reports net of commission

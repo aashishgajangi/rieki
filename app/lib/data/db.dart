@@ -106,6 +106,24 @@ class Items extends Table {
 
   /// Barcode number (GTIN / EAN) printed on the pack; '' = none.
   TextColumn get gtin => text().withDefault(const Constant(''))();
+
+  // ---- packing label (schema v26, docs R25) ----
+
+  /// Allergen keys, comma separated ("milk,nuts"); '' = not set.
+  TextColumn get allergens => text().withDefault(const Constant(''))();
+
+  /// Net quantity of one pack, e.g. 250 g. Null = not a packed product.
+  TextColumn get packQty => text().map(_r).nullable()();
+  TextColumn get packUnit => text().withDefault(const Constant(''))();
+
+  /// MRP of one pack, incl. all taxes. Null = from the selling price.
+  TextColumn get mrp => text().map(_r).nullable()();
+
+  /// "Store in a cool, dry place" etc.
+  TextColumn get storage => text().withDefault(const Constant(''))();
+
+  /// Owner's own ingredients wording; '' = from the recipe.
+  TextColumn get ingredientsText => text().withDefault(const Constant(''))();
 }
 
 @DataClassName('ConversionRow')
@@ -584,12 +602,19 @@ class ThisDevice extends Table {
   /// Desktop: the printer bills go to without asking ('' = ask each time).
   TextColumn get printerUrl => text().withDefault(const Constant(''))();
 
+  /// Label paper this device prints packing labels on (schema v26).
+  TextColumn get labelSize => textEnum<LabelSize>().withDefault(Constant(LabelSize.a4x21.name))();
+
   @override
   Set<Column> get primaryKey => {id};
 }
 
 /// Bill paper (stored by name — append only).
 enum BillPaper { a4, roll80, roll58 }
+
+/// Packing label paper (stored by name — append only): one label per page
+/// on a label printer, or a sheet of stickers on an A4 printer.
+enum LabelSize { l50x25, l75x50, l100x50, l100x75, a4x12, a4x21, a4x65 }
 
 /// What a helper recorded, waiting to be sent to the main device (v17).
 /// `payload` is the original draft as JSON; `docNo` the number it got here.
@@ -751,7 +776,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 25;
+  int get schemaVersion => 26;
 
   /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
   /// add a column only if it is not there yet.
@@ -779,6 +804,12 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
+      }
+      if (from < 26) {
+        for (final c in [items.allergens, items.packQty, items.packUnit, items.mrp, items.storage, items.ingredientsText]) {
+          await _addColumnIfMissing(m, items, c);
+        }
+        await _addColumnIfMissing(m, thisDevice, thisDevice.labelSize);
       }
       if (from < 25) {
         await _addColumnIfMissing(m, businesses, businesses.diet);

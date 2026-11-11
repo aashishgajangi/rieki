@@ -804,6 +804,16 @@ class $ThisDeviceTable extends ThisDevice
     defaultValue: const Constant(''),
   );
   @override
+  late final GeneratedColumnWithTypeConverter<LabelSize, String> labelSize =
+      GeneratedColumn<String>(
+        'label_size',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: Constant(LabelSize.a4x21.name),
+      ).withConverter<LabelSize>($ThisDeviceTable.$converterlabelSize);
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     deviceId,
@@ -814,6 +824,7 @@ class $ThisDeviceTable extends ThisDevice
     mainAddress,
     billPaper,
     printerUrl,
+    labelSize,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -920,6 +931,12 @@ class $ThisDeviceTable extends ThisDevice
         DriftSqlType.string,
         data['${effectivePrefix}printer_url'],
       )!,
+      labelSize: $ThisDeviceTable.$converterlabelSize.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}label_size'],
+        )!,
+      ),
     );
   }
 
@@ -932,6 +949,8 @@ class $ThisDeviceTable extends ThisDevice
       const EnumNameConverter<DeviceRole>(DeviceRole.values);
   static JsonTypeConverter2<BillPaper, String, String> $converterbillPaper =
       const EnumNameConverter<BillPaper>(BillPaper.values);
+  static JsonTypeConverter2<LabelSize, String, String> $converterlabelSize =
+      const EnumNameConverter<LabelSize>(LabelSize.values);
 }
 
 class DeviceRow extends DataClass implements Insertable<DeviceRow> {
@@ -956,6 +975,9 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
 
   /// Desktop: the printer bills go to without asking ('' = ask each time).
   final String printerUrl;
+
+  /// Label paper this device prints packing labels on (schema v26).
+  final LabelSize labelSize;
   const DeviceRow({
     required this.id,
     required this.deviceId,
@@ -966,6 +988,7 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
     required this.mainAddress,
     required this.billPaper,
     required this.printerUrl,
+    required this.labelSize,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -989,6 +1012,11 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
       );
     }
     map['printer_url'] = Variable<String>(printerUrl);
+    {
+      map['label_size'] = Variable<String>(
+        $ThisDeviceTable.$converterlabelSize.toSql(labelSize),
+      );
+    }
     return map;
   }
 
@@ -1005,6 +1033,7 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
       mainAddress: Value(mainAddress),
       billPaper: Value(billPaper),
       printerUrl: Value(printerUrl),
+      labelSize: Value(labelSize),
     );
   }
 
@@ -1027,6 +1056,9 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
         serializer.fromJson<String>(json['billPaper']),
       ),
       printerUrl: serializer.fromJson<String>(json['printerUrl']),
+      labelSize: $ThisDeviceTable.$converterlabelSize.fromJson(
+        serializer.fromJson<String>(json['labelSize']),
+      ),
     );
   }
   @override
@@ -1046,6 +1078,9 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
         $ThisDeviceTable.$converterbillPaper.toJson(billPaper),
       ),
       'printerUrl': serializer.toJson<String>(printerUrl),
+      'labelSize': serializer.toJson<String>(
+        $ThisDeviceTable.$converterlabelSize.toJson(labelSize),
+      ),
     };
   }
 
@@ -1059,6 +1094,7 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
     String? mainAddress,
     BillPaper? billPaper,
     String? printerUrl,
+    LabelSize? labelSize,
   }) => DeviceRow(
     id: id ?? this.id,
     deviceId: deviceId ?? this.deviceId,
@@ -1069,6 +1105,7 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
     mainAddress: mainAddress ?? this.mainAddress,
     billPaper: billPaper ?? this.billPaper,
     printerUrl: printerUrl ?? this.printerUrl,
+    labelSize: labelSize ?? this.labelSize,
   );
   DeviceRow copyWithCompanion(ThisDeviceCompanion data) {
     return DeviceRow(
@@ -1087,6 +1124,7 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
       printerUrl: data.printerUrl.present
           ? data.printerUrl.value
           : this.printerUrl,
+      labelSize: data.labelSize.present ? data.labelSize.value : this.labelSize,
     );
   }
 
@@ -1101,7 +1139,8 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
           ..write('pairingId: $pairingId, ')
           ..write('mainAddress: $mainAddress, ')
           ..write('billPaper: $billPaper, ')
-          ..write('printerUrl: $printerUrl')
+          ..write('printerUrl: $printerUrl, ')
+          ..write('labelSize: $labelSize')
           ..write(')'))
         .toString();
   }
@@ -1117,6 +1156,7 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
     mainAddress,
     billPaper,
     printerUrl,
+    labelSize,
   );
   @override
   bool operator ==(Object other) =>
@@ -1130,7 +1170,8 @@ class DeviceRow extends DataClass implements Insertable<DeviceRow> {
           other.pairingId == this.pairingId &&
           other.mainAddress == this.mainAddress &&
           other.billPaper == this.billPaper &&
-          other.printerUrl == this.printerUrl);
+          other.printerUrl == this.printerUrl &&
+          other.labelSize == this.labelSize);
 }
 
 class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
@@ -1143,6 +1184,7 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
   final Value<String> mainAddress;
   final Value<BillPaper> billPaper;
   final Value<String> printerUrl;
+  final Value<LabelSize> labelSize;
   const ThisDeviceCompanion({
     this.id = const Value.absent(),
     this.deviceId = const Value.absent(),
@@ -1153,6 +1195,7 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
     this.mainAddress = const Value.absent(),
     this.billPaper = const Value.absent(),
     this.printerUrl = const Value.absent(),
+    this.labelSize = const Value.absent(),
   });
   ThisDeviceCompanion.insert({
     this.id = const Value.absent(),
@@ -1164,6 +1207,7 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
     this.mainAddress = const Value.absent(),
     this.billPaper = const Value.absent(),
     this.printerUrl = const Value.absent(),
+    this.labelSize = const Value.absent(),
   }) : deviceId = Value(deviceId);
   static Insertable<DeviceRow> custom({
     Expression<int>? id,
@@ -1175,6 +1219,7 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
     Expression<String>? mainAddress,
     Expression<String>? billPaper,
     Expression<String>? printerUrl,
+    Expression<String>? labelSize,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1186,6 +1231,7 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
       if (mainAddress != null) 'main_address': mainAddress,
       if (billPaper != null) 'bill_paper': billPaper,
       if (printerUrl != null) 'printer_url': printerUrl,
+      if (labelSize != null) 'label_size': labelSize,
     });
   }
 
@@ -1199,6 +1245,7 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
     Value<String>? mainAddress,
     Value<BillPaper>? billPaper,
     Value<String>? printerUrl,
+    Value<LabelSize>? labelSize,
   }) {
     return ThisDeviceCompanion(
       id: id ?? this.id,
@@ -1210,6 +1257,7 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
       mainAddress: mainAddress ?? this.mainAddress,
       billPaper: billPaper ?? this.billPaper,
       printerUrl: printerUrl ?? this.printerUrl,
+      labelSize: labelSize ?? this.labelSize,
     );
   }
 
@@ -1247,6 +1295,11 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
     if (printerUrl.present) {
       map['printer_url'] = Variable<String>(printerUrl.value);
     }
+    if (labelSize.present) {
+      map['label_size'] = Variable<String>(
+        $ThisDeviceTable.$converterlabelSize.toSql(labelSize.value),
+      );
+    }
     return map;
   }
 
@@ -1261,7 +1314,8 @@ class ThisDeviceCompanion extends UpdateCompanion<DeviceRow> {
           ..write('pairingId: $pairingId, ')
           ..write('mainAddress: $mainAddress, ')
           ..write('billPaper: $billPaper, ')
-          ..write('printerUrl: $printerUrl')
+          ..write('printerUrl: $printerUrl, ')
+          ..write('labelSize: $labelSize')
           ..write(')'))
         .toString();
   }
@@ -3682,6 +3736,72 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
+  static const VerificationMeta _allergensMeta = const VerificationMeta(
+    'allergens',
+  );
+  @override
+  late final GeneratedColumn<String> allergens = GeneratedColumn<String>(
+    'allergens',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational?, String> packQty =
+      GeneratedColumn<String>(
+        'pack_qty',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<Rational?>($ItemsTable.$converterpackQtyn);
+  static const VerificationMeta _packUnitMeta = const VerificationMeta(
+    'packUnit',
+  );
+  @override
+  late final GeneratedColumn<String> packUnit = GeneratedColumn<String>(
+    'pack_unit',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational?, String> mrp =
+      GeneratedColumn<String>(
+        'mrp',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<Rational?>($ItemsTable.$convertermrpn);
+  static const VerificationMeta _storageMeta = const VerificationMeta(
+    'storage',
+  );
+  @override
+  late final GeneratedColumn<String> storage = GeneratedColumn<String>(
+    'storage',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _ingredientsTextMeta = const VerificationMeta(
+    'ingredientsText',
+  );
+  @override
+  late final GeneratedColumn<String> ingredientsText = GeneratedColumn<String>(
+    'ingredients_text',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3704,6 +3824,12 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
     foodMark,
     soldAs,
     gtin,
+    allergens,
+    packQty,
+    packUnit,
+    mrp,
+    storage,
+    ingredientsText,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3794,6 +3920,33 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
       context.handle(
         _gtinMeta,
         gtin.isAcceptableOrUnknown(data['gtin']!, _gtinMeta),
+      );
+    }
+    if (data.containsKey('allergens')) {
+      context.handle(
+        _allergensMeta,
+        allergens.isAcceptableOrUnknown(data['allergens']!, _allergensMeta),
+      );
+    }
+    if (data.containsKey('pack_unit')) {
+      context.handle(
+        _packUnitMeta,
+        packUnit.isAcceptableOrUnknown(data['pack_unit']!, _packUnitMeta),
+      );
+    }
+    if (data.containsKey('storage')) {
+      context.handle(
+        _storageMeta,
+        storage.isAcceptableOrUnknown(data['storage']!, _storageMeta),
+      );
+    }
+    if (data.containsKey('ingredients_text')) {
+      context.handle(
+        _ingredientsTextMeta,
+        ingredientsText.isAcceptableOrUnknown(
+          data['ingredients_text']!,
+          _ingredientsTextMeta,
+        ),
       );
     }
     return context;
@@ -3903,6 +4056,34 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
         DriftSqlType.string,
         data['${effectivePrefix}gtin'],
       )!,
+      allergens: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}allergens'],
+      )!,
+      packQty: $ItemsTable.$converterpackQtyn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}pack_qty'],
+        ),
+      ),
+      packUnit: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pack_unit'],
+      )!,
+      mrp: $ItemsTable.$convertermrpn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}mrp'],
+        ),
+      ),
+      storage: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}storage'],
+      )!,
+      ingredientsText: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ingredients_text'],
+      )!,
     );
   }
 
@@ -3937,6 +4118,12 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
       const EnumNameConverter<SoldAs>(SoldAs.values);
   static JsonTypeConverter2<SoldAs?, String?, String?> $convertersoldAsn =
       JsonTypeConverter2.asNullable($convertersoldAs);
+  static TypeConverter<Rational, String> $converterpackQty = _r;
+  static TypeConverter<Rational?, String?> $converterpackQtyn =
+      NullAwareTypeConverter.wrap($converterpackQty);
+  static TypeConverter<Rational, String> $convertermrp = _r;
+  static TypeConverter<Rational?, String?> $convertermrpn =
+      NullAwareTypeConverter.wrap($convertermrp);
 }
 
 class ItemRow extends DataClass implements Insertable<ItemRow> {
@@ -3974,6 +4161,22 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
 
   /// Barcode number (GTIN / EAN) printed on the pack; '' = none.
   final String gtin;
+
+  /// Allergen keys, comma separated ("milk,nuts"); '' = not set.
+  final String allergens;
+
+  /// Net quantity of one pack, e.g. 250 g. Null = not a packed product.
+  final Rational? packQty;
+  final String packUnit;
+
+  /// MRP of one pack, incl. all taxes. Null = from the selling price.
+  final Rational? mrp;
+
+  /// "Store in a cool, dry place" etc.
+  final String storage;
+
+  /// Owner's own ingredients wording; '' = from the recipe.
+  final String ingredientsText;
   const ItemRow({
     required this.id,
     required this.name,
@@ -3995,6 +4198,12 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     this.foodMark,
     this.soldAs,
     required this.gtin,
+    required this.allergens,
+    this.packQty,
+    required this.packUnit,
+    this.mrp,
+    required this.storage,
+    required this.ingredientsText,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4057,6 +4266,18 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       );
     }
     map['gtin'] = Variable<String>(gtin);
+    map['allergens'] = Variable<String>(allergens);
+    if (!nullToAbsent || packQty != null) {
+      map['pack_qty'] = Variable<String>(
+        $ItemsTable.$converterpackQtyn.toSql(packQty),
+      );
+    }
+    map['pack_unit'] = Variable<String>(packUnit);
+    if (!nullToAbsent || mrp != null) {
+      map['mrp'] = Variable<String>($ItemsTable.$convertermrpn.toSql(mrp));
+    }
+    map['storage'] = Variable<String>(storage);
+    map['ingredients_text'] = Variable<String>(ingredientsText);
     return map;
   }
 
@@ -4098,6 +4319,14 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
           ? const Value.absent()
           : Value(soldAs),
       gtin: Value(gtin),
+      allergens: Value(allergens),
+      packQty: packQty == null && nullToAbsent
+          ? const Value.absent()
+          : Value(packQty),
+      packUnit: Value(packUnit),
+      mrp: mrp == null && nullToAbsent ? const Value.absent() : Value(mrp),
+      storage: Value(storage),
+      ingredientsText: Value(ingredientsText),
     );
   }
 
@@ -4137,6 +4366,12 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
         serializer.fromJson<String?>(json['soldAs']),
       ),
       gtin: serializer.fromJson<String>(json['gtin']),
+      allergens: serializer.fromJson<String>(json['allergens']),
+      packQty: serializer.fromJson<Rational?>(json['packQty']),
+      packUnit: serializer.fromJson<String>(json['packUnit']),
+      mrp: serializer.fromJson<Rational?>(json['mrp']),
+      storage: serializer.fromJson<String>(json['storage']),
+      ingredientsText: serializer.fromJson<String>(json['ingredientsText']),
     );
   }
   @override
@@ -4173,6 +4408,12 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
         $ItemsTable.$convertersoldAsn.toJson(soldAs),
       ),
       'gtin': serializer.toJson<String>(gtin),
+      'allergens': serializer.toJson<String>(allergens),
+      'packQty': serializer.toJson<Rational?>(packQty),
+      'packUnit': serializer.toJson<String>(packUnit),
+      'mrp': serializer.toJson<Rational?>(mrp),
+      'storage': serializer.toJson<String>(storage),
+      'ingredientsText': serializer.toJson<String>(ingredientsText),
     };
   }
 
@@ -4197,6 +4438,12 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     Value<FoodMark?> foodMark = const Value.absent(),
     Value<SoldAs?> soldAs = const Value.absent(),
     String? gtin,
+    String? allergens,
+    Value<Rational?> packQty = const Value.absent(),
+    String? packUnit,
+    Value<Rational?> mrp = const Value.absent(),
+    String? storage,
+    String? ingredientsText,
   }) => ItemRow(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -4222,6 +4469,12 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     foodMark: foodMark.present ? foodMark.value : this.foodMark,
     soldAs: soldAs.present ? soldAs.value : this.soldAs,
     gtin: gtin ?? this.gtin,
+    allergens: allergens ?? this.allergens,
+    packQty: packQty.present ? packQty.value : this.packQty,
+    packUnit: packUnit ?? this.packUnit,
+    mrp: mrp.present ? mrp.value : this.mrp,
+    storage: storage ?? this.storage,
+    ingredientsText: ingredientsText ?? this.ingredientsText,
   );
   ItemRow copyWithCompanion(ItemsCompanion data) {
     return ItemRow(
@@ -4257,6 +4510,14 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       foodMark: data.foodMark.present ? data.foodMark.value : this.foodMark,
       soldAs: data.soldAs.present ? data.soldAs.value : this.soldAs,
       gtin: data.gtin.present ? data.gtin.value : this.gtin,
+      allergens: data.allergens.present ? data.allergens.value : this.allergens,
+      packQty: data.packQty.present ? data.packQty.value : this.packQty,
+      packUnit: data.packUnit.present ? data.packUnit.value : this.packUnit,
+      mrp: data.mrp.present ? data.mrp.value : this.mrp,
+      storage: data.storage.present ? data.storage.value : this.storage,
+      ingredientsText: data.ingredientsText.present
+          ? data.ingredientsText.value
+          : this.ingredientsText,
     );
   }
 
@@ -4282,13 +4543,19 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
           ..write('stockClass: $stockClass, ')
           ..write('foodMark: $foodMark, ')
           ..write('soldAs: $soldAs, ')
-          ..write('gtin: $gtin')
+          ..write('gtin: $gtin, ')
+          ..write('allergens: $allergens, ')
+          ..write('packQty: $packQty, ')
+          ..write('packUnit: $packUnit, ')
+          ..write('mrp: $mrp, ')
+          ..write('storage: $storage, ')
+          ..write('ingredientsText: $ingredientsText')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     name,
     kind,
@@ -4309,7 +4576,13 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     foodMark,
     soldAs,
     gtin,
-  );
+    allergens,
+    packQty,
+    packUnit,
+    mrp,
+    storage,
+    ingredientsText,
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4333,7 +4606,13 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
           other.stockClass == this.stockClass &&
           other.foodMark == this.foodMark &&
           other.soldAs == this.soldAs &&
-          other.gtin == this.gtin);
+          other.gtin == this.gtin &&
+          other.allergens == this.allergens &&
+          other.packQty == this.packQty &&
+          other.packUnit == this.packUnit &&
+          other.mrp == this.mrp &&
+          other.storage == this.storage &&
+          other.ingredientsText == this.ingredientsText);
 }
 
 class ItemsCompanion extends UpdateCompanion<ItemRow> {
@@ -4357,6 +4636,12 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
   final Value<FoodMark?> foodMark;
   final Value<SoldAs?> soldAs;
   final Value<String> gtin;
+  final Value<String> allergens;
+  final Value<Rational?> packQty;
+  final Value<String> packUnit;
+  final Value<Rational?> mrp;
+  final Value<String> storage;
+  final Value<String> ingredientsText;
   const ItemsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -4378,6 +4663,12 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     this.foodMark = const Value.absent(),
     this.soldAs = const Value.absent(),
     this.gtin = const Value.absent(),
+    this.allergens = const Value.absent(),
+    this.packQty = const Value.absent(),
+    this.packUnit = const Value.absent(),
+    this.mrp = const Value.absent(),
+    this.storage = const Value.absent(),
+    this.ingredientsText = const Value.absent(),
   });
   ItemsCompanion.insert({
     this.id = const Value.absent(),
@@ -4400,6 +4691,12 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     this.foodMark = const Value.absent(),
     this.soldAs = const Value.absent(),
     this.gtin = const Value.absent(),
+    this.allergens = const Value.absent(),
+    this.packQty = const Value.absent(),
+    this.packUnit = const Value.absent(),
+    this.mrp = const Value.absent(),
+    this.storage = const Value.absent(),
+    this.ingredientsText = const Value.absent(),
   }) : name = Value(name),
        kind = Value(kind),
        stockUnit = Value(stockUnit),
@@ -4426,6 +4723,12 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     Expression<String>? foodMark,
     Expression<String>? soldAs,
     Expression<String>? gtin,
+    Expression<String>? allergens,
+    Expression<String>? packQty,
+    Expression<String>? packUnit,
+    Expression<String>? mrp,
+    Expression<String>? storage,
+    Expression<String>? ingredientsText,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4448,6 +4751,12 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
       if (foodMark != null) 'food_mark': foodMark,
       if (soldAs != null) 'sold_as': soldAs,
       if (gtin != null) 'gtin': gtin,
+      if (allergens != null) 'allergens': allergens,
+      if (packQty != null) 'pack_qty': packQty,
+      if (packUnit != null) 'pack_unit': packUnit,
+      if (mrp != null) 'mrp': mrp,
+      if (storage != null) 'storage': storage,
+      if (ingredientsText != null) 'ingredients_text': ingredientsText,
     });
   }
 
@@ -4472,6 +4781,12 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     Value<FoodMark?>? foodMark,
     Value<SoldAs?>? soldAs,
     Value<String>? gtin,
+    Value<String>? allergens,
+    Value<Rational?>? packQty,
+    Value<String>? packUnit,
+    Value<Rational?>? mrp,
+    Value<String>? storage,
+    Value<String>? ingredientsText,
   }) {
     return ItemsCompanion(
       id: id ?? this.id,
@@ -4494,6 +4809,12 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
       foodMark: foodMark ?? this.foodMark,
       soldAs: soldAs ?? this.soldAs,
       gtin: gtin ?? this.gtin,
+      allergens: allergens ?? this.allergens,
+      packQty: packQty ?? this.packQty,
+      packUnit: packUnit ?? this.packUnit,
+      mrp: mrp ?? this.mrp,
+      storage: storage ?? this.storage,
+      ingredientsText: ingredientsText ?? this.ingredientsText,
     );
   }
 
@@ -4578,6 +4899,28 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     if (gtin.present) {
       map['gtin'] = Variable<String>(gtin.value);
     }
+    if (allergens.present) {
+      map['allergens'] = Variable<String>(allergens.value);
+    }
+    if (packQty.present) {
+      map['pack_qty'] = Variable<String>(
+        $ItemsTable.$converterpackQtyn.toSql(packQty.value),
+      );
+    }
+    if (packUnit.present) {
+      map['pack_unit'] = Variable<String>(packUnit.value);
+    }
+    if (mrp.present) {
+      map['mrp'] = Variable<String>(
+        $ItemsTable.$convertermrpn.toSql(mrp.value),
+      );
+    }
+    if (storage.present) {
+      map['storage'] = Variable<String>(storage.value);
+    }
+    if (ingredientsText.present) {
+      map['ingredients_text'] = Variable<String>(ingredientsText.value);
+    }
     return map;
   }
 
@@ -4603,7 +4946,13 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
           ..write('stockClass: $stockClass, ')
           ..write('foodMark: $foodMark, ')
           ..write('soldAs: $soldAs, ')
-          ..write('gtin: $gtin')
+          ..write('gtin: $gtin, ')
+          ..write('allergens: $allergens, ')
+          ..write('packQty: $packQty, ')
+          ..write('packUnit: $packUnit, ')
+          ..write('mrp: $mrp, ')
+          ..write('storage: $storage, ')
+          ..write('ingredientsText: $ingredientsText')
           ..write(')'))
         .toString();
   }
@@ -20339,6 +20688,7 @@ typedef $$ThisDeviceTableCreateCompanionBuilder = ThisDeviceCompanion Function({
   Value<String> mainAddress,
   Value<BillPaper> billPaper,
   Value<String> printerUrl,
+  Value<LabelSize> labelSize,
 });
 typedef $$ThisDeviceTableUpdateCompanionBuilder = ThisDeviceCompanion Function({
   Value<int> id,
@@ -20350,6 +20700,7 @@ typedef $$ThisDeviceTableUpdateCompanionBuilder = ThisDeviceCompanion Function({
   Value<String> mainAddress,
   Value<BillPaper> billPaper,
   Value<String> printerUrl,
+  Value<LabelSize> labelSize,
 });
 
 class $$ThisDeviceTableFilterComposer
@@ -20407,6 +20758,12 @@ class $$ThisDeviceTableFilterComposer
     column: $table.printerUrl,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnWithTypeConverterFilters<LabelSize, LabelSize, String> get labelSize =>
+      $composableBuilder(
+        column: $table.labelSize,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
 }
 
 class $$ThisDeviceTableOrderingComposer
@@ -20462,6 +20819,11 @@ class $$ThisDeviceTableOrderingComposer
     column: $table.printerUrl,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get labelSize => $composableBuilder(
+    column: $table.labelSize,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ThisDeviceTableAnnotationComposer
@@ -20505,6 +20867,9 @@ class $$ThisDeviceTableAnnotationComposer
     column: $table.printerUrl,
     builder: (column) => column,
   );
+
+  GeneratedColumnWithTypeConverter<LabelSize, String> get labelSize =>
+      $composableBuilder(column: $table.labelSize, builder: (column) => column);
 }
 
 class $$ThisDeviceTableTableManager
@@ -20547,6 +20912,7 @@ class $$ThisDeviceTableTableManager
                 Value<String> mainAddress = const Value.absent(),
                 Value<BillPaper> billPaper = const Value.absent(),
                 Value<String> printerUrl = const Value.absent(),
+                Value<LabelSize> labelSize = const Value.absent(),
               }) => ThisDeviceCompanion(
                 id: id,
                 deviceId: deviceId,
@@ -20557,6 +20923,7 @@ class $$ThisDeviceTableTableManager
                 mainAddress: mainAddress,
                 billPaper: billPaper,
                 printerUrl: printerUrl,
+                labelSize: labelSize,
               ),
           createCompanionCallback:
               ({
@@ -20569,6 +20936,7 @@ class $$ThisDeviceTableTableManager
                 Value<String> mainAddress = const Value.absent(),
                 Value<BillPaper> billPaper = const Value.absent(),
                 Value<String> printerUrl = const Value.absent(),
+                Value<LabelSize> labelSize = const Value.absent(),
               }) => ThisDeviceCompanion.insert(
                 id: id,
                 deviceId: deviceId,
@@ -20579,6 +20947,7 @@ class $$ThisDeviceTableTableManager
                 mainAddress: mainAddress,
                 billPaper: billPaper,
                 printerUrl: printerUrl,
+                labelSize: labelSize,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -21755,6 +22124,12 @@ typedef $$ItemsTableCreateCompanionBuilder = ItemsCompanion Function({
   Value<FoodMark?> foodMark,
   Value<SoldAs?> soldAs,
   Value<String> gtin,
+  Value<String> allergens,
+  Value<Rational?> packQty,
+  Value<String> packUnit,
+  Value<Rational?> mrp,
+  Value<String> storage,
+  Value<String> ingredientsText,
 });
 typedef $$ItemsTableUpdateCompanionBuilder = ItemsCompanion Function({
   Value<int> id,
@@ -21777,6 +22152,12 @@ typedef $$ItemsTableUpdateCompanionBuilder = ItemsCompanion Function({
   Value<FoodMark?> foodMark,
   Value<SoldAs?> soldAs,
   Value<String> gtin,
+  Value<String> allergens,
+  Value<Rational?> packQty,
+  Value<String> packUnit,
+  Value<Rational?> mrp,
+  Value<String> storage,
+  Value<String> ingredientsText,
 });
 
 final class $$ItemsTableReferences
@@ -22125,6 +22506,38 @@ class $$ItemsTableFilterComposer extends Composer<_$AppDatabase, $ItemsTable> {
 
   ColumnFilters<String> get gtin => $composableBuilder(
     column: $table.gtin,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get allergens => $composableBuilder(
+    column: $table.allergens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Rational?, Rational, String> get packQty =>
+      $composableBuilder(
+        column: $table.packQty,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get packUnit => $composableBuilder(
+    column: $table.packUnit,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Rational?, Rational, String> get mrp =>
+      $composableBuilder(
+        column: $table.mrp,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get storage => $composableBuilder(
+    column: $table.storage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ingredientsText => $composableBuilder(
+    column: $table.ingredientsText,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -22537,6 +22950,36 @@ class $$ItemsTableOrderingComposer
     column: $table.gtin,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get allergens => $composableBuilder(
+    column: $table.allergens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get packQty => $composableBuilder(
+    column: $table.packQty,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get packUnit => $composableBuilder(
+    column: $table.packUnit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mrp => $composableBuilder(
+    column: $table.mrp,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get storage => $composableBuilder(
+    column: $table.storage,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ingredientsText => $composableBuilder(
+    column: $table.ingredientsText,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ItemsTableAnnotationComposer
@@ -22621,6 +23064,26 @@ class $$ItemsTableAnnotationComposer
 
   GeneratedColumn<String> get gtin =>
       $composableBuilder(column: $table.gtin, builder: (column) => column);
+
+  GeneratedColumn<String> get allergens =>
+      $composableBuilder(column: $table.allergens, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational?, String> get packQty =>
+      $composableBuilder(column: $table.packQty, builder: (column) => column);
+
+  GeneratedColumn<String> get packUnit =>
+      $composableBuilder(column: $table.packUnit, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational?, String> get mrp =>
+      $composableBuilder(column: $table.mrp, builder: (column) => column);
+
+  GeneratedColumn<String> get storage =>
+      $composableBuilder(column: $table.storage, builder: (column) => column);
+
+  GeneratedColumn<String> get ingredientsText => $composableBuilder(
+    column: $table.ingredientsText,
+    builder: (column) => column,
+  );
 
   Expression<T> itemConversionsRefs<T extends Object>(
     Expression<T> Function($$ItemConversionsTableAnnotationComposer a) f,
@@ -22986,6 +23449,12 @@ class $$ItemsTableTableManager
                 Value<FoodMark?> foodMark = const Value.absent(),
                 Value<SoldAs?> soldAs = const Value.absent(),
                 Value<String> gtin = const Value.absent(),
+                Value<String> allergens = const Value.absent(),
+                Value<Rational?> packQty = const Value.absent(),
+                Value<String> packUnit = const Value.absent(),
+                Value<Rational?> mrp = const Value.absent(),
+                Value<String> storage = const Value.absent(),
+                Value<String> ingredientsText = const Value.absent(),
               }) => ItemsCompanion(
                 id: id,
                 name: name,
@@ -23007,6 +23476,12 @@ class $$ItemsTableTableManager
                 foodMark: foodMark,
                 soldAs: soldAs,
                 gtin: gtin,
+                allergens: allergens,
+                packQty: packQty,
+                packUnit: packUnit,
+                mrp: mrp,
+                storage: storage,
+                ingredientsText: ingredientsText,
               ),
           createCompanionCallback:
               ({
@@ -23030,6 +23505,12 @@ class $$ItemsTableTableManager
                 Value<FoodMark?> foodMark = const Value.absent(),
                 Value<SoldAs?> soldAs = const Value.absent(),
                 Value<String> gtin = const Value.absent(),
+                Value<String> allergens = const Value.absent(),
+                Value<Rational?> packQty = const Value.absent(),
+                Value<String> packUnit = const Value.absent(),
+                Value<Rational?> mrp = const Value.absent(),
+                Value<String> storage = const Value.absent(),
+                Value<String> ingredientsText = const Value.absent(),
               }) => ItemsCompanion.insert(
                 id: id,
                 name: name,
@@ -23051,6 +23532,12 @@ class $$ItemsTableTableManager
                 foodMark: foodMark,
                 soldAs: soldAs,
                 gtin: gtin,
+                allergens: allergens,
+                packQty: packQty,
+                packUnit: packUnit,
+                mrp: mrp,
+                storage: storage,
+                ingredientsText: ingredientsText,
               ),
           withReferenceMapper: (p0) => p0
               .map(

@@ -6,6 +6,7 @@ import 'package:rieki_core/rieki_core.dart';
 
 import 'db.dart';
 import 'production_service.dart';
+import 'label_service.dart';
 import 'reports_service.dart';
 import 'payables_service.dart';
 import 'purchase_returns_service.dart';
@@ -86,6 +87,7 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
   late final production = ProductionService(db, this);
   late final salesSvc = SalesService(db, this);
   late final sync = SyncService(db, this);
+  late final labels = LabelService(this);
   late final reports = ReportsService(this);
   late final returns = ReturnsService(db, this);
   late final purchaseReturns = PurchaseReturnsService(db, this);

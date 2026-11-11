@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../labels/label_screen.dart';
 import '../reports/stock_report_screen.dart';
 import 'package:rieki_core/rieki_core.dart';
 
@@ -283,7 +284,17 @@ class StockDetail extends StatelessWidget {
     final planning = store.purchasedUnitCost(id);
 
     return Scaffold(
-      appBar: AppBar(title: Text(item.name)),
+      appBar: AppBar(
+        title: Text(item.name),
+        actions: [
+          if (store.pack.foodLabels && store.soldAsOf(item) != SoldAs.loose && (item.salePrice != null || item.mrp != null))
+            IconButton(
+              tooltip: 'Print packing labels',
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LabelScreen(itemId: item.id))),
+              icon: const Icon(Icons.label_outline),
+            ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(18),
         children: [
