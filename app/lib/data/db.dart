@@ -283,8 +283,28 @@ class StockMovements extends Table {
   BoolColumn get estimated => boolean().withDefault(const Constant(false))();
   IntColumn get reverses => integer().nullable()();
 
+  /// Wall-clock time it was posted, ms since epoch (schema v27). `at` is the
+  /// document date (can be backdated); this is when it really happened — a
+  /// helper's entries keep the helper's time. Null on older rows. Used to
+  /// apply a synced count as of when it was counted (docs R22a).
+  IntColumn get postedAt => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
+}
+
+/// Every physical count (schema v27), even one that matched the book. A
+/// helper's entry that reaches main late but happened before a count here is
+/// already in what was counted (docs R22a).
+@DataClassName('StockCountRow')
+class StockCounts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get itemId => integer().references(Items, #id)();
+
+  /// When the shelf was counted, ms since epoch (the counting device's clock).
+  IntColumn get countedAt => integer()();
+  TextColumn get counted => text().map(_r)();
+  TextColumn get note => text().withDefault(const Constant(''))();
 }
 
 // ---------------- M3: production (schema v4) ----------------
@@ -644,6 +664,11 @@ class SyncLog extends Table {
   TextColumn get error => text().nullable()();
   DateTimeColumn get at => dateTime().withDefault(currentDateAndTime)();
 
+  /// Ids this entry gave out, JSON {table: {helperId: mainId}} (schema v27).
+  /// Loaded again when the helper resends after a lost reply, so its later
+  /// entries still point at the right records.
+  TextColumn get ids => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {key};
 }
@@ -713,6 +738,7 @@ class Counters extends Table {
     PurchaseCharges,
     Lots,
     StockMovements,
+    StockCounts,
     ProductionRuns,
     ProductionRunLines,
     Customers,
@@ -776,7 +802,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 26;
+  int get schemaVersion => 27;
 
   /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
   /// add a column only if it is not there yet.
@@ -804,6 +830,12 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
+      }
+      if (from < 27) {
+        await _addColumnIfMissing(m, stockMovements, stockMovements.postedAt);
+        await _addColumnIfMissing(m, syncLog, syncLog.ids);
+        final has = await customSelect("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'stock_counts'").get();
+        if (has.isEmpty) await m.createTable(stockCounts);
       }
       if (from < 26) {
         for (final c in [items.allergens, items.packQty, items.packUnit, items.mrp, items.storage, items.ingredientsText]) {

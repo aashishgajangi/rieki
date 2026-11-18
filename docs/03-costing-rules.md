@@ -471,6 +471,16 @@ the differences are saved together in one transaction (all or none) as
 count adjustments (R3): shortage out at batch cost (FEFO/FIFO), extra in at
 the current planning cost. An item with no known cost stops the whole save.
 
+## R22a. A count taken in later (Wi-Fi sync)
+
+A count made on a helper reaches the main device later. It applies *as of
+when it was counted*: adjustment = counted − (stock from movements posted at
+or before the count time). Movements posted after it (a sale on another
+device) stay on top. Example: book 100, helper counts 90, then main sells 5,
+then sync → 85 (not 90). If main sold the 5 before the count → 90.
+Every movement carries the wall-clock time it was posted (schema v27; a
+helper's entries keep the helper's time); older rows count as "before".
+
 **Closing stock** in the accountant export is grouped by class with a
 subtotal per class; each item is rounded to paise first, so the subtotals
 add up exactly to the total.

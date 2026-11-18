@@ -381,3 +381,19 @@ class Inventory {
     return r;
   }
 }
+
+/// docs R22a — a count taken at [countedAt] and taken in later (Wi-Fi sync):
+/// the adjustment is counted − stock *as of the count*, so movements posted
+/// after the count (e.g. a sale on another device) stay on top of it.
+/// [movements]: the item's signed quantities with the wall-clock time each
+/// was posted; null time (rows from before schema v27) = before any count.
+Rational countAdjustment({
+  required Rational counted,
+  required DateTime countedAt,
+  required Iterable<(Rational qty, DateTime? postedAt)> movements,
+}) =>
+    counted -
+    sumOf([
+      for (final (q, t) in movements)
+        if (t == null || !t.isAfter(countedAt)) q,
+    ]);

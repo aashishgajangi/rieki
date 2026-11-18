@@ -1774,8 +1774,25 @@ class $SyncLogTable extends SyncLog with TableInfo<$SyncLogTable, SyncLogRow> {
     requiredDuringInsert: false,
     defaultValue: currentDateAndTime,
   );
+  static const VerificationMeta _idsMeta = const VerificationMeta('ids');
   @override
-  List<GeneratedColumn> get $columns => [key, kind, docNo, payload, error, at];
+  late final GeneratedColumn<String> ids = GeneratedColumn<String>(
+    'ids',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    key,
+    kind,
+    docNo,
+    payload,
+    error,
+    at,
+    ids,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1827,6 +1844,12 @@ class $SyncLogTable extends SyncLog with TableInfo<$SyncLogTable, SyncLogRow> {
     if (data.containsKey('at')) {
       context.handle(_atMeta, at.isAcceptableOrUnknown(data['at']!, _atMeta));
     }
+    if (data.containsKey('ids')) {
+      context.handle(
+        _idsMeta,
+        ids.isAcceptableOrUnknown(data['ids']!, _idsMeta),
+      );
+    }
     return context;
   }
 
@@ -1860,6 +1883,10 @@ class $SyncLogTable extends SyncLog with TableInfo<$SyncLogTable, SyncLogRow> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}at'],
       )!,
+      ids: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ids'],
+      ),
     );
   }
 
@@ -1876,6 +1903,11 @@ class SyncLogRow extends DataClass implements Insertable<SyncLogRow> {
   final String payload;
   final String? error;
   final DateTime at;
+
+  /// Ids this entry gave out, JSON {table: {helperId: mainId}} (schema v27).
+  /// Loaded again when the helper resends after a lost reply, so its later
+  /// entries still point at the right records.
+  final String? ids;
   const SyncLogRow({
     required this.key,
     required this.kind,
@@ -1883,6 +1915,7 @@ class SyncLogRow extends DataClass implements Insertable<SyncLogRow> {
     required this.payload,
     this.error,
     required this.at,
+    this.ids,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1895,6 +1928,9 @@ class SyncLogRow extends DataClass implements Insertable<SyncLogRow> {
       map['error'] = Variable<String>(error);
     }
     map['at'] = Variable<DateTime>(at);
+    if (!nullToAbsent || ids != null) {
+      map['ids'] = Variable<String>(ids);
+    }
     return map;
   }
 
@@ -1908,6 +1944,7 @@ class SyncLogRow extends DataClass implements Insertable<SyncLogRow> {
           ? const Value.absent()
           : Value(error),
       at: Value(at),
+      ids: ids == null && nullToAbsent ? const Value.absent() : Value(ids),
     );
   }
 
@@ -1923,6 +1960,7 @@ class SyncLogRow extends DataClass implements Insertable<SyncLogRow> {
       payload: serializer.fromJson<String>(json['payload']),
       error: serializer.fromJson<String?>(json['error']),
       at: serializer.fromJson<DateTime>(json['at']),
+      ids: serializer.fromJson<String?>(json['ids']),
     );
   }
   @override
@@ -1935,6 +1973,7 @@ class SyncLogRow extends DataClass implements Insertable<SyncLogRow> {
       'payload': serializer.toJson<String>(payload),
       'error': serializer.toJson<String?>(error),
       'at': serializer.toJson<DateTime>(at),
+      'ids': serializer.toJson<String?>(ids),
     };
   }
 
@@ -1945,6 +1984,7 @@ class SyncLogRow extends DataClass implements Insertable<SyncLogRow> {
     String? payload,
     Value<String?> error = const Value.absent(),
     DateTime? at,
+    Value<String?> ids = const Value.absent(),
   }) => SyncLogRow(
     key: key ?? this.key,
     kind: kind ?? this.kind,
@@ -1952,6 +1992,7 @@ class SyncLogRow extends DataClass implements Insertable<SyncLogRow> {
     payload: payload ?? this.payload,
     error: error.present ? error.value : this.error,
     at: at ?? this.at,
+    ids: ids.present ? ids.value : this.ids,
   );
   SyncLogRow copyWithCompanion(SyncLogCompanion data) {
     return SyncLogRow(
@@ -1961,6 +2002,7 @@ class SyncLogRow extends DataClass implements Insertable<SyncLogRow> {
       payload: data.payload.present ? data.payload.value : this.payload,
       error: data.error.present ? data.error.value : this.error,
       at: data.at.present ? data.at.value : this.at,
+      ids: data.ids.present ? data.ids.value : this.ids,
     );
   }
 
@@ -1972,13 +2014,14 @@ class SyncLogRow extends DataClass implements Insertable<SyncLogRow> {
           ..write('docNo: $docNo, ')
           ..write('payload: $payload, ')
           ..write('error: $error, ')
-          ..write('at: $at')
+          ..write('at: $at, ')
+          ..write('ids: $ids')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(key, kind, docNo, payload, error, at);
+  int get hashCode => Object.hash(key, kind, docNo, payload, error, at, ids);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1988,7 +2031,8 @@ class SyncLogRow extends DataClass implements Insertable<SyncLogRow> {
           other.docNo == this.docNo &&
           other.payload == this.payload &&
           other.error == this.error &&
-          other.at == this.at);
+          other.at == this.at &&
+          other.ids == this.ids);
 }
 
 class SyncLogCompanion extends UpdateCompanion<SyncLogRow> {
@@ -1998,6 +2042,7 @@ class SyncLogCompanion extends UpdateCompanion<SyncLogRow> {
   final Value<String> payload;
   final Value<String?> error;
   final Value<DateTime> at;
+  final Value<String?> ids;
   final Value<int> rowid;
   const SyncLogCompanion({
     this.key = const Value.absent(),
@@ -2006,6 +2051,7 @@ class SyncLogCompanion extends UpdateCompanion<SyncLogRow> {
     this.payload = const Value.absent(),
     this.error = const Value.absent(),
     this.at = const Value.absent(),
+    this.ids = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SyncLogCompanion.insert({
@@ -2015,6 +2061,7 @@ class SyncLogCompanion extends UpdateCompanion<SyncLogRow> {
     required String payload,
     this.error = const Value.absent(),
     this.at = const Value.absent(),
+    this.ids = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : key = Value(key),
        kind = Value(kind),
@@ -2026,6 +2073,7 @@ class SyncLogCompanion extends UpdateCompanion<SyncLogRow> {
     Expression<String>? payload,
     Expression<String>? error,
     Expression<DateTime>? at,
+    Expression<String>? ids,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2035,6 +2083,7 @@ class SyncLogCompanion extends UpdateCompanion<SyncLogRow> {
       if (payload != null) 'payload': payload,
       if (error != null) 'error': error,
       if (at != null) 'at': at,
+      if (ids != null) 'ids': ids,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2046,6 +2095,7 @@ class SyncLogCompanion extends UpdateCompanion<SyncLogRow> {
     Value<String>? payload,
     Value<String?>? error,
     Value<DateTime>? at,
+    Value<String?>? ids,
     Value<int>? rowid,
   }) {
     return SyncLogCompanion(
@@ -2055,6 +2105,7 @@ class SyncLogCompanion extends UpdateCompanion<SyncLogRow> {
       payload: payload ?? this.payload,
       error: error ?? this.error,
       at: at ?? this.at,
+      ids: ids ?? this.ids,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2080,6 +2131,9 @@ class SyncLogCompanion extends UpdateCompanion<SyncLogRow> {
     if (at.present) {
       map['at'] = Variable<DateTime>(at.value);
     }
+    if (ids.present) {
+      map['ids'] = Variable<String>(ids.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2095,6 +2149,7 @@ class SyncLogCompanion extends UpdateCompanion<SyncLogRow> {
           ..write('payload: $payload, ')
           ..write('error: $error, ')
           ..write('at: $at, ')
+          ..write('ids: $ids, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -9895,6 +9950,17 @@ class $StockMovementsTable extends StockMovements
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _postedAtMeta = const VerificationMeta(
+    'postedAt',
+  );
+  @override
+  late final GeneratedColumn<int> postedAt = GeneratedColumn<int>(
+    'posted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -9908,6 +9974,7 @@ class $StockMovementsTable extends StockMovements
     note,
     estimated,
     reverses,
+    postedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -9965,6 +10032,12 @@ class $StockMovementsTable extends StockMovements
       context.handle(
         _reversesMeta,
         reverses.isAcceptableOrUnknown(data['reverses']!, _reversesMeta),
+      );
+    }
+    if (data.containsKey('posted_at')) {
+      context.handle(
+        _postedAtMeta,
+        postedAt.isAcceptableOrUnknown(data['posted_at']!, _postedAtMeta),
       );
     }
     return context;
@@ -10026,6 +10099,10 @@ class $StockMovementsTable extends StockMovements
         DriftSqlType.int,
         data['${effectivePrefix}reverses'],
       ),
+      postedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}posted_at'],
+      ),
     );
   }
 
@@ -10053,6 +10130,12 @@ class MovementRow extends DataClass implements Insertable<MovementRow> {
   final String note;
   final bool estimated;
   final int? reverses;
+
+  /// Wall-clock time it was posted, ms since epoch (schema v27). `at` is the
+  /// document date (can be backdated); this is when it really happened — a
+  /// helper's entries keep the helper's time. Null on older rows. Used to
+  /// apply a synced count as of when it was counted (docs R22a).
+  final int? postedAt;
   const MovementRow({
     required this.id,
     required this.itemId,
@@ -10065,6 +10148,7 @@ class MovementRow extends DataClass implements Insertable<MovementRow> {
     required this.note,
     required this.estimated,
     this.reverses,
+    this.postedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -10098,6 +10182,9 @@ class MovementRow extends DataClass implements Insertable<MovementRow> {
     if (!nullToAbsent || reverses != null) {
       map['reverses'] = Variable<int>(reverses);
     }
+    if (!nullToAbsent || postedAt != null) {
+      map['posted_at'] = Variable<int>(postedAt);
+    }
     return map;
   }
 
@@ -10118,6 +10205,9 @@ class MovementRow extends DataClass implements Insertable<MovementRow> {
       reverses: reverses == null && nullToAbsent
           ? const Value.absent()
           : Value(reverses),
+      postedAt: postedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(postedAt),
     );
   }
 
@@ -10140,6 +10230,7 @@ class MovementRow extends DataClass implements Insertable<MovementRow> {
       note: serializer.fromJson<String>(json['note']),
       estimated: serializer.fromJson<bool>(json['estimated']),
       reverses: serializer.fromJson<int?>(json['reverses']),
+      postedAt: serializer.fromJson<int?>(json['postedAt']),
     );
   }
   @override
@@ -10159,6 +10250,7 @@ class MovementRow extends DataClass implements Insertable<MovementRow> {
       'note': serializer.toJson<String>(note),
       'estimated': serializer.toJson<bool>(estimated),
       'reverses': serializer.toJson<int?>(reverses),
+      'postedAt': serializer.toJson<int?>(postedAt),
     };
   }
 
@@ -10174,6 +10266,7 @@ class MovementRow extends DataClass implements Insertable<MovementRow> {
     String? note,
     bool? estimated,
     Value<int?> reverses = const Value.absent(),
+    Value<int?> postedAt = const Value.absent(),
   }) => MovementRow(
     id: id ?? this.id,
     itemId: itemId ?? this.itemId,
@@ -10186,6 +10279,7 @@ class MovementRow extends DataClass implements Insertable<MovementRow> {
     note: note ?? this.note,
     estimated: estimated ?? this.estimated,
     reverses: reverses.present ? reverses.value : this.reverses,
+    postedAt: postedAt.present ? postedAt.value : this.postedAt,
   );
   MovementRow copyWithCompanion(StockMovementsCompanion data) {
     return MovementRow(
@@ -10200,6 +10294,7 @@ class MovementRow extends DataClass implements Insertable<MovementRow> {
       note: data.note.present ? data.note.value : this.note,
       estimated: data.estimated.present ? data.estimated.value : this.estimated,
       reverses: data.reverses.present ? data.reverses.value : this.reverses,
+      postedAt: data.postedAt.present ? data.postedAt.value : this.postedAt,
     );
   }
 
@@ -10216,7 +10311,8 @@ class MovementRow extends DataClass implements Insertable<MovementRow> {
           ..write('ref: $ref, ')
           ..write('note: $note, ')
           ..write('estimated: $estimated, ')
-          ..write('reverses: $reverses')
+          ..write('reverses: $reverses, ')
+          ..write('postedAt: $postedAt')
           ..write(')'))
         .toString();
   }
@@ -10234,6 +10330,7 @@ class MovementRow extends DataClass implements Insertable<MovementRow> {
     note,
     estimated,
     reverses,
+    postedAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -10249,7 +10346,8 @@ class MovementRow extends DataClass implements Insertable<MovementRow> {
           other.ref == this.ref &&
           other.note == this.note &&
           other.estimated == this.estimated &&
-          other.reverses == this.reverses);
+          other.reverses == this.reverses &&
+          other.postedAt == this.postedAt);
 }
 
 class StockMovementsCompanion extends UpdateCompanion<MovementRow> {
@@ -10264,6 +10362,7 @@ class StockMovementsCompanion extends UpdateCompanion<MovementRow> {
   final Value<String> note;
   final Value<bool> estimated;
   final Value<int?> reverses;
+  final Value<int?> postedAt;
   const StockMovementsCompanion({
     this.id = const Value.absent(),
     this.itemId = const Value.absent(),
@@ -10276,6 +10375,7 @@ class StockMovementsCompanion extends UpdateCompanion<MovementRow> {
     this.note = const Value.absent(),
     this.estimated = const Value.absent(),
     this.reverses = const Value.absent(),
+    this.postedAt = const Value.absent(),
   });
   StockMovementsCompanion.insert({
     this.id = const Value.absent(),
@@ -10289,6 +10389,7 @@ class StockMovementsCompanion extends UpdateCompanion<MovementRow> {
     this.note = const Value.absent(),
     this.estimated = const Value.absent(),
     this.reverses = const Value.absent(),
+    this.postedAt = const Value.absent(),
   }) : itemId = Value(itemId),
        type = Value(type),
        qty = Value(qty),
@@ -10306,6 +10407,7 @@ class StockMovementsCompanion extends UpdateCompanion<MovementRow> {
     Expression<String>? note,
     Expression<bool>? estimated,
     Expression<int>? reverses,
+    Expression<int>? postedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -10319,6 +10421,7 @@ class StockMovementsCompanion extends UpdateCompanion<MovementRow> {
       if (note != null) 'note': note,
       if (estimated != null) 'estimated': estimated,
       if (reverses != null) 'reverses': reverses,
+      if (postedAt != null) 'posted_at': postedAt,
     });
   }
 
@@ -10334,6 +10437,7 @@ class StockMovementsCompanion extends UpdateCompanion<MovementRow> {
     Value<String>? note,
     Value<bool>? estimated,
     Value<int?>? reverses,
+    Value<int?>? postedAt,
   }) {
     return StockMovementsCompanion(
       id: id ?? this.id,
@@ -10347,6 +10451,7 @@ class StockMovementsCompanion extends UpdateCompanion<MovementRow> {
       note: note ?? this.note,
       estimated: estimated ?? this.estimated,
       reverses: reverses ?? this.reverses,
+      postedAt: postedAt ?? this.postedAt,
     );
   }
 
@@ -10392,6 +10497,9 @@ class StockMovementsCompanion extends UpdateCompanion<MovementRow> {
     if (reverses.present) {
       map['reverses'] = Variable<int>(reverses.value);
     }
+    if (postedAt.present) {
+      map['posted_at'] = Variable<int>(postedAt.value);
+    }
     return map;
   }
 
@@ -10408,7 +10516,353 @@ class StockMovementsCompanion extends UpdateCompanion<MovementRow> {
           ..write('ref: $ref, ')
           ..write('note: $note, ')
           ..write('estimated: $estimated, ')
-          ..write('reverses: $reverses')
+          ..write('reverses: $reverses, ')
+          ..write('postedAt: $postedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $StockCountsTable extends StockCounts
+    with TableInfo<$StockCountsTable, StockCountRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $StockCountsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _itemIdMeta = const VerificationMeta('itemId');
+  @override
+  late final GeneratedColumn<int> itemId = GeneratedColumn<int>(
+    'item_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES items (id)',
+    ),
+  );
+  static const VerificationMeta _countedAtMeta = const VerificationMeta(
+    'countedAt',
+  );
+  @override
+  late final GeneratedColumn<int> countedAt = GeneratedColumn<int>(
+    'counted_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational, String> counted =
+      GeneratedColumn<String>(
+        'counted',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<Rational>($StockCountsTable.$convertercounted);
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, itemId, countedAt, counted, note];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'stock_counts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<StockCountRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('item_id')) {
+      context.handle(
+        _itemIdMeta,
+        itemId.isAcceptableOrUnknown(data['item_id']!, _itemIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_itemIdMeta);
+    }
+    if (data.containsKey('counted_at')) {
+      context.handle(
+        _countedAtMeta,
+        countedAt.isAcceptableOrUnknown(data['counted_at']!, _countedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_countedAtMeta);
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  StockCountRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return StockCountRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      itemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}item_id'],
+      )!,
+      countedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}counted_at'],
+      )!,
+      counted: $StockCountsTable.$convertercounted.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}counted'],
+        )!,
+      ),
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      )!,
+    );
+  }
+
+  @override
+  $StockCountsTable createAlias(String alias) {
+    return $StockCountsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Rational, String> $convertercounted = _r;
+}
+
+class StockCountRow extends DataClass implements Insertable<StockCountRow> {
+  final int id;
+  final int itemId;
+
+  /// When the shelf was counted, ms since epoch (the counting device's clock).
+  final int countedAt;
+  final Rational counted;
+  final String note;
+  const StockCountRow({
+    required this.id,
+    required this.itemId,
+    required this.countedAt,
+    required this.counted,
+    required this.note,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['item_id'] = Variable<int>(itemId);
+    map['counted_at'] = Variable<int>(countedAt);
+    {
+      map['counted'] = Variable<String>(
+        $StockCountsTable.$convertercounted.toSql(counted),
+      );
+    }
+    map['note'] = Variable<String>(note);
+    return map;
+  }
+
+  StockCountsCompanion toCompanion(bool nullToAbsent) {
+    return StockCountsCompanion(
+      id: Value(id),
+      itemId: Value(itemId),
+      countedAt: Value(countedAt),
+      counted: Value(counted),
+      note: Value(note),
+    );
+  }
+
+  factory StockCountRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return StockCountRow(
+      id: serializer.fromJson<int>(json['id']),
+      itemId: serializer.fromJson<int>(json['itemId']),
+      countedAt: serializer.fromJson<int>(json['countedAt']),
+      counted: serializer.fromJson<Rational>(json['counted']),
+      note: serializer.fromJson<String>(json['note']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'itemId': serializer.toJson<int>(itemId),
+      'countedAt': serializer.toJson<int>(countedAt),
+      'counted': serializer.toJson<Rational>(counted),
+      'note': serializer.toJson<String>(note),
+    };
+  }
+
+  StockCountRow copyWith({
+    int? id,
+    int? itemId,
+    int? countedAt,
+    Rational? counted,
+    String? note,
+  }) => StockCountRow(
+    id: id ?? this.id,
+    itemId: itemId ?? this.itemId,
+    countedAt: countedAt ?? this.countedAt,
+    counted: counted ?? this.counted,
+    note: note ?? this.note,
+  );
+  StockCountRow copyWithCompanion(StockCountsCompanion data) {
+    return StockCountRow(
+      id: data.id.present ? data.id.value : this.id,
+      itemId: data.itemId.present ? data.itemId.value : this.itemId,
+      countedAt: data.countedAt.present ? data.countedAt.value : this.countedAt,
+      counted: data.counted.present ? data.counted.value : this.counted,
+      note: data.note.present ? data.note.value : this.note,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StockCountRow(')
+          ..write('id: $id, ')
+          ..write('itemId: $itemId, ')
+          ..write('countedAt: $countedAt, ')
+          ..write('counted: $counted, ')
+          ..write('note: $note')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, itemId, countedAt, counted, note);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is StockCountRow &&
+          other.id == this.id &&
+          other.itemId == this.itemId &&
+          other.countedAt == this.countedAt &&
+          other.counted == this.counted &&
+          other.note == this.note);
+}
+
+class StockCountsCompanion extends UpdateCompanion<StockCountRow> {
+  final Value<int> id;
+  final Value<int> itemId;
+  final Value<int> countedAt;
+  final Value<Rational> counted;
+  final Value<String> note;
+  const StockCountsCompanion({
+    this.id = const Value.absent(),
+    this.itemId = const Value.absent(),
+    this.countedAt = const Value.absent(),
+    this.counted = const Value.absent(),
+    this.note = const Value.absent(),
+  });
+  StockCountsCompanion.insert({
+    this.id = const Value.absent(),
+    required int itemId,
+    required int countedAt,
+    required Rational counted,
+    this.note = const Value.absent(),
+  }) : itemId = Value(itemId),
+       countedAt = Value(countedAt),
+       counted = Value(counted);
+  static Insertable<StockCountRow> custom({
+    Expression<int>? id,
+    Expression<int>? itemId,
+    Expression<int>? countedAt,
+    Expression<String>? counted,
+    Expression<String>? note,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (itemId != null) 'item_id': itemId,
+      if (countedAt != null) 'counted_at': countedAt,
+      if (counted != null) 'counted': counted,
+      if (note != null) 'note': note,
+    });
+  }
+
+  StockCountsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? itemId,
+    Value<int>? countedAt,
+    Value<Rational>? counted,
+    Value<String>? note,
+  }) {
+    return StockCountsCompanion(
+      id: id ?? this.id,
+      itemId: itemId ?? this.itemId,
+      countedAt: countedAt ?? this.countedAt,
+      counted: counted ?? this.counted,
+      note: note ?? this.note,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (itemId.present) {
+      map['item_id'] = Variable<int>(itemId.value);
+    }
+    if (countedAt.present) {
+      map['counted_at'] = Variable<int>(countedAt.value);
+    }
+    if (counted.present) {
+      map['counted'] = Variable<String>(
+        $StockCountsTable.$convertercounted.toSql(counted.value),
+      );
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StockCountsCompanion(')
+          ..write('id: $id, ')
+          ..write('itemId: $itemId, ')
+          ..write('countedAt: $countedAt, ')
+          ..write('counted: $counted, ')
+          ..write('note: $note')
           ..write(')'))
         .toString();
   }
@@ -20184,6 +20638,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $LotsTable lots = $LotsTable(this);
   late final $StockMovementsTable stockMovements = $StockMovementsTable(this);
+  late final $StockCountsTable stockCounts = $StockCountsTable(this);
   late final $ProductionRunsTable productionRuns = $ProductionRunsTable(this);
   late final $ProductionRunLinesTable productionRunLines =
       $ProductionRunLinesTable(this);
@@ -20227,6 +20682,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     purchaseCharges,
     lots,
     stockMovements,
+    stockCounts,
     productionRuns,
     productionRunLines,
     customers,
@@ -21201,6 +21657,7 @@ typedef $$SyncLogTableCreateCompanionBuilder = SyncLogCompanion Function({
   required String payload,
   Value<String?> error,
   Value<DateTime> at,
+  Value<String?> ids,
   Value<int> rowid,
 });
 typedef $$SyncLogTableUpdateCompanionBuilder = SyncLogCompanion Function({
@@ -21210,6 +21667,7 @@ typedef $$SyncLogTableUpdateCompanionBuilder = SyncLogCompanion Function({
   Value<String> payload,
   Value<String?> error,
   Value<DateTime> at,
+  Value<String?> ids,
   Value<int> rowid,
 });
 
@@ -21249,6 +21707,11 @@ class $$SyncLogTableFilterComposer
 
   ColumnFilters<DateTime> get at => $composableBuilder(
     column: $table.at,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ids => $composableBuilder(
+    column: $table.ids,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -21291,6 +21754,11 @@ class $$SyncLogTableOrderingComposer
     column: $table.at,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get ids => $composableBuilder(
+    column: $table.ids,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SyncLogTableAnnotationComposer
@@ -21319,6 +21787,9 @@ class $$SyncLogTableAnnotationComposer
 
   GeneratedColumn<DateTime> get at =>
       $composableBuilder(column: $table.at, builder: (column) => column);
+
+  GeneratedColumn<String> get ids =>
+      $composableBuilder(column: $table.ids, builder: (column) => column);
 }
 
 class $$SyncLogTableTableManager
@@ -21358,6 +21829,7 @@ class $$SyncLogTableTableManager
                 Value<String> payload = const Value.absent(),
                 Value<String?> error = const Value.absent(),
                 Value<DateTime> at = const Value.absent(),
+                Value<String?> ids = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SyncLogCompanion(
                 key: key,
@@ -21366,6 +21838,7 @@ class $$SyncLogTableTableManager
                 payload: payload,
                 error: error,
                 at: at,
+                ids: ids,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -21376,6 +21849,7 @@ class $$SyncLogTableTableManager
                 required String payload,
                 Value<String?> error = const Value.absent(),
                 Value<DateTime> at = const Value.absent(),
+                Value<String?> ids = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SyncLogCompanion.insert(
                 key: key,
@@ -21384,6 +21858,7 @@ class $$SyncLogTableTableManager
                 payload: payload,
                 error: error,
                 at: at,
+                ids: ids,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -22278,6 +22753,24 @@ final class $$ItemsTableReferences
     );
   }
 
+  static MultiTypedResultKey<$StockCountsTable, List<StockCountRow>>
+  _stockCountsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.stockCounts,
+    aliasName: 'items__id__stock_counts__item_id',
+  );
+
+  $$StockCountsTableProcessedTableManager get stockCountsRefs {
+    final manager = $$StockCountsTableTableManager(
+      $_db,
+      $_db.stockCounts,
+    ).filter((f) => f.itemId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_stockCountsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$ProductionRunsTable, List<RunRow>>
   _productionRunsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.productionRuns,
@@ -22682,6 +23175,31 @@ class $$ItemsTableFilterComposer extends Composer<_$AppDatabase, $ItemsTable> {
           }) => $$StockMovementsTableFilterComposer(
             $db: $db,
             $table: $db.stockMovements,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> stockCountsRefs(
+    Expression<bool> Function($$StockCountsTableFilterComposer f) f,
+  ) {
+    final $$StockCountsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.stockCounts,
+      getReferencedColumn: (t) => t.itemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$StockCountsTableFilterComposer(
+            $db: $db,
+            $table: $db.stockCounts,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -23236,6 +23754,31 @@ class $$ItemsTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> stockCountsRefs<T extends Object>(
+    Expression<T> Function($$StockCountsTableAnnotationComposer a) f,
+  ) {
+    final $$StockCountsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.stockCounts,
+      getReferencedColumn: (t) => t.itemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$StockCountsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.stockCounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> productionRunsRefs<T extends Object>(
     Expression<T> Function($$ProductionRunsTableAnnotationComposer a) f,
   ) {
@@ -23408,6 +23951,7 @@ class $$ItemsTableTableManager
             bool purchaseBillLinesRefs,
             bool lotsRefs,
             bool stockMovementsRefs,
+            bool stockCountsRefs,
             bool productionRunsRefs,
             bool productionRunLinesRefs,
             bool saleLinesRefs,
@@ -23555,6 +24099,7 @@ class $$ItemsTableTableManager
                 purchaseBillLinesRefs = false,
                 lotsRefs = false,
                 stockMovementsRefs = false,
+                stockCountsRefs = false,
                 productionRunsRefs = false,
                 productionRunLinesRefs = false,
                 saleLinesRefs = false,
@@ -23571,6 +24116,7 @@ class $$ItemsTableTableManager
                     if (purchaseBillLinesRefs) db.purchaseBillLines,
                     if (lotsRefs) db.lots,
                     if (stockMovementsRefs) db.stockMovements,
+                    if (stockCountsRefs) db.stockCounts,
                     if (productionRunsRefs) db.productionRuns,
                     if (productionRunLinesRefs) db.productionRunLines,
                     if (saleLinesRefs) db.saleLines,
@@ -23693,6 +24239,26 @@ class $$ItemsTableTableManager
                                 table,
                                 p0,
                               ).stockMovementsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'item_id',
+                          typedResults: items,
+                        ),
+                      if (stockCountsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          ItemRow,
+                          $ItemsTable,
+                          StockCountRow,
+                          $StockCountsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ItemsTableReferences
+                              ._stockCountsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ItemsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).stockCountsRefs,
                           currentColumn: 'id',
                           referencedColumn: 'item_id',
                           typedResults: items,
@@ -23844,6 +24410,7 @@ typedef $$ItemsTableProcessedTableManager =
         bool purchaseBillLinesRefs,
         bool lotsRefs,
         bool stockMovementsRefs,
+        bool stockCountsRefs,
         bool productionRunsRefs,
         bool productionRunLinesRefs,
         bool saleLinesRefs,
@@ -28409,6 +28976,7 @@ typedef $$StockMovementsTableCreateCompanionBuilder =
       Value<String> note,
       Value<bool> estimated,
       Value<int?> reverses,
+      Value<int?> postedAt,
     });
 typedef $$StockMovementsTableUpdateCompanionBuilder =
     StockMovementsCompanion Function({
@@ -28423,6 +28991,7 @@ typedef $$StockMovementsTableUpdateCompanionBuilder =
       Value<String> note,
       Value<bool> estimated,
       Value<int?> reverses,
+      Value<int?> postedAt,
     });
 
 final class $$StockMovementsTableReferences
@@ -28513,6 +29082,11 @@ class $$StockMovementsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get postedAt => $composableBuilder(
+    column: $table.postedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$ItemsTableFilterComposer get itemId {
     final $$ItemsTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -28596,6 +29170,11 @@ class $$StockMovementsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get postedAt => $composableBuilder(
+    column: $table.postedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ItemsTableOrderingComposer get itemId {
     final $$ItemsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -28658,6 +29237,9 @@ class $$StockMovementsTableAnnotationComposer
 
   GeneratedColumn<int> get reverses =>
       $composableBuilder(column: $table.reverses, builder: (column) => column);
+
+  GeneratedColumn<int> get postedAt =>
+      $composableBuilder(column: $table.postedAt, builder: (column) => column);
 
   $$ItemsTableAnnotationComposer get itemId {
     final $$ItemsTableAnnotationComposer composer = $composerBuilder(
@@ -28724,6 +29306,7 @@ class $$StockMovementsTableTableManager
                 Value<String> note = const Value.absent(),
                 Value<bool> estimated = const Value.absent(),
                 Value<int?> reverses = const Value.absent(),
+                Value<int?> postedAt = const Value.absent(),
               }) => StockMovementsCompanion(
                 id: id,
                 itemId: itemId,
@@ -28736,6 +29319,7 @@ class $$StockMovementsTableTableManager
                 note: note,
                 estimated: estimated,
                 reverses: reverses,
+                postedAt: postedAt,
               ),
           createCompanionCallback:
               ({
@@ -28750,6 +29334,7 @@ class $$StockMovementsTableTableManager
                 Value<String> note = const Value.absent(),
                 Value<bool> estimated = const Value.absent(),
                 Value<int?> reverses = const Value.absent(),
+                Value<int?> postedAt = const Value.absent(),
               }) => StockMovementsCompanion.insert(
                 id: id,
                 itemId: itemId,
@@ -28762,6 +29347,7 @@ class $$StockMovementsTableTableManager
                 note: note,
                 estimated: estimated,
                 reverses: reverses,
+                postedAt: postedAt,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -28826,6 +29412,316 @@ typedef $$StockMovementsTableProcessedTableManager =
       $$StockMovementsTableUpdateCompanionBuilder,
       (MovementRow, $$StockMovementsTableReferences),
       MovementRow,
+      PrefetchHooks Function({bool itemId})
+    >;
+typedef $$StockCountsTableCreateCompanionBuilder =
+    StockCountsCompanion Function({
+      Value<int> id,
+      required int itemId,
+      required int countedAt,
+      required Rational counted,
+      Value<String> note,
+    });
+typedef $$StockCountsTableUpdateCompanionBuilder =
+    StockCountsCompanion Function({
+      Value<int> id,
+      Value<int> itemId,
+      Value<int> countedAt,
+      Value<Rational> counted,
+      Value<String> note,
+    });
+
+final class $$StockCountsTableReferences
+    extends BaseReferences<_$AppDatabase, $StockCountsTable, StockCountRow> {
+  $$StockCountsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $ItemsTable _itemIdTable(_$AppDatabase db) =>
+      db.items.createAlias('stock_counts__item_id__items__id');
+
+  $$ItemsTableProcessedTableManager get itemId {
+    final $_column = $_itemColumn<int>('item_id')!;
+
+    final manager = $$ItemsTableTableManager(
+      $_db,
+      $_db.items,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_itemIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$StockCountsTableFilterComposer
+    extends Composer<_$AppDatabase, $StockCountsTable> {
+  $$StockCountsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get countedAt => $composableBuilder(
+    column: $table.countedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Rational, Rational, String> get counted =>
+      $composableBuilder(
+        column: $table.counted,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ItemsTableFilterComposer get itemId {
+    final $$ItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.itemId,
+      referencedTable: $db.items,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.items,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$StockCountsTableOrderingComposer
+    extends Composer<_$AppDatabase, $StockCountsTable> {
+  $$StockCountsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get countedAt => $composableBuilder(
+    column: $table.countedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get counted => $composableBuilder(
+    column: $table.counted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ItemsTableOrderingComposer get itemId {
+    final $$ItemsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.itemId,
+      referencedTable: $db.items,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ItemsTableOrderingComposer(
+            $db: $db,
+            $table: $db.items,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$StockCountsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $StockCountsTable> {
+  $$StockCountsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get countedAt =>
+      $composableBuilder(column: $table.countedAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational, String> get counted =>
+      $composableBuilder(column: $table.counted, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  $$ItemsTableAnnotationComposer get itemId {
+    final $$ItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.itemId,
+      referencedTable: $db.items,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.items,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$StockCountsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $StockCountsTable,
+          StockCountRow,
+          $$StockCountsTableFilterComposer,
+          $$StockCountsTableOrderingComposer,
+          $$StockCountsTableAnnotationComposer,
+          $$StockCountsTableCreateCompanionBuilder,
+          $$StockCountsTableUpdateCompanionBuilder,
+          (StockCountRow, $$StockCountsTableReferences),
+          StockCountRow,
+          PrefetchHooks Function({bool itemId})
+        > {
+  $$StockCountsTableTableManager(_$AppDatabase db, $StockCountsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$StockCountsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$StockCountsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$StockCountsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> itemId = const Value.absent(),
+                Value<int> countedAt = const Value.absent(),
+                Value<Rational> counted = const Value.absent(),
+                Value<String> note = const Value.absent(),
+              }) => StockCountsCompanion(
+                id: id,
+                itemId: itemId,
+                countedAt: countedAt,
+                counted: counted,
+                note: note,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int itemId,
+                required int countedAt,
+                required Rational counted,
+                Value<String> note = const Value.absent(),
+              }) => StockCountsCompanion.insert(
+                id: id,
+                itemId: itemId,
+                countedAt: countedAt,
+                counted: counted,
+                note: note,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$StockCountsTable, StockCountRow>(table),
+                  $$StockCountsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({itemId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (itemId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.itemId,
+                        referencedTable: $$StockCountsTableReferences
+                            ._itemIdTable(db),
+                        referencedColumn: $$StockCountsTableReferences
+                            ._itemIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$StockCountsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $StockCountsTable,
+      StockCountRow,
+      $$StockCountsTableFilterComposer,
+      $$StockCountsTableOrderingComposer,
+      $$StockCountsTableAnnotationComposer,
+      $$StockCountsTableCreateCompanionBuilder,
+      $$StockCountsTableUpdateCompanionBuilder,
+      (StockCountRow, $$StockCountsTableReferences),
+      StockCountRow,
       PrefetchHooks Function({bool itemId})
     >;
 typedef $$ProductionRunsTableCreateCompanionBuilder =
@@ -36787,6 +37683,8 @@ class $AppDatabaseManager {
   $$LotsTableTableManager get lots => $$LotsTableTableManager(_db, _db.lots);
   $$StockMovementsTableTableManager get stockMovements =>
       $$StockMovementsTableTableManager(_db, _db.stockMovements);
+  $$StockCountsTableTableManager get stockCounts =>
+      $$StockCountsTableTableManager(_db, _db.stockCounts);
   $$ProductionRunsTableTableManager get productionRuns =>
       $$ProductionRunsTableTableManager(_db, _db.productionRuns);
   $$ProductionRunLinesTableTableManager get productionRunLines =>

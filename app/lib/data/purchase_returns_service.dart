@@ -186,6 +186,7 @@ class PurchaseReturnsService {
               qty: m.qty,
               value: m.value,
               at: m.at,
+              postedAt: Value(store.sync.postedAt()),
               ref: Value(m.ref),
               note: Value(d.reason.trim()),
             ),

@@ -237,6 +237,7 @@ class SalesService {
           qty: m.qty,
           value: m.value,
           at: m.at,
+          postedAt: Value(store.sync.postedAt()),
           ref: Value(m.ref),
           estimated: Value(m.estimated),
           reverses: Value(m.reverses),

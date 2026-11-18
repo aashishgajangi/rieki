@@ -159,12 +159,12 @@ stock) — do not build it on negative stock (`ledger.dart` settle is unfinished
 
 Status: ✅ done · 🔨 doing · ⏳ next · ○ later
 
-### Phase 0 — Accuracy and safety (⏳ next, start after chat compaction)
-1. ⏳ Safety net: migration tests from every old schema, ledger checker (opening + in − out = closing per item after random operations, incl. sync).
-2. ⏳ Fix fault 1 (count replay) — see §6.
-3. ⏳ Fix fault 2 (id map lost after a lost reply) — see §6.
-4. ⏳ Fix fault 3 (second edit lost after a lost reply) — see §6.
-5. ⏳ Sync stress test: random bills/returns/counts/edits on 2–3 devices with dropped replies at every step; invariants after each round.
+### Phase 0 — Accuracy and safety (🔨 doing)
+1. ✅ Safety net: real books from releases 1.1.3 (v23) and 1.1.4 (v26) upgrade to exactly today's tables with data kept (`test/migration_releases_test.dart`; add a fixture per schema-changing release); ledger check inside the sync stress test.
+2. ✅ Fix fault 1 (count replay) — schema v27 `postedAt`, R22a. Also fixed fault 5 (found while testing): a helper entry that arrives after a later count is balanced out, not taken off twice (`stock_counts` table).
+3. ✅ Fix fault 2 — ids kept per entry in `sync_log.ids` and reloaded on resend (no generation needed).
+4. ✅ Fix fault 3 — merged row changes go under the last uid, with `also` = earlier uids.
+5. ✅ Sync stress test (`test/sync_stress_test.dart`, main + 2 helpers, 2 seeds): random bills/returns/counts/edits on 2–3 devices with dropped replies at every step; invariants after each round.
 6. ⏳ Stock Proof screen: tap any closing stock → every movement behind it.
 7. ⏳ Fix privacy-page line "does not even have permission to use the internet" and the Data safety note in `branding/play/LISTING.md` (release has INTERNET for LAN sync). Show wording to the owner first.
 8. Release 1.1.5 (Play only after "yes, push it").
@@ -216,6 +216,7 @@ Wi-Fi sync (multi-device only); fault 4 only in a delayed/cloud flow.
 | 2 | Reply lost; helper made Barfi (id 2) earlier, main meanwhile made Peda (id 2); helper bills 1 Barfi; resend | Barfi 9, Peda 10 | Barfi 10, Peda 9 |
 | 3 | Reply lost; helper edits price again (20 → 25); resend | ₹25 | ₹20 |
 | 4 | Helper takes a book made before main applied its bill | bill kept | bill gone from helper |
+| 5 | Helper sells 3 (unsynced), owner counts 95 on main, then sync | 95 | 92 (sale taken twice) |
 
 Causes and fixes (code in `app/lib/data/sync_service.dart`, `stock_service.dart`, `sync/link.dart`):
 
@@ -243,6 +244,12 @@ Causes and fixes (code in `app/lib/data/sync_service.dart`, `stock_service.dart`
    helper deletes only entries main confirmed; the separate path where a
    problem entry leaves the helper (kept only in main's "Needs attention")
    must show clearly on the helper too.
+
+Fault 5 fix: every count is kept in `stock_counts` (even with no difference;
+a helper always sends its counts). After main takes in a helper entry that
+happened at t, its movements on an item with a count after t are balanced by
+an adjustment at that count's time. Limitation: device clocks must roughly
+agree (phones and PCs use network time).
 
 Also from code reading (not run): outbox deleted on "Leave" without warning;
 edits during a hand-over; no protocol version; false "changed while

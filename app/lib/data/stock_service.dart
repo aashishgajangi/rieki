@@ -108,7 +108,7 @@ class StockService {
     return Inventory.replay(lots.map(toLotInfo), moves.map(toMovement));
   }
 
-  Future<void> _writeMovements(Iterable<StockMovement> ms, {String note = ''}) async {
+  Future<void> _writeMovements(Iterable<StockMovement> ms, {String note = '', int? postedAt}) async {
     for (final m in ms) {
       await db
           .into(db.stockMovements)
@@ -121,6 +121,7 @@ class StockService {
               qty: m.qty,
               value: m.value,
               at: m.at,
+              postedAt: Value(postedAt ?? store.sync.postedAt()),
               ref: Value(m.ref),
               note: Value(note),
               estimated: Value(m.estimated),
@@ -526,41 +527,99 @@ class StockService {
 
   /// Physical count: records the difference as an adjustment (docs R3).
   /// Shortage → adjustment out (FEFO/FIFO lots). Excess → adjustment in at
-  /// the current planning cost.
-  Future<Rational> recordCount(int itemId, Rational countedQty, {String note = ''}) => db.transaction(() async {
-    final diff = await _recordCount(itemId, countedQty, note: note);
-    if (diff != zero) await store.sync.record('count', {'itemId': itemId, 'qty': rs(countedQty), 'note': note});
-    return diff;
-  });
+  /// the current planning cost. Every count is also kept in [StockCounts],
+  /// even with no difference (docs R22a).
+  /// [countedAt]: when the shelf was counted, for a count taken in from a
+  /// helper (docs R22a) — movements posted after it stay on top.
+  Future<Rational> recordCount(int itemId, Rational countedQty, {String note = '', DateTime? countedAt}) =>
+      db.transaction(() async {
+        final diff = await _recordCount(itemId, countedQty, note: note, countedAt: countedAt);
+        // A helper's count is news for main even when its own book agreed.
+        if (diff != zero || store.sync.isHelper) {
+          await store.sync.record('count', {'itemId': itemId, 'qty': rs(countedQty), 'note': note});
+        }
+        return diff;
+      });
 
-  Future<Rational> _recordCount(int itemId, Rational countedQty, {String note = ''}) => db.transaction(() async {
+  Future<Rational> _recordCount(int itemId, Rational countedQty, {String note = '', DateTime? countedAt}) =>
+      db.transaction(() async {
+        final at = countedAt ?? DateTime.now();
+        await db.into(db.stockCounts).insert(
+          StockCountsCompanion.insert(itemId: itemId, countedAt: at.millisecondsSinceEpoch, counted: countedQty, note: Value(note)),
+        );
+        final diff = countedAt == null
+            ? countedQty - (await _loadInventory()).onHand('$itemId')
+            : countAdjustment(
+                counted: countedQty,
+                countedAt: countedAt,
+                movements: [
+                  for (final m in await (db.select(db.stockMovements)..where((m) => m.itemId.equals(itemId))).get())
+                    (m.qty, m.postedAt == null ? null : DateTime.fromMillisecondsSinceEpoch(m.postedAt!)),
+                ],
+              );
+        await _adjust(itemId, diff, note: note);
+        return diff;
+      });
+
+  /// Adjustment by [qty] (+ in, − out), ref COUNT. In: at [value] if given,
+  /// else the current planning cost. [postedAt] overrides the posting time.
+  Future<void> _adjust(int itemId, Rational qty, {String note = '', Rational? value, int? postedAt}) async {
+    if (qty == zero) return;
     final inv = await _loadInventory();
     final id = '$itemId';
-    final diff = countedQty - inv.onHand(id);
-    if (diff == zero) return zero;
-    if (diff > zero) {
-      final cost =
-          store.purchasedUnitCost(id) ??
-          (store.formulaForItem(itemId) != null ? FormulaCoster(store).unitCostOf(id) : null);
-      if (cost == null) throw MissingCost(id);
+    if (qty > zero) {
+      var v = value;
+      if (v == null) {
+        final cost =
+            store.purchasedUnitCost(id) ??
+            (store.formulaForItem(itemId) != null ? FormulaCoster(store).unitCostOf(id) : null);
+        if (cost == null) throw MissingCost(id);
+        v = qty * cost;
+      }
       final lotId = newLotId();
       await db.into(db.lots).insert(LotsCompanion.insert(id: lotId, itemId: itemId, receivedAt: DateTime.now()));
-      inv.receive(
-        itemId: id,
-        qty: diff,
-        value: diff * cost,
-        at: DateTime.now(),
-        lotId: lotId,
-        type: MovementType.adjustmentIn,
-        ref: 'COUNT',
-      );
-      await _writeMovements([inv.movements.last], note: note);
+      inv.receive(itemId: id, qty: qty, value: v, at: DateTime.now(), lotId: lotId, type: MovementType.adjustmentIn, ref: 'COUNT');
+      await _writeMovements([inv.movements.last], note: note, postedAt: postedAt);
     } else {
-      final r = inv.issue(itemId: id, qty: -diff, at: DateTime.now(), type: MovementType.adjustmentOut, ref: 'COUNT');
-      await _writeMovements(r.movements, note: note);
+      final r = inv.issue(itemId: id, qty: -qty, at: DateTime.now(), type: MovementType.adjustmentOut, ref: 'COUNT');
+      await _writeMovements(r.movements, note: note, postedAt: postedAt);
     }
-    return diff;
-  });
+  }
+
+  /// Main device, after taking in a helper entry that happened at [t]: its
+  /// stock movements (ids above [afterSeq]) that happened before a count
+  /// already saved here are already in what was counted — balance them out
+  /// at that count's time (docs R22a). Example: the helper sold 3 at 5 pm,
+  /// the owner counted the shelf at 7 pm on main, the helper synced at 8 pm:
+  /// the count already saw those 3 gone.
+  Future<void> absorbIntoLaterCounts(int afterSeq, DateTime t) async {
+    final moves = await (db.select(db.stockMovements)..where((m) => m.id.isBiggerThanValue(afterSeq))).get();
+    final qty = <int, Rational>{}, value = <int, Rational>{};
+    for (final m in moves) {
+      qty[m.itemId] = (qty[m.itemId] ?? zero) + m.qty;
+      value[m.itemId] = (value[m.itemId] ?? zero) + m.value;
+    }
+    for (final MapEntry(key: item, value: q) in qty.entries) {
+      if (q == zero) continue;
+      final c = await (db.select(db.stockCounts)
+            ..where((c) => c.itemId.equals(item) & c.countedAt.isBiggerThanValue(t.millisecondsSinceEpoch))
+            ..orderBy([(c) => OrderingTerm.asc(c.countedAt)])
+            ..limit(1))
+          .getSingleOrNull();
+      if (c == null) continue;
+      final when = DateTime.fromMillisecondsSinceEpoch(c.countedAt);
+      await _adjust(
+        item,
+        -q,
+        value: q < zero ? -value[item]! : null,
+        postedAt: c.countedAt,
+        note: 'Already in the stock count of ${when.day}/${when.month} ${when.hour}:${'${when.minute}'.padLeft(2, '0')}',
+      );
+    }
+  }
+
+  Future<int> lastMovementId() async =>
+      (await db.customSelect('SELECT COALESCE(MAX(id), 0) AS m FROM stock_movements').getSingle()).read<int>('m');
 
   /// A stock audit: many counts saved together — all or none (docs R22).
   /// Returns the difference per item (counted − book).

@@ -178,6 +178,139 @@ void main() {
     expect(main.sales.any((x) => x.invoiceNo == 'INV-A/26-27/0001'), isTrue);
   });
 
+  // docs R22a: a helper's count applies as of when it was counted.
+  test('count on helper, then a sale on main: the sale stays on top (85)', () async {
+    await helper.stock.recordCount(ladoo, di(90));
+    await settle(20);
+    await main.salesSvc.post(bill(ladoo, 5)..paid[PayMode.cash] = di(75));
+    await settle();
+    final res = await main.sync.replay(helper.device!.deviceId, await helper.sync.prepare());
+    expect(res.problems, isEmpty);
+    await settle(100);
+    expect(main.inventory.onHand('$ladoo'), di(85));
+  });
+
+  test('a sale on main, then a count on helper: the count is what is on the shelf (90)', () async {
+    await main.salesSvc.post(bill(ladoo, 5)..paid[PayMode.cash] = di(75));
+    await settle(20);
+    await helper.stock.recordCount(ladoo, di(90));
+    await settle();
+    final res = await main.sync.replay(helper.device!.deviceId, await helper.sync.prepare());
+    expect(res.problems, isEmpty);
+    await settle(100);
+    expect(main.inventory.onHand('$ladoo'), di(90));
+  });
+
+  test('helper sells, counts, sells again; main sold after the count', () async {
+    await helper.salesSvc.post(bill(ladoo, 3)..paid[PayMode.cash] = di(45)); // 97 on helper
+    await settle(20);
+    await helper.stock.recordCount(ladoo, di(95)); // 2 missing
+    await settle(20);
+    await main.salesSvc.post(bill(ladoo, 4)..paid[PayMode.cash] = di(60));
+    await settle(20);
+    await helper.salesSvc.post(bill(ladoo, 1)..paid[PayMode.cash] = di(15));
+    await settle();
+    final res = await main.sync.replay(helper.device!.deviceId, await helper.sync.prepare());
+    expect(res.problems, isEmpty);
+    await settle(100);
+    // 95 on the shelf at the count, then main sold 4 and the helper 1.
+    expect(main.inventory.onHand('$ladoo'), di(90));
+  });
+
+  test('helper sells, owner counts on main, then the helper syncs: not taken off twice', () async {
+    await helper.salesSvc.post(bill(ladoo, 3)..paid[PayMode.cash] = di(45));
+    await settle(20);
+    await main.stock.recordCount(ladoo, di(95)); // shelf: 100 − 3 sold − 2 lost
+    await settle(20);
+    await helper.salesSvc.post(bill(ladoo, 1)..paid[PayMode.cash] = di(15)); // after the count
+    await settle();
+    final res = await main.sync.replay(helper.device!.deviceId, await helper.sync.prepare());
+    expect(res.problems, isEmpty);
+    await settle(100);
+    expect(main.inventory.onHand('$ladoo'), di(94));
+    // The bills are all there; only the stock was balanced.
+    expect(main.sales.where((s) => s.invoiceNo.startsWith('INV-A')), hasLength(2));
+  });
+
+  test('a helper count that matches its own book still tells main what is on the shelf', () async {
+    await main.salesSvc.post(bill(ladoo, 5)..paid[PayMode.cash] = di(75));
+    await settle(20);
+    // The helper does not know about main's sale; someone put 5 back.
+    await helper.stock.recordCount(ladoo, di(100));
+    await settle();
+    final res = await main.sync.replay(helper.device!.deviceId, await helper.sync.prepare());
+    expect(res.problems, isEmpty);
+    await settle(100);
+    expect(main.inventory.onHand('$ladoo'), di(100));
+  });
+
+  // A lost reply: main took the outbox in, the helper never heard back, kept
+  // working on its old book and sent everything again.
+  test('lost reply: a later bill for an item made on the helper hits the right item', () async {
+    final barfi = await helperDb.saveItem(
+      ItemsCompanion.insert(name: 'Barfi', kind: ItemKind.purchased, stockUnit: 'pcs', tracking: Tracking.batch, gstRate: di(5), standardCost: Value(di(8))),
+      const [],
+    );
+    await settle();
+    await helper.stock.recordCount(barfi, di(10));
+    await settle();
+    // Main makes Peda meanwhile, so Peda takes the id Barfi has on the helper.
+    final peda = await mainDb.saveItem(
+      ItemsCompanion.insert(name: 'Peda', kind: ItemKind.purchased, stockUnit: 'pcs', tracking: Tracking.batch, gstRate: di(5), standardCost: Value(di(8))),
+      const [],
+    );
+    expect(peda, barfi);
+    await main.stock.recordCount(peda, di(10));
+    await settle();
+    expect((await main.sync.replay(helper.device!.deviceId, await helper.sync.prepare())).problems, isEmpty);
+    await settle(100);
+
+    // Reply lost: the helper bills 1 Barfi and sends everything again.
+    await helper.salesSvc.post(bill(barfi, 1)..paid[PayMode.cash] = di(15));
+    await settle();
+    final res = await main.sync.replay(helper.device!.deviceId, await helper.sync.prepare());
+    expect(res.problems, isEmpty);
+    expect(res.applied, 1);
+    await settle(100);
+    int mainId(String name) => main.items.firstWhere((i) => i.name == name).id;
+    expect(main.items.where((i) => i.name == 'Barfi'), hasLength(1));
+    expect(main.inventory.onHand('${mainId('Barfi')}'), di(9));
+    expect(main.inventory.onHand('${mainId('Peda')}'), di(10));
+  });
+
+  test('lost reply: a second price change is not skipped, and no item is doubled', () async {
+    Future<void> price(int id, int p) async {
+      await (helperDb.update(helperDb.items)..where((i) => i.id.equals(id))).write(ItemsCompanion(salePrice: Value(di(p))));
+      await settle();
+    }
+
+    // An item made on main, changed on the helper twice with a lost reply between.
+    await price(ladoo, 20);
+    await main.sync.replay(helper.device!.deviceId, await helper.sync.prepare());
+    await settle(100);
+    await price(ladoo, 25);
+    expect((await main.sync.replay(helper.device!.deviceId, await helper.sync.prepare())).problems, isEmpty);
+    await settle(100);
+    expect(main.items.firstWhere((i) => i.id == ladoo).salePrice, di(25));
+
+    // An item made on the helper, then changed after a lost reply.
+    final jalebi = await helperDb.saveItem(
+      ItemsCompanion.insert(name: 'Jalebi', kind: ItemKind.purchased, stockUnit: 'kg', tracking: Tracking.batch, gstRate: di(5), salePrice: Value(di(300))),
+      const [],
+    );
+    await settle();
+    await main.sync.replay(helper.device!.deviceId, await helper.sync.prepare());
+    await settle(100);
+    await price(jalebi, 320);
+    expect((await main.sync.replay(helper.device!.deviceId, await helper.sync.prepare())).problems, isEmpty);
+    await settle(100);
+    expect(main.items.where((i) => i.name == 'Jalebi').map((i) => i.salePrice), [di(320)]);
+
+    // And the same outbox once more changes nothing.
+    final again = await main.sync.replay(helper.device!.deviceId, await helper.sync.prepare());
+    expect(again.applied, 0);
+  });
+
   test('the main device keeps nothing in an outbox', () async {
     await main.salesSvc.post(bill(ladoo, 1)..paid[PayMode.cash] = di(15));
     expect(await main.sync.pending(), isEmpty);

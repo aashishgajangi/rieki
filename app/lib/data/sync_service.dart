@@ -41,6 +41,7 @@ class SyncService {
     if (paused) throw SyncBusy();
     if (!isHelper) return;
     if (lines != null) data['lineIds'] = await _ids(lines.$1, lines.$2, lines.$3);
+    data['_at'] = DateTime.now().millisecondsSinceEpoch;
     await db.into(db.outbox).insert(OutboxCompanion.insert(kind: kind, payload: jsonEncode(data), docNo: Value(docNo)));
   }
 
@@ -51,6 +52,16 @@ class SyncService {
       r.read<int>('id'),
   ];
 
+  /// While a helper's entry is applied: when it really happened there.
+  DateTime? _replayAt;
+
+  /// Wall-clock time to stamp on stock movements (ms since epoch): now, or
+  /// the helper's time while its entry is being taken in (docs R22a).
+  int postedAt() => (_replayAt ?? DateTime.now()).millisecondsSinceEpoch;
+
+  static DateTime? _entryAt(Map<String, Object?> d) =>
+      d['_at'] == null ? null : DateTime.fromMillisecondsSinceEpoch(d['_at'] as int);
+
   Future<List<OutboxRow>> pending() => (db.select(db.outbox)..orderBy([(o) => OrderingTerm.asc(o.id)])).get();
 
   /// The outbox as it is sent: row changes carry the row's current values;
@@ -58,11 +69,16 @@ class SyncService {
   Future<List<OutboxRow>> prepare() async {
     final rows = await pending();
     final made = <String>{}, deleted = <String>{}, sent = <String>{};
+    // Several changes to one row go as one entry, at the first change's place
+    // (later entries may point at it) but under the last change's uid, so an
+    // edit made after an earlier sync's lost reply is not skipped as done.
+    final uids = <String, List<String>>{};
     for (final o in rows.where((o) => o.kind == 'row')) {
       final p = jsonDecode(o.payload) as Map<String, Object?>;
       final key = '${p['t']}:${p['id']}';
       if (p['op'] == 'insert') made.add(key);
       if (p['op'] == 'delete') deleted.add(key);
+      if (p['op'] != 'delete') (uids[key] ??= []).add(o.uid);
     }
     final out = <OutboxRow>[];
     for (final o in rows) {
@@ -85,7 +101,13 @@ class SyncService {
       sent.add(key);
       // A row first changed here but made on main is an update there.
       if (p['op'] == 'update' && made.contains(key)) p['op'] = 'insert';
-      out.add(o.copyWith(payload: jsonEncode({...p, 'v': v.data})));
+      final all = uids[key]!;
+      out.add(
+        o.copyWith(
+          uid: all.last,
+          payload: jsonEncode({...p, 'v': v.data, if (all.length > 1) 'also': all.sublist(0, all.length - 1)}),
+        ),
+      );
     }
     return out;
   }
@@ -102,17 +124,31 @@ class SyncService {
     final ids = <String, Map<int, int>>{};
     for (final row in rows) {
       final key = '$fromDevice:${row.uid}';
+      final data = jsonDecode(row.payload) as Map<String, Object?>;
+      final also = [for (final u in (data['also'] as List?)?.cast<String>() ?? const <String>[]) '$fromDevice:$u'];
+      // Ids given out by entries already taken in (a resend after a lost
+      // reply): later entries still point at main's records.
+      for (final k in [...also, key]) {
+        _merge(ids, await _doneIds(k));
+      }
       if (await _done(key)) {
         result.skipped++;
         continue;
       }
-      final data = jsonDecode(row.payload) as Map<String, Object?>;
       try {
         final v0 = store.version;
         await db.transaction(() async {
-          _remap(row.kind, data, ids);
-          await _apply(row.kind, data, ids);
-          await _log(key, row, data, null);
+          final puts = _puts = {};
+          try {
+            _remap(row.kind, data, ids);
+            await _apply(row.kind, data, ids);
+          } finally {
+            _puts = null;
+          }
+          await _log(key, row, data, null, ids: puts);
+          if (also.isNotEmpty) {
+            await (db.delete(db.syncLog)..where((l) => l.key.isIn(also) & l.error.isNotNull())).go();
+          }
         });
         await _settled(v0);
         result.applied++;
@@ -133,8 +169,13 @@ class SyncService {
       final data = jsonDecode(r.payload) as Map<String, Object?>;
       try {
         final v0 = store.version;
+        final ids = <String, Map<int, int>>{};
+        final device = r.key.substring(0, r.key.lastIndexOf(':'));
+        for (final u in (data['also'] as List?)?.cast<String>() ?? const <String>[]) {
+          _merge(ids, await _doneIds('$device:$u'));
+        }
         await db.transaction(() async {
-          await _apply(r.kind, data, {});
+          await _apply(r.kind, data, ids);
           await (db.update(db.syncLog)..where((l) => l.key.equals(r.key))).write(
             SyncLogCompanion(error: const Value(null), at: Value(DateTime.now())),
           );
@@ -157,17 +198,41 @@ class SyncService {
   Future<bool> _done(String key) async =>
       (await (db.select(db.syncLog)..where((l) => l.key.equals(key) & l.error.isNull())).getSingleOrNull()) != null;
 
-  Future<void> _log(String key, OutboxRow row, Map<String, Object?> data, String? error) => db
-      .into(db.syncLog)
-      .insertOnConflictUpdate(
-        SyncLogCompanion.insert(
-          key: key,
-          kind: row.kind,
-          docNo: Value(row.docNo),
-          payload: jsonEncode(data),
-          error: Value(error),
-        ),
-      );
+  Future<void> _log(String key, OutboxRow row, Map<String, Object?> data, String? error, {Map<String, Map<int, int>>? ids}) =>
+      db
+          .into(db.syncLog)
+          .insertOnConflictUpdate(
+            SyncLogCompanion.insert(
+              key: key,
+              kind: row.kind,
+              docNo: Value(row.docNo),
+              payload: jsonEncode(data),
+              error: Value(error),
+              ids: Value(ids == null || ids.isEmpty ? null : _idsToJson(ids)),
+            ),
+          );
+
+  /// The ids an entry already taken in gave out (helper id → main id), or
+  /// null when it was not taken in.
+  Future<Map<String, Map<int, int>>?> _doneIds(String key) async {
+    final l = await (db.select(db.syncLog)..where((l) => l.key.equals(key) & l.error.isNull())).getSingleOrNull();
+    if (l == null) return null;
+    if (l.ids == null) return const {};
+    return {
+      for (final t in (jsonDecode(l.ids!) as Map<String, Object?>).entries)
+        t.key: {for (final e in (t.value as Map<String, Object?>).entries) int.parse(e.key): e.value as int},
+    };
+  }
+
+  static String _idsToJson(Map<String, Map<int, int>> ids) => jsonEncode({
+    for (final t in ids.entries) t.key: {for (final e in t.value.entries) '${e.key}': e.value},
+  });
+
+  static void _merge(Map<String, Map<int, int>> into, Map<String, Map<int, int>>? from) {
+    for (final t in (from ?? const {}).entries) {
+      (into[t.key] ??= {}).addAll(t.value);
+    }
+  }
 
   /// The live store refreshes from the database a moment after a write;
   /// the next entry may need it (e.g. a return reads the bill it returns).
@@ -213,8 +278,13 @@ class SyncService {
   static int? _m(Map<String, Map<int, int>> ids, String table, Object? id) =>
       id == null ? null : (ids[table]?[id as int] ?? id as int);
 
-  static void _put(Map<String, Map<int, int>> ids, String table, int from, int to) =>
-      (ids[table] ??= {})[from] = to;
+  /// The ids the entry being applied gives out, kept with it in the sync log.
+  Map<String, Map<int, int>>? _puts;
+
+  void _put(Map<String, Map<int, int>> ids, String table, int from, int to) {
+    (ids[table] ??= {})[from] = to;
+    if (_puts != null) (_puts![table] ??= {})[from] = to;
+  }
 
   void _remap(String kind, Map<String, Object?> d, Map<String, Map<int, int>> ids) {
     int? m(String t, Object? id) => _m(ids, t, id);
@@ -275,6 +345,17 @@ class SyncService {
   }
 
   Future<void> _apply(String kind, Map<String, Object?> d, Map<String, Map<int, int>> ids) async {
+    final at = _replayAt = _entryAt(d);
+    try {
+      final seq0 = await store.stock.lastMovementId();
+      await _applyKind(kind, d, ids);
+      if (at != null) await store.stock.absorbIntoLaterCounts(seq0, at);
+    } finally {
+      _replayAt = null;
+    }
+  }
+
+  Future<void> _applyKind(String kind, Map<String, Object?> d, Map<String, Map<int, int>> ids) async {
     DateTime date(String k) => DateTime.parse(d[k] as String);
     switch (kind) {
       case 'row':
@@ -325,7 +406,12 @@ class SyncService {
         if ((await (db.select(db.debitNotes)..where((c) => c.noteNo.equals(no))).getSingleOrNull()) != null) return;
         await store.purchaseReturns.post(purchaseReturnDraftFromJson(d['draft'] as Map<String, Object?>), number: no);
       case 'count':
-        await store.stock.recordCount(d['itemId'] as int, r(d['qty'])!, note: d['note'] as String? ?? '');
+        await store.stock.recordCount(
+          d['itemId'] as int,
+          r(d['qty'])!,
+          note: d['note'] as String? ?? '',
+          countedAt: _entryAt(d),
+        );
       case 'write_off':
         final lotId = d['lotId'] as String?;
         final known = lotId != null && (await (db.select(db.lots)..where((l) => l.id.equals(lotId))).getSingleOrNull()) != null;
@@ -406,7 +492,10 @@ class SyncService {
     }
     final mapped = _m(ids, t, id)!;
     final exists = (await db.customSelect('SELECT 1 FROM $t WHERE id = ?', variables: [Variable.withInt(mapped)]).get()).isNotEmpty;
-    if (op == 'insert' && !(_fixedId(t) && exists)) {
+    // Already made here by an earlier entry (resent after a lost reply, or
+    // merged with a later edit): an update, never a second copy.
+    final known = ids[t]?.containsKey(id) ?? false;
+    if (op == 'insert' && !known && !(_fixedId(t) && exists)) {
       final cols = v.keys.where((c) => c != 'id' || _fixedId(t)).toList();
       final newId = await db.customInsert(
         'INSERT INTO $t (${cols.join(', ')}) VALUES (${List.filled(cols.length, '?').join(', ')})',
