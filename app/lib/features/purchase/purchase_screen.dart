@@ -318,6 +318,21 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
         'Add it on the line if the pack shows one, or set a shelf life on the item so it fills in by itself.',
       );
     }
+    // A rate far from last time: often a g / kg or box / piece slip.
+    LandedCostResult? landed;
+    try {
+      landed = store.stock.preview(draft);
+    } catch (_) {}
+    for (final l in landed?.lines ?? const <LandedLine>[]) {
+      final item = store.item(int.parse(l.line.itemId));
+      if (item == null || l.stockQty <= zero) continue;
+      final w = purchaseRateWarning(
+        unitCost: l.landedUnitCost,
+        lastUnitCost: store.inventory.lastUnitCost(l.line.itemId),
+        unit: item.stockUnit,
+      );
+      if (w != null) out.add('${item.name}: $w.');
+    }
     final dup = store.stock.findDuplicate(draft);
     if (dup != null && dup.id != widget.editBillId) {
       out.add('This looks already entered: bill ${dup.billNo} on ${fmtDate(dup.billDate)} (${inr(dup.payable)}).');

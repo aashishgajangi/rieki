@@ -174,7 +174,7 @@ Status: ✅ done · 🔨 doing · ⏳ next · ○ later
 2. ✅ Module registry (`rieki_core/lib/src/modules.dart`: needs, switch on/off with dependents, defaults per pack) + `businesses.modules` (schema v27; null = pack defaults, so old books keep everything) + menu, Home steps/tiles/actions, label buttons, credit bills follow modules; Settings → Features. Labels only for food packs (until step 1).
 3. ✅ Onboarding step "What you need" (profit? packing labels? udhaar?) → `modulesFromAnswers` in core; last step shows "Your Rieki is ready: …". Existing books keep every module (null = defaults).
 4. ✅ "Complete this first" (`widgets/needs_first.dart`): batch screen lists each short ingredient with [Add purchase] [Count stock], Record locked until ready, draft kept. Billing short stock: [Record batch] (only with Making) [Add purchase] (bought items) [Count stock]. Purchase needs nothing first. Use NeedsFirst for any new task screen.
-5. Human-error protection pass on main screens.
+5. ✅ Human-error checks (`rieki_core/lib/src/checks.dart`): bills warn on price below cost (Costing on), 10× the usual quantity (median of ≥3 past lines), expired batch — orange notes + "Check before saving"; bills dated after today are refused (helper bills keep their date). Purchases warn on a rate ≥3× or ≤⅓ of last time (g/kg slip), next to the existing duplicate-bill, e-invoice-total and no-expiry checks. Not yet: discount limit, wrong-FY date on purchases.
 6. ✅ Items not kept in stock (`items.trackStock`, `sale_lines.stocked`, R11a) and Billing without Stock: onboarding asks "Do you keep stock?" (non-makers); Billing no longer needs Stock. Stock-only (no Billing) also possible via Features.
 7. Licence v2 (plan, device and location limits, offline) — keeps old licences valid.
 

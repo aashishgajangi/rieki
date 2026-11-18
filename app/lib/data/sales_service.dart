@@ -188,6 +188,35 @@ class SalesService {
     );
   }
 
+  /// Things to check before saving (master plan §4.4), "Item: what" — price
+  /// below cost, 10× the usual quantity, goods from an expired batch.
+  /// [editingSaleId]: the bill being changed is not its own history.
+  List<String> warnings(SalePreview p, DateTime date, {int? editingSaleId}) {
+    final out = <String>[];
+    for (var i = 0; i < p.lines.length; i++) {
+      final l = p.lines[i];
+      final q = p.stockQty[i];
+      final item = store.item(l.itemId!);
+      if (item == null || q <= zero) continue;
+      final lots = {for (final m in p.movements) if (m.itemId == '${item.id}' && m.lotId != null) m.lotId!};
+      for (final w in saleLineWarnings(
+        unitPrice: p.invoice.lines[i].taxable / q,
+        unitCost: store.uses(Module.costing) ? (p.stocked[i] ? p.lineCosts[i] / q : item.standardCost) : null,
+        qty: q,
+        pastQtys: [
+          for (final x in store.saleLines)
+            if (x.itemId == item.id && x.saleId != editingSaleId) x.stockQty,
+        ],
+        expiries: [for (final id in lots) ?store.lot(id)?.expiry],
+        date: date,
+        unit: item.stockUnit,
+      )) {
+        out.add('${item.name}: $w');
+      }
+    }
+    return out;
+  }
+
   String nextInvoiceNo(DateTime date) =>
       invoiceNumber(prefix, date, nextInvoiceSeq(store.sales.map((s) => s.invoiceNo), prefix, date));
 
@@ -202,6 +231,10 @@ class SalesService {
     final used = (await db.select(db.sales).get()).map((s) => s.invoiceNo);
     final no = number ?? invoiceNumber(prefix, d.date, nextInvoiceSeq(used, prefix, d.date));
     if (number != null && used.contains(number)) throw ArgumentError('Bill $number is already in the book');
+    // A bill after today is never right (a helper's bill keeps its date).
+    if (number == null && isFutureDate(d.date, DateTime.now())) {
+      throw ArgumentError('The bill date ${d.date.day}/${d.date.month}/${d.date.year} is after today — check the date.');
+    }
     final p = _simulate(inv, d, ref: 'SL:$no');
     final paidModes = _paidModes(d, p);
     final c = customer(d.customerId);

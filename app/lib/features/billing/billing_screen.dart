@@ -413,6 +413,22 @@ class _BillingScreenState extends State<BillingScreen> {
   };
 
   Future<void> _save(RiekiStore store, SalePreview p) async {
+    final warnings = store.salesSvc.warnings(p, draft.date, editingSaleId: editing?.id);
+    if (warnings.isNotEmpty) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          icon: const Icon(Icons.warning_amber_rounded, color: Colors.deepOrange),
+          title: const Text('Check before saving'),
+          content: Text(warnings.join('\n')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Check again')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Save anyway')),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
     if (editing != null) return _saveEdit(store, p);
     final paid = Map.of(_paid(p.total));
     draft.paid
@@ -794,6 +810,19 @@ class _BillingScreenState extends State<BillingScreen> {
             ),
           ),
         if (previewError != null) _shortStock(store, previewError),
+        if (p != null)
+          for (final w in svc.warnings(p, draft.date, editingSaleId: editing?.id))
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.warning_amber_rounded, size: 18, color: Colors.deepOrange),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(w, style: const TextStyle(color: Colors.deepOrange))),
+                ],
+              ),
+            ),
         if (draft.lines.isNotEmpty) ...[
           const Divider(height: 24),
           InkWell(

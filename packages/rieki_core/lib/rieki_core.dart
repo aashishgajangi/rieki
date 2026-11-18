@@ -26,3 +26,4 @@ export 'src/stock_class.dart';
 export 'src/stock_report.dart';
 export 'src/label.dart';
 export 'src/modules.dart';
+export 'src/checks.dart';
