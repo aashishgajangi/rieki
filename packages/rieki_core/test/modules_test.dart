@@ -1,0 +1,31 @@
+import 'package:rieki_core/rieki_core.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('food maker starts with everything; a reseller without making', () {
+    expect(defaultModules(foodPack), Module.values.toSet());
+    expect(defaultModules(resellerPack).contains(Module.making), isFalse);
+    expect(defaultModules(electronicsPack).contains(Module.labels), isFalse);
+  });
+
+  test('switching on brings what it needs', () {
+    expect(switchOn({}, Module.making), {Module.making, Module.stock, Module.costing});
+    expect(switchOn({}, Module.credit), {Module.credit, Module.billing, Module.stock});
+    expect(switchOn({Module.stock}, Module.credit), {Module.credit, Module.stock});
+  });
+
+  test('switching off takes away what cannot work without it', () {
+    final all = Module.values.toSet();
+    expect(switchOff(all, Module.costing), all.difference({Module.costing, Module.making}));
+    expect(alsoOff(all, Module.stock), {Module.billing, Module.making, Module.credit});
+    expect(switchOff({Module.billing, Module.stock, Module.credit}, Module.billing), {Module.stock, Module.credit});
+  });
+
+  test('stored as text; unknown names ignored; null = not chosen', () {
+    final s = {Module.billing, Module.stock, Module.labels};
+    expect(modulesFromText(modulesToText(s)), s);
+    expect(modulesToText(s), 'billing,stock,labels');
+    expect(modulesFromText('billing, teleport'), {Module.billing});
+    expect(modulesFromText(null), isNull);
+  });
+}

@@ -57,6 +57,11 @@ class Businesses extends Table {
   /// How products are usually sold; items can differ.
   TextColumn get soldAs => textEnum<SoldAs>().withDefault(Constant(SoldAs.packed.name))();
 
+  /// Modules switched on, "billing,stock,…" (schema v27, master plan §4.3).
+  /// Null = never chosen: the industry's defaults, so older books keep
+  /// everything they had.
+  TextColumn get modules => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -834,6 +839,7 @@ class AppDatabase extends _$AppDatabase {
       if (from < 27) {
         await _addColumnIfMissing(m, stockMovements, stockMovements.postedAt);
         await _addColumnIfMissing(m, syncLog, syncLog.ids);
+        await _addColumnIfMissing(m, businesses, businesses.modules);
         final has = await customSelect("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'stock_counts'").get();
         if (has.isEmpty) await m.createTable(stockCounts);
       }

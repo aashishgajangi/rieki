@@ -169,9 +169,9 @@ Status: ✅ done · 🔨 doing · ⏳ next · ○ later
 7. ✅ Privacy page + Play Data safety note + 06-strategy now say the network is used only for Wi-Fi sync between own devices (owner approved 2026-11-18). Website not deployed yet — goes with the release.
 8. Release 1.1.5 (Play only after "yes, push it").
 
-### Phase 1 — Modules and onboarding
+### Phase 1 — Modules and onboarding (🔨 doing)
 1. Food cleanup (rule 5): general "regulated label" capability with FSSAI rules as food-pack data; general licence-number check; screen words from packs; ask state at setup; labels per-business setting.
-2. Module registry in core + per-business settings + screen registry; Settings → Features.
+2. ✅ Module registry (`rieki_core/lib/src/modules.dart`: needs, switch on/off with dependents, defaults per pack) + `businesses.modules` (schema v27; null = pack defaults, so old books keep everything) + menu, Home steps/tiles/actions, label buttons, credit bills follow modules; Settings → Features. For now Billing needs Stock (until non-stock items, step 6); Labels only for food packs (until step 1).
 3. New onboarding (§4.4); existing books keep all modules they use.
 4. "Complete this first" checks on billing, purchase, production.
 5. Human-error protection pass on main screens.

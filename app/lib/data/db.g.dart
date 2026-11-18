@@ -2768,6 +2768,17 @@ class $BusinessesTable extends Businesses
         requiredDuringInsert: false,
         defaultValue: Constant(SoldAs.packed.name),
       ).withConverter<SoldAs>($BusinessesTable.$convertersoldAs);
+  static const VerificationMeta _modulesMeta = const VerificationMeta(
+    'modules',
+  );
+  @override
+  late final GeneratedColumn<String> modules = GeneratedColumn<String>(
+    'modules',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2788,6 +2799,7 @@ class $BusinessesTable extends Businesses
     diet,
     fssaiNo,
     soldAs,
+    modules,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2894,6 +2906,12 @@ class $BusinessesTable extends Businesses
         fssaiNo.isAcceptableOrUnknown(data['fssai_no']!, _fssaiNoMeta),
       );
     }
+    if (data.containsKey('modules')) {
+      context.handle(
+        _modulesMeta,
+        modules.isAcceptableOrUnknown(data['modules']!, _modulesMeta),
+      );
+    }
     return context;
   }
 
@@ -2983,6 +3001,10 @@ class $BusinessesTable extends Businesses
           data['${effectivePrefix}sold_as'],
         )!,
       ),
+      modules: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}modules'],
+      ),
     );
   }
 
@@ -3038,6 +3060,11 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
 
   /// How products are usually sold; items can differ.
   final SoldAs soldAs;
+
+  /// Modules switched on, "billing,stock,…" (schema v27, master plan §4.3).
+  /// Null = never chosen: the industry's defaults, so older books keep
+  /// everything they had.
+  final String? modules;
   const BusinessRow({
     required this.id,
     required this.name,
@@ -3057,6 +3084,7 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     this.diet,
     required this.fssaiNo,
     required this.soldAs,
+    this.modules,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3097,6 +3125,9 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
         $BusinessesTable.$convertersoldAs.toSql(soldAs),
       );
     }
+    if (!nullToAbsent || modules != null) {
+      map['modules'] = Variable<String>(modules);
+    }
     return map;
   }
 
@@ -3122,6 +3153,9 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
       diet: diet == null && nullToAbsent ? const Value.absent() : Value(diet),
       fssaiNo: Value(fssaiNo),
       soldAs: Value(soldAs),
+      modules: modules == null && nullToAbsent
+          ? const Value.absent()
+          : Value(modules),
     );
   }
 
@@ -3157,6 +3191,7 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
       soldAs: $BusinessesTable.$convertersoldAs.fromJson(
         serializer.fromJson<String>(json['soldAs']),
       ),
+      modules: serializer.fromJson<String?>(json['modules']),
     );
   }
   @override
@@ -3189,6 +3224,7 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
       'soldAs': serializer.toJson<String>(
         $BusinessesTable.$convertersoldAs.toJson(soldAs),
       ),
+      'modules': serializer.toJson<String?>(modules),
     };
   }
 
@@ -3211,6 +3247,7 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     Value<Diet?> diet = const Value.absent(),
     String? fssaiNo,
     SoldAs? soldAs,
+    Value<String?> modules = const Value.absent(),
   }) => BusinessRow(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -3230,6 +3267,7 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     diet: diet.present ? diet.value : this.diet,
     fssaiNo: fssaiNo ?? this.fssaiNo,
     soldAs: soldAs ?? this.soldAs,
+    modules: modules.present ? modules.value : this.modules,
   );
   BusinessRow copyWithCompanion(BusinessesCompanion data) {
     return BusinessRow(
@@ -3255,6 +3293,7 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
       diet: data.diet.present ? data.diet.value : this.diet,
       fssaiNo: data.fssaiNo.present ? data.fssaiNo.value : this.fssaiNo,
       soldAs: data.soldAs.present ? data.soldAs.value : this.soldAs,
+      modules: data.modules.present ? data.modules.value : this.modules,
     );
   }
 
@@ -3278,7 +3317,8 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
           ..write('legalName: $legalName, ')
           ..write('diet: $diet, ')
           ..write('fssaiNo: $fssaiNo, ')
-          ..write('soldAs: $soldAs')
+          ..write('soldAs: $soldAs, ')
+          ..write('modules: $modules')
           ..write(')'))
         .toString();
   }
@@ -3303,6 +3343,7 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     diet,
     fssaiNo,
     soldAs,
+    modules,
   );
   @override
   bool operator ==(Object other) =>
@@ -3325,7 +3366,8 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
           other.legalName == this.legalName &&
           other.diet == this.diet &&
           other.fssaiNo == this.fssaiNo &&
-          other.soldAs == this.soldAs);
+          other.soldAs == this.soldAs &&
+          other.modules == this.modules);
 }
 
 class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
@@ -3347,6 +3389,7 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
   final Value<Diet?> diet;
   final Value<String> fssaiNo;
   final Value<SoldAs> soldAs;
+  final Value<String?> modules;
   const BusinessesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -3366,6 +3409,7 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     this.diet = const Value.absent(),
     this.fssaiNo = const Value.absent(),
     this.soldAs = const Value.absent(),
+    this.modules = const Value.absent(),
   });
   BusinessesCompanion.insert({
     this.id = const Value.absent(),
@@ -3386,6 +3430,7 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     this.diet = const Value.absent(),
     this.fssaiNo = const Value.absent(),
     this.soldAs = const Value.absent(),
+    this.modules = const Value.absent(),
   }) : name = Value(name),
        type = Value(type),
        gstScheme = Value(gstScheme),
@@ -3410,6 +3455,7 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     Expression<String>? diet,
     Expression<String>? fssaiNo,
     Expression<String>? soldAs,
+    Expression<String>? modules,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3430,6 +3476,7 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
       if (diet != null) 'diet': diet,
       if (fssaiNo != null) 'fssai_no': fssaiNo,
       if (soldAs != null) 'sold_as': soldAs,
+      if (modules != null) 'modules': modules,
     });
   }
 
@@ -3452,6 +3499,7 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     Value<Diet?>? diet,
     Value<String>? fssaiNo,
     Value<SoldAs>? soldAs,
+    Value<String?>? modules,
   }) {
     return BusinessesCompanion(
       id: id ?? this.id,
@@ -3472,6 +3520,7 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
       diet: diet ?? this.diet,
       fssaiNo: fssaiNo ?? this.fssaiNo,
       soldAs: soldAs ?? this.soldAs,
+      modules: modules ?? this.modules,
     );
   }
 
@@ -3540,6 +3589,9 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
         $BusinessesTable.$convertersoldAs.toSql(soldAs.value),
       );
     }
+    if (modules.present) {
+      map['modules'] = Variable<String>(modules.value);
+    }
     return map;
   }
 
@@ -3563,7 +3615,8 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
           ..write('legalName: $legalName, ')
           ..write('diet: $diet, ')
           ..write('fssaiNo: $fssaiNo, ')
-          ..write('soldAs: $soldAs')
+          ..write('soldAs: $soldAs, ')
+          ..write('modules: $modules')
           ..write(')'))
         .toString();
   }
@@ -22141,6 +22194,7 @@ typedef $$BusinessesTableCreateCompanionBuilder = BusinessesCompanion Function({
   Value<Diet?> diet,
   Value<String> fssaiNo,
   Value<SoldAs> soldAs,
+  Value<String?> modules,
 });
 typedef $$BusinessesTableUpdateCompanionBuilder = BusinessesCompanion Function({
   Value<int> id,
@@ -22161,6 +22215,7 @@ typedef $$BusinessesTableUpdateCompanionBuilder = BusinessesCompanion Function({
   Value<Diet?> diet,
   Value<String> fssaiNo,
   Value<SoldAs> soldAs,
+  Value<String?> modules,
 });
 
 class $$BusinessesTableFilterComposer
@@ -22265,6 +22320,11 @@ class $$BusinessesTableFilterComposer
         column: $table.soldAs,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnFilters<String> get modules => $composableBuilder(
+    column: $table.modules,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$BusinessesTableOrderingComposer
@@ -22365,6 +22425,11 @@ class $$BusinessesTableOrderingComposer
     column: $table.soldAs,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get modules => $composableBuilder(
+    column: $table.modules,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$BusinessesTableAnnotationComposer
@@ -22433,6 +22498,9 @@ class $$BusinessesTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<SoldAs, String> get soldAs =>
       $composableBuilder(column: $table.soldAs, builder: (column) => column);
+
+  GeneratedColumn<String> get modules =>
+      $composableBuilder(column: $table.modules, builder: (column) => column);
 }
 
 class $$BusinessesTableTableManager
@@ -22484,6 +22552,7 @@ class $$BusinessesTableTableManager
                 Value<Diet?> diet = const Value.absent(),
                 Value<String> fssaiNo = const Value.absent(),
                 Value<SoldAs> soldAs = const Value.absent(),
+                Value<String?> modules = const Value.absent(),
               }) => BusinessesCompanion(
                 id: id,
                 name: name,
@@ -22503,6 +22572,7 @@ class $$BusinessesTableTableManager
                 diet: diet,
                 fssaiNo: fssaiNo,
                 soldAs: soldAs,
+                modules: modules,
               ),
           createCompanionCallback:
               ({
@@ -22524,6 +22594,7 @@ class $$BusinessesTableTableManager
                 Value<Diet?> diet = const Value.absent(),
                 Value<String> fssaiNo = const Value.absent(),
                 Value<SoldAs> soldAs = const Value.absent(),
+                Value<String?> modules = const Value.absent(),
               }) => BusinessesCompanion.insert(
                 id: id,
                 name: name,
@@ -22543,6 +22614,7 @@ class $$BusinessesTableTableManager
                 diet: diet,
                 fssaiNo: fssaiNo,
                 soldAs: soldAs,
+                modules: modules,
               ),
           withReferenceMapper: (p0) => p0
               .map(

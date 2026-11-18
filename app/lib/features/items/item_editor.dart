@@ -250,7 +250,7 @@ class _ItemEditorState extends State<ItemEditor> {
           SegmentedButton<ItemKind>(
             segments: [
               const ButtonSegment(value: ItemKind.purchased, label: Text('Purchased')),
-              if (pack.production) ...[
+              if (store.uses(Module.making) || kind != ItemKind.purchased) ...[
                 const ButtonSegment(value: ItemKind.manufactured, label: Text('Made here')),
                 const ButtonSegment(value: ItemKind.both, label: Text('Both')),
               ],

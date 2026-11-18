@@ -9,6 +9,7 @@ import 'backup_panel.dart';
 import '../../data/business_kind.dart';
 import '../../data/sample_data.dart';
 import 'devices_screen.dart';
+import 'features_screen.dart';
 import 'print_settings.dart';
 import 'about_screen.dart';
 import '../../version.dart';
@@ -362,6 +363,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   icon: const Icon(Icons.add),
                   label: const Text('Add channel'),
                 ),
+              ),
+              section('Features'),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.tune),
+                title: const Text('What this business uses'),
+                subtitle: Text(
+                  [for (final m in Module.values) if (store.uses(m)) moduleInfo[m]!.name].join(' · '),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FeaturesScreen())),
               ),
               section('Rieki Pro'),
               ListTile(

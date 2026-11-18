@@ -729,6 +729,8 @@ class _BillingScreenState extends State<BillingScreen> {
     final total = p?.total;
     final paid = total == null ? zero : sumOf(_paid(total).values);
     final credit = total == null ? zero : total - paid;
+    // Credit switched off (Settings → Features): new bills are paid in full.
+    final noCredit = !store.uses(Module.credit) && editing == null && credit > zero;
     final wide = MediaQuery.sizeOf(context).width >= 900;
 
     Widget kv(String k, String v, {bool big = false, Color? color}) => Padding(
@@ -848,6 +850,7 @@ class _BillingScreenState extends State<BillingScreen> {
                     payMode = m;
                   }),
                 ),
+              if (store.uses(Module.credit) || payMode == null)
               ChoiceChip(
                 label: const Text('Credit (udhaar)'),
                 selected: !split && payMode == null,
@@ -904,7 +907,9 @@ class _BillingScreenState extends State<BillingScreen> {
               ],
             ),
           const SizedBox(height: 8),
-          if (credit > zero)
+          if (noCredit)
+            Pill('Unpaid ${inr(credit)} — take the full amount (Credit is off in Settings → Features)', color: RiekiColors.loss)
+          else if (credit > zero)
             Pill(
               draft.customerId == null
                   ? 'Unpaid ${inr(credit)} — choose a customer to give credit'
@@ -916,7 +921,7 @@ class _BillingScreenState extends State<BillingScreen> {
           const SizedBox(height: 16),
           FilledButton.icon(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-            onPressed: posting || credit < zero ? null : () => _save(store, p),
+            onPressed: posting || credit < zero || noCredit ? null : () => _save(store, p),
             icon: const Icon(Icons.check),
             label: Text(
               editing == null ? 'Save bill ${inr(p.total)}' : 'Save changes ${inr(p.total)}',

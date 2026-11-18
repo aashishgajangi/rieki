@@ -208,6 +208,14 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
 
   IndustryPack get pack => packById(business?.packId ?? 'food');
 
+  /// Modules this business uses (master plan §4.3).
+  Set<Module> get modules => modulesFromText(business?.modules) ?? defaultModules(pack);
+  bool uses(Module m) => modules.contains(m) && canUse(m);
+
+  /// Modules this business can switch on. Labels print food (FSSAI) labels
+  /// only, until the general label capability (Phase 1 step 1).
+  bool canUse(Module m) => m != Module.labels || pack.foodLabels;
+
   Map<int, ItemRow>? _itemById;
   ItemRow? item(int id) => (_itemById ??= {for (final i in items) i.id: i})[id];
 

@@ -322,7 +322,7 @@ class StockDetail extends StatelessWidget {
       appBar: AppBar(
         title: Text(item.name),
         actions: [
-          if (store.pack.foodLabels && store.soldAsOf(item) != SoldAs.loose && (item.salePrice != null || item.mrp != null))
+          if (store.uses(Module.labels) && store.soldAsOf(item) != SoldAs.loose && (item.salePrice != null || item.mrp != null))
             IconButton(
               tooltip: 'Print packing labels',
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LabelScreen(itemId: item.id))),

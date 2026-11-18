@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemNavigator;
 
+import 'package:rieki_core/rieki_core.dart' show Module;
+
 import 'data/store.dart';
 import 'features/billing/billing_screen.dart';
 import 'features/billing/customers_screen.dart';
@@ -25,26 +27,31 @@ class _Destination {
 
 List<_Destination> _destinations(RiekiStore store) => [
   _Destination('Home', Icons.space_dashboard_outlined, Icons.space_dashboard, (_) => const DashboardScreen()),
-  _Destination('Billing', Icons.point_of_sale_outlined, Icons.point_of_sale, (_) => const BillingScreen()),
-  if (store.pack.production)
+  if (store.uses(Module.billing))
+    _Destination('Billing', Icons.point_of_sale_outlined, Icons.point_of_sale, (_) => const BillingScreen()),
+  if (store.uses(Module.making))
     _Destination(
       'Production',
       Icons.precision_manufacturing_outlined,
       Icons.precision_manufacturing,
       (_) => const ProductionScreen(),
     ),
-  _Destination('Purchase', Icons.receipt_long_outlined, Icons.receipt_long, (_) => const PurchaseScreen()),
-  _Destination('Stock', Icons.inventory_2_outlined, Icons.inventory_2, (_) => const StockScreen()),
-  if (store.pack.production)
+  if (store.uses(Module.stock)) ...[
+    _Destination('Purchase', Icons.receipt_long_outlined, Icons.receipt_long, (_) => const PurchaseScreen()),
+    _Destination('Stock', Icons.inventory_2_outlined, Icons.inventory_2, (_) => const StockScreen()),
+  ],
+  if (store.uses(Module.making))
     _Destination(
       '${store.pack.formulaTerm}s',
       Icons.science_outlined,
       Icons.science,
       (_) => const RecipeCostingScreen(),
     ),
-  _Destination('Customers', Icons.people_outline, Icons.people, (_) => const CustomersScreen()),
+  if (store.uses(Module.billing) || store.uses(Module.credit))
+    _Destination('Customers', Icons.people_outline, Icons.people, (_) => const CustomersScreen()),
   _Destination('Items', Icons.category_outlined, Icons.category, (_) => const ItemsScreen()),
-  _Destination('Suppliers', Icons.local_shipping_outlined, Icons.local_shipping, (_) => const SuppliersScreen()),
+  if (store.uses(Module.stock))
+    _Destination('Suppliers', Icons.local_shipping_outlined, Icons.local_shipping, (_) => const SuppliersScreen()),
   _Destination('Reports', Icons.insights_outlined, Icons.insights, (_) => const ReportsScreen()),
   _Destination(
     'Expenses',

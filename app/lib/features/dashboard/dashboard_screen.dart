@@ -49,8 +49,11 @@ class DashboardScreen extends StatelessWidget {
 
     final products = store.activeItems.where((i) => i.kind != ItemKind.purchased).toList();
     final bought = store.activeItems.where((i) => i.kind != ItemKind.manufactured).toList();
+    final billing = store.uses(Module.billing), stock = store.uses(Module.stock), making = store.uses(Module.making);
+    final costing = store.uses(Module.costing), credit = store.uses(Module.credit);
     final steps = <_Step>[
-      _Step(
+      if (stock)
+        _Step(
         bought.isEmpty ? 'Add your raw materials' : 'Add your raw materials (${bought.length} added)',
         'Everything you buy: ingredients and packing (pouches, boxes, labels), with cost per kg or piece. '
             'Add at least 3 to continue.',
@@ -59,14 +62,15 @@ class DashboardScreen extends StatelessWidget {
         () => showEditor(context, const ItemEditor()),
         more: 'Add more',
       ),
-      _Step(
+      if (stock)
+        _Step(
         'Enter opening stock',
         'What is on your shelf today, with its cost. Skip if you are starting with no stock.',
         store.movements.any((m) => m.type == MovementType.opening) || store.purchaseBills.isNotEmpty,
         'Enter stock',
         () => push(const OpeningStockScreen()),
       ),
-      if (pack.production)
+      if (making)
         _Step(
           'Create a ${pack.formulaTerm.toLowerCase()}',
           'List every ${pack.inputTerm.replaceAll('ingredients', 'ingredient').replaceAll('components', 'component')} for one '
@@ -76,14 +80,15 @@ class DashboardScreen extends StatelessWidget {
           () => showRecipeWizard(context),
           more: 'Make another',
         ),
-      _Step(
+      if (stock)
+        _Step(
         'Enter a purchase bill',
         'Your stock and true costs come from real bills (freight included).',
         store.purchaseBills.any((b) => !b.reversed),
         'New purchase',
         () => push(const PurchaseEditor()),
       ),
-      if (pack.production)
+      if (making)
         _Step(
           'Record a production ${pack.runTerm.toLowerCase()}',
           'What you used and what came out — finished goods go into stock.',
@@ -91,7 +96,8 @@ class DashboardScreen extends StatelessWidget {
           'Record ${pack.runTerm.toLowerCase()}',
           store.formulas.isEmpty ? () => go('${pack.formulaTerm}s') : () => push(const RunEditor()),
         ),
-      _Step(
+      if (billing)
+        _Step(
         'Set selling prices',
         'Pick a margin — Rieki suggests the price from your cost.',
         products.isNotEmpty && products.every((i) => i.salePrice != null),
@@ -105,7 +111,8 @@ class DashboardScreen extends StatelessWidget {
           }
         },
       ),
-      _Step(
+      if (billing)
+        _Step(
         'Make your first bill',
         'Sell, share the bill on WhatsApp, and see your profit.',
         store.sales.isNotEmpty,
@@ -152,19 +159,20 @@ class DashboardScreen extends StatelessWidget {
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final quick = _QuickActions(
       actions: [
-        ('New bill', Icons.point_of_sale, () => go('Billing')),
-        if (pack.production)
+        if (billing) ('New bill', Icons.point_of_sale, () => go('Billing')),
+        if (making)
           (
             'Record ${pack.runTerm.toLowerCase()}',
             Icons.precision_manufacturing,
             store.formulas.isEmpty ? () => go('${pack.formulaTerm}s') : () => push(const RunEditor()),
           ),
-        ('New purchase', Icons.receipt_long, () => push(const PurchaseEditor())),
-        ('Money received', Icons.payments, () => go('Customers')),
+        if (stock) ('New purchase', Icons.receipt_long, () => push(const PurchaseEditor())),
+        if (credit) ('Money received', Icons.payments, () => go('Customers')),
       ],
     );
     final today = _TodayPanel(
       tiles: [
+        if (billing)
         (
           'Today\'s sales',
           inr(todaySales),
@@ -172,7 +180,8 @@ class DashboardScreen extends StatelessWidget {
           null,
           () => go('Billing'),
         ),
-        ('Today\'s profit', inr(todayProfit), 'after cost of goods', RiekiColors.profit, null),
+        if (billing && costing) ('Today\'s profit', inr(todayProfit), 'after cost of goods', RiekiColors.profit, null),
+        if (credit && billing)
         (
           'To collect',
           inr(toCollect),
@@ -180,6 +189,7 @@ class DashboardScreen extends StatelessWidget {
           toCollect > zero ? RiekiColors.loss : null,
           () => go('Customers'),
         ),
+        if (credit && stock)
         (
           'To pay suppliers',
           inr(store.payables.totalOwed),
@@ -187,6 +197,7 @@ class DashboardScreen extends StatelessWidget {
           store.payables.totalOwed > zero ? RiekiColors.loss : null,
           () => go('Suppliers'),
         ),
+        if (stock)
         (
           'Stock alerts',
           '${expiring + low}',

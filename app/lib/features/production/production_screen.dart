@@ -659,7 +659,7 @@ class RunDetail extends StatelessWidget {
       appBar: AppBar(
         title: Text(item.name),
         actions: [
-          if (store.pack.foodLabels && !r.reversed)
+          if (store.uses(Module.labels) && !r.reversed)
             IconButton(
               tooltip: 'Print packing labels',
               onPressed: () => Navigator.of(context).push(
