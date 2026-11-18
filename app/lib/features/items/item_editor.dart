@@ -38,6 +38,10 @@ class _ItemEditorState extends State<ItemEditor> {
   late bool expiry = widget.item?.expiryTracked ?? store.pack.expiry;
   late int? shelfLife = widget.item?.shelfLifeDays;
   late bool warranty = widget.item?.warrantyTracked ?? false;
+
+  /// Bills take it out of stock (docs R11a). New items follow the Stock module.
+  late bool trackStock = widget.item?.trackStock ?? store.uses(Module.stock);
+  bool get _tracks => kind != ItemKind.purchased || trackStock;
   late int? warrantyMonths = widget.item?.warrantyMonths;
   /// Null until chosen for a new item — never silently 5%.
   late Rational? gst = widget.item?.gstRate;
@@ -126,7 +130,7 @@ class _ItemEditorState extends State<ItemEditor> {
       setState(() => error = 'Barcode $code is already on “${clash.name}”');
       return;
     }
-    final opening = widget.item == null && _buys && stockNow != null && stockNow! > zero ? stockNow : null;
+    final opening = widget.item == null && _buys && _tracks && stockNow != null && stockNow! > zero ? stockNow : null;
     if (opening != null && stdCost == null) {
       setState(() => error = 'Enter the cost per $stockUnit so the stock you have now has a value');
       return;
@@ -139,6 +143,7 @@ class _ItemEditorState extends State<ItemEditor> {
         category: Value(category.text.trim()),
         stockUnit: Value(stockUnit),
         tracking: Value(tracking),
+        trackStock: Value(_tracks),
         expiryTracked: Value(expiry),
         shelfLifeDays: Value(expiry ? shelfLife : null),
         warrantyTracked: Value(warranty),
@@ -317,7 +322,19 @@ class _ItemEditorState extends State<ItemEditor> {
                 DecimalField.optional(value: stdCost, prefix: '₹', width: 130, onOptionalChanged: (v) => stdCost = v),
               ],
             ),
-          if (widget.item == null && _buys) ...[
+          if (kind == ItemKind.purchased && store.uses(Module.stock))
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Track stock'),
+              subtitle: Text(
+                trackStock
+                    ? 'Purchases add to stock, bills take it out'
+                    : 'Not kept on a shelf (a service, made to order): bills don\'t change stock',
+              ),
+              value: trackStock,
+              onChanged: (v) => setState(() => trackStock = v),
+            ),
+          if (widget.item == null && _buys && _tracks) ...[
             const SizedBox(height: 12),
             Row(
               children: [

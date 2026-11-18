@@ -32,10 +32,10 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
     final t = Theme.of(context);
-    final items = store.activeItems
+    final items = store.stockItems
         .where((i) => query.isEmpty || i.name.toLowerCase().contains(query.toLowerCase()))
         .toList();
-    for (final i in store.activeItems) {
+    for (final i in store.stockItems) {
       lines.putIfAbsent(i.id, () => OpeningLine(i.id)..unitCost = _knownCost(store, i.id));
     }
     final entered = lines.values.where((l) => l.qty > zero).toList();

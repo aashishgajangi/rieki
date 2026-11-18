@@ -33,10 +33,12 @@ class _SetupWizardState extends State<SetupWizard> {
   final fssai = TextEditingController();
 
   // What you need (plain questions → modules).
-  bool wantProfit = true, wantLabels = true, wantCredit = true;
+  bool wantStock = true, wantProfit = true, wantLabels = true, wantCredit = true;
+  bool get _makes => type != BusinessType.reseller && pack.production;
   Set<Module> get _modules => modulesFromAnswers(
     pack: pack,
-    makes: type != BusinessType.reseller && pack.production,
+    makes: _makes,
+    stock: wantStock,
     profit: wantProfit,
     labels: wantLabels,
     credit: wantCredit,
@@ -359,17 +361,20 @@ class _SetupWizardState extends State<SetupWizard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Rieki shows only what you need. Bills and stock are always there.', style: t.textTheme.bodyMedium),
+        Text('Rieki shows only what you need. Billing is always there.', style: t.textTheme.bodyMedium),
         const SizedBox(height: 8),
+        if (!_makes)
+          ask('Do you keep stock?', 'Buy goods, see what is on the shelf, expiry and low-stock alerts. Off: only bills', wantStock,
+              (v) => wantStock = v),
         ask('Do you want to know your real profit?', 'Cost of every item from your purchase bills, margins and price suggestions', wantProfit,
             (v) => wantProfit = v),
         if (pack.foodLabels)
           ask('Do you print packing labels?', 'FSSAI labels with price, dates and barcode', wantLabels, (v) => wantLabels = v),
         ask('Do customers or suppliers pay later (udhaar)?', 'Track who owes you and whom you owe', wantCredit, (v) => wantCredit = v),
-        if (type != BusinessType.reseller && pack.production) ...[
+        if (_makes) ...[
           const SizedBox(height: 4),
           Text(
-            'You make products, so ${pack.formulaTerm.toLowerCase()}s and production ${pack.runTerm.toLowerCase()}es are on${wantProfit ? '' : ' (they need costing, so that stays on too)'}.',
+            'You make products, so stock, ${pack.formulaTerm.toLowerCase()}s and production ${pack.runTerm.toLowerCase()}es are on${wantProfit ? '' : ' (they need costing, so that stays on too)'}.',
             style: t.textTheme.bodySmall,
           ),
         ],

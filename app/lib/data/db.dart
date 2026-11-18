@@ -112,6 +112,12 @@ class Items extends Table {
   /// Barcode number (GTIN / EAN) printed on the pack; '' = none.
   TextColumn get gtin => text().withDefault(const Constant(''))();
 
+  /// Bills take it out of stock (schema v27). Off for services and things
+  /// not kept on a shelf: a bill line then moves no stock and costs the
+  /// item's own cost (docs R11a). Also off for every item while the Stock
+  /// module is off.
+  BoolColumn get trackStock => boolean().withDefault(const Constant(true))();
+
   // ---- packing label (schema v26, docs R25) ----
 
   /// Allergen keys, comma separated ("milk,nuts"); '' = not set.
@@ -421,6 +427,10 @@ class SaleLines extends Table {
   TextColumn get igst => text().map(_r)();
   TextColumn get stockQty => text().map(_r)();
   TextColumn get cost => text().map(_r)();
+
+  /// This line took the goods out of stock (schema v27); a return puts them
+  /// back only then.
+  BoolColumn get stocked => boolean().withDefault(const Constant(true))();
 }
 
 /// Money received: at billing time (saleId set) or later against dues.
@@ -840,6 +850,8 @@ class AppDatabase extends _$AppDatabase {
         await _addColumnIfMissing(m, stockMovements, stockMovements.postedAt);
         await _addColumnIfMissing(m, syncLog, syncLog.ids);
         await _addColumnIfMissing(m, businesses, businesses.modules);
+        await _addColumnIfMissing(m, items, items.trackStock);
+        await _addColumnIfMissing(m, saleLines, saleLines.stocked);
         final has = await customSelect("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'stock_counts'").get();
         if (has.isEmpty) await m.createTable(stockCounts);
       }

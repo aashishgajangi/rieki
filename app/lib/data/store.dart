@@ -216,10 +216,16 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
   /// only, until the general label capability (Phase 1 step 1).
   bool canUse(Module m) => m != Module.labels || pack.foodLabels;
 
+  /// Bills take this item out of stock (docs R11a).
+  bool tracksStock(int itemId) => uses(Module.stock) && (item(itemId)?.trackStock ?? true);
+
   Map<int, ItemRow>? _itemById;
   ItemRow? item(int id) => (_itemById ??= {for (final i in items) i.id: i})[id];
 
   List<ItemRow> get activeItems => items.where((i) => !i.archived).toList();
+
+  /// Active items kept in stock — what stock screens, counts and alerts show.
+  List<ItemRow> get stockItems => activeItems.where((i) => i.trackStock).toList();
 
   UnitConverter converter(int itemId) {
     final it = item(itemId);
@@ -479,7 +485,7 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
     return ReorderInfo(a.reorderPoint, 'based on usage', a.shouldReorder, a.suggestedQty);
   }
 
-  List<ItemRow> get lowStockItems => activeItems.where((i) => reorderInfo(i.id)?.low ?? false).toList();
+  List<ItemRow> get lowStockItems => stockItems.where((i) => reorderInfo(i.id)?.low ?? false).toList();
 
   // ---------------- Batches possible (docs R6a) ----------------
 

@@ -3844,6 +3844,21 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
+  static const VerificationMeta _trackStockMeta = const VerificationMeta(
+    'trackStock',
+  );
+  @override
+  late final GeneratedColumn<bool> trackStock = GeneratedColumn<bool>(
+    'track_stock',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("track_stock" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
   static const VerificationMeta _allergensMeta = const VerificationMeta(
     'allergens',
   );
@@ -3932,6 +3947,7 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
     foodMark,
     soldAs,
     gtin,
+    trackStock,
     allergens,
     packQty,
     packUnit,
@@ -4028,6 +4044,12 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
       context.handle(
         _gtinMeta,
         gtin.isAcceptableOrUnknown(data['gtin']!, _gtinMeta),
+      );
+    }
+    if (data.containsKey('track_stock')) {
+      context.handle(
+        _trackStockMeta,
+        trackStock.isAcceptableOrUnknown(data['track_stock']!, _trackStockMeta),
       );
     }
     if (data.containsKey('allergens')) {
@@ -4164,6 +4186,10 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
         DriftSqlType.string,
         data['${effectivePrefix}gtin'],
       )!,
+      trackStock: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}track_stock'],
+      )!,
       allergens: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}allergens'],
@@ -4270,6 +4296,12 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
   /// Barcode number (GTIN / EAN) printed on the pack; '' = none.
   final String gtin;
 
+  /// Bills take it out of stock (schema v27). Off for services and things
+  /// not kept on a shelf: a bill line then moves no stock and costs the
+  /// item's own cost (docs R11a). Also off for every item while the Stock
+  /// module is off.
+  final bool trackStock;
+
   /// Allergen keys, comma separated ("milk,nuts"); '' = not set.
   final String allergens;
 
@@ -4306,6 +4338,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     this.foodMark,
     this.soldAs,
     required this.gtin,
+    required this.trackStock,
     required this.allergens,
     this.packQty,
     required this.packUnit,
@@ -4374,6 +4407,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       );
     }
     map['gtin'] = Variable<String>(gtin);
+    map['track_stock'] = Variable<bool>(trackStock);
     map['allergens'] = Variable<String>(allergens);
     if (!nullToAbsent || packQty != null) {
       map['pack_qty'] = Variable<String>(
@@ -4427,6 +4461,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
           ? const Value.absent()
           : Value(soldAs),
       gtin: Value(gtin),
+      trackStock: Value(trackStock),
       allergens: Value(allergens),
       packQty: packQty == null && nullToAbsent
           ? const Value.absent()
@@ -4474,6 +4509,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
         serializer.fromJson<String?>(json['soldAs']),
       ),
       gtin: serializer.fromJson<String>(json['gtin']),
+      trackStock: serializer.fromJson<bool>(json['trackStock']),
       allergens: serializer.fromJson<String>(json['allergens']),
       packQty: serializer.fromJson<Rational?>(json['packQty']),
       packUnit: serializer.fromJson<String>(json['packUnit']),
@@ -4516,6 +4552,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
         $ItemsTable.$convertersoldAsn.toJson(soldAs),
       ),
       'gtin': serializer.toJson<String>(gtin),
+      'trackStock': serializer.toJson<bool>(trackStock),
       'allergens': serializer.toJson<String>(allergens),
       'packQty': serializer.toJson<Rational?>(packQty),
       'packUnit': serializer.toJson<String>(packUnit),
@@ -4546,6 +4583,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     Value<FoodMark?> foodMark = const Value.absent(),
     Value<SoldAs?> soldAs = const Value.absent(),
     String? gtin,
+    bool? trackStock,
     String? allergens,
     Value<Rational?> packQty = const Value.absent(),
     String? packUnit,
@@ -4577,6 +4615,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     foodMark: foodMark.present ? foodMark.value : this.foodMark,
     soldAs: soldAs.present ? soldAs.value : this.soldAs,
     gtin: gtin ?? this.gtin,
+    trackStock: trackStock ?? this.trackStock,
     allergens: allergens ?? this.allergens,
     packQty: packQty.present ? packQty.value : this.packQty,
     packUnit: packUnit ?? this.packUnit,
@@ -4618,6 +4657,9 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       foodMark: data.foodMark.present ? data.foodMark.value : this.foodMark,
       soldAs: data.soldAs.present ? data.soldAs.value : this.soldAs,
       gtin: data.gtin.present ? data.gtin.value : this.gtin,
+      trackStock: data.trackStock.present
+          ? data.trackStock.value
+          : this.trackStock,
       allergens: data.allergens.present ? data.allergens.value : this.allergens,
       packQty: data.packQty.present ? data.packQty.value : this.packQty,
       packUnit: data.packUnit.present ? data.packUnit.value : this.packUnit,
@@ -4652,6 +4694,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
           ..write('foodMark: $foodMark, ')
           ..write('soldAs: $soldAs, ')
           ..write('gtin: $gtin, ')
+          ..write('trackStock: $trackStock, ')
           ..write('allergens: $allergens, ')
           ..write('packQty: $packQty, ')
           ..write('packUnit: $packUnit, ')
@@ -4684,6 +4727,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     foodMark,
     soldAs,
     gtin,
+    trackStock,
     allergens,
     packQty,
     packUnit,
@@ -4715,6 +4759,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
           other.foodMark == this.foodMark &&
           other.soldAs == this.soldAs &&
           other.gtin == this.gtin &&
+          other.trackStock == this.trackStock &&
           other.allergens == this.allergens &&
           other.packQty == this.packQty &&
           other.packUnit == this.packUnit &&
@@ -4744,6 +4789,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
   final Value<FoodMark?> foodMark;
   final Value<SoldAs?> soldAs;
   final Value<String> gtin;
+  final Value<bool> trackStock;
   final Value<String> allergens;
   final Value<Rational?> packQty;
   final Value<String> packUnit;
@@ -4771,6 +4817,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     this.foodMark = const Value.absent(),
     this.soldAs = const Value.absent(),
     this.gtin = const Value.absent(),
+    this.trackStock = const Value.absent(),
     this.allergens = const Value.absent(),
     this.packQty = const Value.absent(),
     this.packUnit = const Value.absent(),
@@ -4799,6 +4846,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     this.foodMark = const Value.absent(),
     this.soldAs = const Value.absent(),
     this.gtin = const Value.absent(),
+    this.trackStock = const Value.absent(),
     this.allergens = const Value.absent(),
     this.packQty = const Value.absent(),
     this.packUnit = const Value.absent(),
@@ -4831,6 +4879,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     Expression<String>? foodMark,
     Expression<String>? soldAs,
     Expression<String>? gtin,
+    Expression<bool>? trackStock,
     Expression<String>? allergens,
     Expression<String>? packQty,
     Expression<String>? packUnit,
@@ -4859,6 +4908,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
       if (foodMark != null) 'food_mark': foodMark,
       if (soldAs != null) 'sold_as': soldAs,
       if (gtin != null) 'gtin': gtin,
+      if (trackStock != null) 'track_stock': trackStock,
       if (allergens != null) 'allergens': allergens,
       if (packQty != null) 'pack_qty': packQty,
       if (packUnit != null) 'pack_unit': packUnit,
@@ -4889,6 +4939,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     Value<FoodMark?>? foodMark,
     Value<SoldAs?>? soldAs,
     Value<String>? gtin,
+    Value<bool>? trackStock,
     Value<String>? allergens,
     Value<Rational?>? packQty,
     Value<String>? packUnit,
@@ -4917,6 +4968,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
       foodMark: foodMark ?? this.foodMark,
       soldAs: soldAs ?? this.soldAs,
       gtin: gtin ?? this.gtin,
+      trackStock: trackStock ?? this.trackStock,
       allergens: allergens ?? this.allergens,
       packQty: packQty ?? this.packQty,
       packUnit: packUnit ?? this.packUnit,
@@ -5007,6 +5059,9 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     if (gtin.present) {
       map['gtin'] = Variable<String>(gtin.value);
     }
+    if (trackStock.present) {
+      map['track_stock'] = Variable<bool>(trackStock.value);
+    }
     if (allergens.present) {
       map['allergens'] = Variable<String>(allergens.value);
     }
@@ -5055,6 +5110,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
           ..write('foodMark: $foodMark, ')
           ..write('soldAs: $soldAs, ')
           ..write('gtin: $gtin, ')
+          ..write('trackStock: $trackStock, ')
           ..write('allergens: $allergens, ')
           ..write('packQty: $packQty, ')
           ..write('packUnit: $packUnit, ')
@@ -14300,6 +14356,21 @@ class $SaleLinesTable extends SaleLines
         type: DriftSqlType.string,
         requiredDuringInsert: true,
       ).withConverter<Rational>($SaleLinesTable.$convertercost);
+  static const VerificationMeta _stockedMeta = const VerificationMeta(
+    'stocked',
+  );
+  @override
+  late final GeneratedColumn<bool> stocked = GeneratedColumn<bool>(
+    'stocked',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("stocked" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -14318,6 +14389,7 @@ class $SaleLinesTable extends SaleLines
     igst,
     stockQty,
     cost,
+    stocked,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -14373,6 +14445,12 @@ class $SaleLinesTable extends SaleLines
       context.handle(
         _hsnMeta,
         hsn.isAcceptableOrUnknown(data['hsn']!, _hsnMeta),
+      );
+    }
+    if (data.containsKey('stocked')) {
+      context.handle(
+        _stockedMeta,
+        stocked.isAcceptableOrUnknown(data['stocked']!, _stockedMeta),
       );
     }
     return context;
@@ -14468,6 +14546,10 @@ class $SaleLinesTable extends SaleLines
           data['${effectivePrefix}cost'],
         )!,
       ),
+      stocked: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}stocked'],
+      )!,
     );
   }
 
@@ -14505,6 +14587,10 @@ class SaleLineRow extends DataClass implements Insertable<SaleLineRow> {
   final Rational igst;
   final Rational stockQty;
   final Rational cost;
+
+  /// This line took the goods out of stock (schema v27); a return puts them
+  /// back only then.
+  final bool stocked;
   const SaleLineRow({
     required this.id,
     required this.saleId,
@@ -14522,6 +14608,7 @@ class SaleLineRow extends DataClass implements Insertable<SaleLineRow> {
     required this.igst,
     required this.stockQty,
     required this.cost,
+    required this.stocked,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -14580,6 +14667,7 @@ class SaleLineRow extends DataClass implements Insertable<SaleLineRow> {
         $SaleLinesTable.$convertercost.toSql(cost),
       );
     }
+    map['stocked'] = Variable<bool>(stocked);
     return map;
   }
 
@@ -14601,6 +14689,7 @@ class SaleLineRow extends DataClass implements Insertable<SaleLineRow> {
       igst: Value(igst),
       stockQty: Value(stockQty),
       cost: Value(cost),
+      stocked: Value(stocked),
     );
   }
 
@@ -14626,6 +14715,7 @@ class SaleLineRow extends DataClass implements Insertable<SaleLineRow> {
       igst: serializer.fromJson<Rational>(json['igst']),
       stockQty: serializer.fromJson<Rational>(json['stockQty']),
       cost: serializer.fromJson<Rational>(json['cost']),
+      stocked: serializer.fromJson<bool>(json['stocked']),
     );
   }
   @override
@@ -14648,6 +14738,7 @@ class SaleLineRow extends DataClass implements Insertable<SaleLineRow> {
       'igst': serializer.toJson<Rational>(igst),
       'stockQty': serializer.toJson<Rational>(stockQty),
       'cost': serializer.toJson<Rational>(cost),
+      'stocked': serializer.toJson<bool>(stocked),
     };
   }
 
@@ -14668,6 +14759,7 @@ class SaleLineRow extends DataClass implements Insertable<SaleLineRow> {
     Rational? igst,
     Rational? stockQty,
     Rational? cost,
+    bool? stocked,
   }) => SaleLineRow(
     id: id ?? this.id,
     saleId: saleId ?? this.saleId,
@@ -14685,6 +14777,7 @@ class SaleLineRow extends DataClass implements Insertable<SaleLineRow> {
     igst: igst ?? this.igst,
     stockQty: stockQty ?? this.stockQty,
     cost: cost ?? this.cost,
+    stocked: stocked ?? this.stocked,
   );
   SaleLineRow copyWithCompanion(SaleLinesCompanion data) {
     return SaleLineRow(
@@ -14706,6 +14799,7 @@ class SaleLineRow extends DataClass implements Insertable<SaleLineRow> {
       igst: data.igst.present ? data.igst.value : this.igst,
       stockQty: data.stockQty.present ? data.stockQty.value : this.stockQty,
       cost: data.cost.present ? data.cost.value : this.cost,
+      stocked: data.stocked.present ? data.stocked.value : this.stocked,
     );
   }
 
@@ -14727,7 +14821,8 @@ class SaleLineRow extends DataClass implements Insertable<SaleLineRow> {
           ..write('sgst: $sgst, ')
           ..write('igst: $igst, ')
           ..write('stockQty: $stockQty, ')
-          ..write('cost: $cost')
+          ..write('cost: $cost, ')
+          ..write('stocked: $stocked')
           ..write(')'))
         .toString();
   }
@@ -14750,6 +14845,7 @@ class SaleLineRow extends DataClass implements Insertable<SaleLineRow> {
     igst,
     stockQty,
     cost,
+    stocked,
   );
   @override
   bool operator ==(Object other) =>
@@ -14770,7 +14866,8 @@ class SaleLineRow extends DataClass implements Insertable<SaleLineRow> {
           other.sgst == this.sgst &&
           other.igst == this.igst &&
           other.stockQty == this.stockQty &&
-          other.cost == this.cost);
+          other.cost == this.cost &&
+          other.stocked == this.stocked);
 }
 
 class SaleLinesCompanion extends UpdateCompanion<SaleLineRow> {
@@ -14790,6 +14887,7 @@ class SaleLinesCompanion extends UpdateCompanion<SaleLineRow> {
   final Value<Rational> igst;
   final Value<Rational> stockQty;
   final Value<Rational> cost;
+  final Value<bool> stocked;
   const SaleLinesCompanion({
     this.id = const Value.absent(),
     this.saleId = const Value.absent(),
@@ -14807,6 +14905,7 @@ class SaleLinesCompanion extends UpdateCompanion<SaleLineRow> {
     this.igst = const Value.absent(),
     this.stockQty = const Value.absent(),
     this.cost = const Value.absent(),
+    this.stocked = const Value.absent(),
   });
   SaleLinesCompanion.insert({
     this.id = const Value.absent(),
@@ -14825,6 +14924,7 @@ class SaleLinesCompanion extends UpdateCompanion<SaleLineRow> {
     required Rational igst,
     required Rational stockQty,
     required Rational cost,
+    this.stocked = const Value.absent(),
   }) : saleId = Value(saleId),
        itemId = Value(itemId),
        qty = Value(qty),
@@ -14855,6 +14955,7 @@ class SaleLinesCompanion extends UpdateCompanion<SaleLineRow> {
     Expression<String>? igst,
     Expression<String>? stockQty,
     Expression<String>? cost,
+    Expression<bool>? stocked,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -14873,6 +14974,7 @@ class SaleLinesCompanion extends UpdateCompanion<SaleLineRow> {
       if (igst != null) 'igst': igst,
       if (stockQty != null) 'stock_qty': stockQty,
       if (cost != null) 'cost': cost,
+      if (stocked != null) 'stocked': stocked,
     });
   }
 
@@ -14893,6 +14995,7 @@ class SaleLinesCompanion extends UpdateCompanion<SaleLineRow> {
     Value<Rational>? igst,
     Value<Rational>? stockQty,
     Value<Rational>? cost,
+    Value<bool>? stocked,
   }) {
     return SaleLinesCompanion(
       id: id ?? this.id,
@@ -14911,6 +15014,7 @@ class SaleLinesCompanion extends UpdateCompanion<SaleLineRow> {
       igst: igst ?? this.igst,
       stockQty: stockQty ?? this.stockQty,
       cost: cost ?? this.cost,
+      stocked: stocked ?? this.stocked,
     );
   }
 
@@ -14985,6 +15089,9 @@ class SaleLinesCompanion extends UpdateCompanion<SaleLineRow> {
         $SaleLinesTable.$convertercost.toSql(cost.value),
       );
     }
+    if (stocked.present) {
+      map['stocked'] = Variable<bool>(stocked.value);
+    }
     return map;
   }
 
@@ -15006,7 +15113,8 @@ class SaleLinesCompanion extends UpdateCompanion<SaleLineRow> {
           ..write('sgst: $sgst, ')
           ..write('igst: $igst, ')
           ..write('stockQty: $stockQty, ')
-          ..write('cost: $cost')
+          ..write('cost: $cost, ')
+          ..write('stocked: $stocked')
           ..write(')'))
         .toString();
   }
@@ -22671,6 +22779,7 @@ typedef $$ItemsTableCreateCompanionBuilder = ItemsCompanion Function({
   Value<FoodMark?> foodMark,
   Value<SoldAs?> soldAs,
   Value<String> gtin,
+  Value<bool> trackStock,
   Value<String> allergens,
   Value<Rational?> packQty,
   Value<String> packUnit,
@@ -22699,6 +22808,7 @@ typedef $$ItemsTableUpdateCompanionBuilder = ItemsCompanion Function({
   Value<FoodMark?> foodMark,
   Value<SoldAs?> soldAs,
   Value<String> gtin,
+  Value<bool> trackStock,
   Value<String> allergens,
   Value<Rational?> packQty,
   Value<String> packUnit,
@@ -23071,6 +23181,11 @@ class $$ItemsTableFilterComposer extends Composer<_$AppDatabase, $ItemsTable> {
 
   ColumnFilters<String> get gtin => $composableBuilder(
     column: $table.gtin,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get trackStock => $composableBuilder(
+    column: $table.trackStock,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -23541,6 +23656,11 @@ class $$ItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get trackStock => $composableBuilder(
+    column: $table.trackStock,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get allergens => $composableBuilder(
     column: $table.allergens,
     builder: (column) => ColumnOrderings(column),
@@ -23654,6 +23774,11 @@ class $$ItemsTableAnnotationComposer
 
   GeneratedColumn<String> get gtin =>
       $composableBuilder(column: $table.gtin, builder: (column) => column);
+
+  GeneratedColumn<bool> get trackStock => $composableBuilder(
+    column: $table.trackStock,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get allergens =>
       $composableBuilder(column: $table.allergens, builder: (column) => column);
@@ -24065,6 +24190,7 @@ class $$ItemsTableTableManager
                 Value<FoodMark?> foodMark = const Value.absent(),
                 Value<SoldAs?> soldAs = const Value.absent(),
                 Value<String> gtin = const Value.absent(),
+                Value<bool> trackStock = const Value.absent(),
                 Value<String> allergens = const Value.absent(),
                 Value<Rational?> packQty = const Value.absent(),
                 Value<String> packUnit = const Value.absent(),
@@ -24092,6 +24218,7 @@ class $$ItemsTableTableManager
                 foodMark: foodMark,
                 soldAs: soldAs,
                 gtin: gtin,
+                trackStock: trackStock,
                 allergens: allergens,
                 packQty: packQty,
                 packUnit: packUnit,
@@ -24121,6 +24248,7 @@ class $$ItemsTableTableManager
                 Value<FoodMark?> foodMark = const Value.absent(),
                 Value<SoldAs?> soldAs = const Value.absent(),
                 Value<String> gtin = const Value.absent(),
+                Value<bool> trackStock = const Value.absent(),
                 Value<String> allergens = const Value.absent(),
                 Value<Rational?> packQty = const Value.absent(),
                 Value<String> packUnit = const Value.absent(),
@@ -24148,6 +24276,7 @@ class $$ItemsTableTableManager
                 foodMark: foodMark,
                 soldAs: soldAs,
                 gtin: gtin,
+                trackStock: trackStock,
                 allergens: allergens,
                 packQty: packQty,
                 packUnit: packUnit,
@@ -32463,6 +32592,7 @@ typedef $$SaleLinesTableCreateCompanionBuilder = SaleLinesCompanion Function({
   required Rational igst,
   required Rational stockQty,
   required Rational cost,
+  Value<bool> stocked,
 });
 typedef $$SaleLinesTableUpdateCompanionBuilder = SaleLinesCompanion Function({
   Value<int> id,
@@ -32481,6 +32611,7 @@ typedef $$SaleLinesTableUpdateCompanionBuilder = SaleLinesCompanion Function({
   Value<Rational> igst,
   Value<Rational> stockQty,
   Value<Rational> cost,
+  Value<bool> stocked,
 });
 
 final class $$SaleLinesTableReferences
@@ -32630,6 +32761,11 @@ class $$SaleLinesTableFilterComposer
         column: $table.cost,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnFilters<bool> get stocked => $composableBuilder(
+    column: $table.stocked,
+    builder: (column) => ColumnFilters(column),
+  );
 
   $$SalesTableFilterComposer get saleId {
     final $$SalesTableFilterComposer composer = $composerBuilder(
@@ -32782,6 +32918,11 @@ class $$SaleLinesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get stocked => $composableBuilder(
+    column: $table.stocked,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SalesTableOrderingComposer get saleId {
     final $$SalesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -32881,6 +33022,9 @@ class $$SaleLinesTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<Rational, String> get cost =>
       $composableBuilder(column: $table.cost, builder: (column) => column);
+
+  GeneratedColumn<bool> get stocked =>
+      $composableBuilder(column: $table.stocked, builder: (column) => column);
 
   $$SalesTableAnnotationComposer get saleId {
     final $$SalesTableAnnotationComposer composer = $composerBuilder(
@@ -33002,6 +33146,7 @@ class $$SaleLinesTableTableManager
                 Value<Rational> igst = const Value.absent(),
                 Value<Rational> stockQty = const Value.absent(),
                 Value<Rational> cost = const Value.absent(),
+                Value<bool> stocked = const Value.absent(),
               }) => SaleLinesCompanion(
                 id: id,
                 saleId: saleId,
@@ -33019,6 +33164,7 @@ class $$SaleLinesTableTableManager
                 igst: igst,
                 stockQty: stockQty,
                 cost: cost,
+                stocked: stocked,
               ),
           createCompanionCallback:
               ({
@@ -33038,6 +33184,7 @@ class $$SaleLinesTableTableManager
                 required Rational igst,
                 required Rational stockQty,
                 required Rational cost,
+                Value<bool> stocked = const Value.absent(),
               }) => SaleLinesCompanion.insert(
                 id: id,
                 saleId: saleId,
@@ -33055,6 +33202,7 @@ class $$SaleLinesTableTableManager
                 igst: igst,
                 stockQty: stockQty,
                 cost: cost,
+                stocked: stocked,
               ),
           withReferenceMapper: (p0) => p0
               .map(

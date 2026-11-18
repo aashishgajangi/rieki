@@ -207,6 +207,16 @@ reorder point 200 kg, suggest **330 kg**.
 Golden S1: 80 ladoos × ₹15 + 5% → ₹1,260.00; cost ₹807.53; profit ₹392.47.
 With a 10% + ₹5 channel: commission ₹125.00 → profit ₹267.47.
 
+## R11a. Items not kept in stock (and Billing without Stock)
+
+An item can be set to **not track stock** (a service, something made to
+order). A bill line for it moves no stock; its cost of goods = the item's own
+cost per stock unit × quantity (6 dp), or ₹0 when no cost is set. The line
+remembers that it took no stock, so a return of it puts nothing back.
+Such items cannot be bought into stock or used in a batch (switch tracking on
+first). While the **Stock module is off**, every bill line works this way;
+switching Stock on again asks the owner to count the shelf.
+
 ## R12. Profit & loss, break-even, ROI
 - Gross profit = sales (ex-GST) − cost of goods sold.
 - Stock losses = write-offs + count shortages (stock values). **Stock found in

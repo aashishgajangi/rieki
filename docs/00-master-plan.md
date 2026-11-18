@@ -119,8 +119,8 @@ no industry code in core (rule 5), privacy rule 8 changes only by owner decision
 
 Rules: a module switches on what it needs; switching off only hides; existing
 books get every module they already use; Free = any modules on 1 device.
-Billing without Stock needs "non-stock items" (sale line that issues no
-stock) — do not build it on negative stock (`ledger.dart` settle is unfinished).
+Billing without Stock uses non-stock lines (R11a) — never negative stock
+(`ledger.dart` settle is unfinished).
 
 ### 4.4 Onboarding and guidance
 
@@ -171,11 +171,11 @@ Status: ✅ done · 🔨 doing · ⏳ next · ○ later
 
 ### Phase 1 — Modules and onboarding (🔨 doing)
 1. Food cleanup (rule 5): general "regulated label" capability with FSSAI rules as food-pack data; general licence-number check; screen words from packs; ask state at setup; labels per-business setting.
-2. ✅ Module registry (`rieki_core/lib/src/modules.dart`: needs, switch on/off with dependents, defaults per pack) + `businesses.modules` (schema v27; null = pack defaults, so old books keep everything) + menu, Home steps/tiles/actions, label buttons, credit bills follow modules; Settings → Features. For now Billing needs Stock (until non-stock items, step 6); Labels only for food packs (until step 1).
+2. ✅ Module registry (`rieki_core/lib/src/modules.dart`: needs, switch on/off with dependents, defaults per pack) + `businesses.modules` (schema v27; null = pack defaults, so old books keep everything) + menu, Home steps/tiles/actions, label buttons, credit bills follow modules; Settings → Features. Labels only for food packs (until step 1).
 3. ✅ Onboarding step "What you need" (profit? packing labels? udhaar?) → `modulesFromAnswers` in core; last step shows "Your Rieki is ready: …". Existing books keep every module (null = defaults).
 4. ✅ "Complete this first" (`widgets/needs_first.dart`): batch screen lists each short ingredient with [Add purchase] [Count stock], Record locked until ready, draft kept. Billing short stock: [Record batch] (only with Making) [Add purchase] (bought items) [Count stock]. Purchase needs nothing first. Use NeedsFirst for any new task screen.
 5. Human-error protection pass on main screens.
-6. Billing-only preset (non-stock items) and Stock preset.
+6. ✅ Items not kept in stock (`items.trackStock`, `sale_lines.stocked`, R11a) and Billing without Stock: onboarding asks "Do you keep stock?" (non-makers); Billing no longer needs Stock. Stock-only (no Billing) also possible via Features.
 7. Licence v2 (plan, device and location limits, offline) — keeps old licences valid.
 
 ### Phase 2 — Counter strength

@@ -144,6 +144,12 @@ class ProductionService {
 
   RunExec _fromDraft(Inventory inv, RunDraft d) {
     final f = store.formulas.firstWhere((x) => x.id == d.formulaId);
+    for (final id in [f.outputItemId, ...store.linesOf(f.id).map((l) => l.itemId)]) {
+      final it = store.item(id);
+      if (it != null && !it.trackStock) {
+        throw ArgumentError('${it.name} is not kept in stock. Switch on "Track stock" for it (Items) to use it in a batch.');
+      }
+    }
     final planned = plan(f, d.batches);
     final outQty = d.outputQty ?? defaultOutputQty(d, f);
     return _simulate(

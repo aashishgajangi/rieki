@@ -91,7 +91,7 @@ class _StockCountScreenState extends State<StockCountScreen> {
     final store = AppScope.of(context);
     final t = Theme.of(context);
     final inv = store.inventory;
-    final all = store.activeItems;
+    final all = store.stockItems;
     final present = {for (final i in all) store.stockClassOfItem(i)};
     final items = all.where((i) => cls == null || store.stockClassOfItem(i) == cls).toList();
     final done = items.where((i) => counted[i.id] != null).length;

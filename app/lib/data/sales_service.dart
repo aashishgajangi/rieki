@@ -45,6 +45,9 @@ class SalePreview {
   final List<SaleLineDraft> lines;
   final List<Rational> lineCosts;
   final List<Rational> stockQty;
+
+  /// Per line: took stock (false for items not kept in stock, docs R11a).
+  final List<bool> stocked;
   final bool interState;
   final String placeOfSupply;
   final bool billOfSupply;
@@ -69,6 +72,7 @@ class SalePreview {
     required this.lines,
     required this.lineCosts,
     required this.stockQty,
+    required this.stocked,
     required this.interState,
     required this.placeOfSupply,
     required this.billOfSupply,
@@ -149,10 +153,17 @@ class SalesService {
     ], interState: inter);
     final costs = <Rational>[];
     final stockQty = <Rational>[];
+    final stocked = <bool>[];
     final moves = <StockMovement>[];
     for (final l in lines) {
       final q = store.converter(l.itemId!).toStock(l.qty, Units.parse(l.unit));
       stockQty.add(q);
+      stocked.add(store.tracksStock(l.itemId!));
+      if (!stocked.last) {
+        // Not kept in stock (docs R11a): no movement; cost = its own cost.
+        costs.add(nonStockCost(q, store.item(l.itemId!)!.standardCost));
+        continue;
+      }
       final r = inv.issue(itemId: '${l.itemId}', qty: q, at: d.date, type: MovementType.sale, ref: ref);
       moves.addAll(r.movements);
       costs.add(r.cost);
@@ -169,6 +180,7 @@ class SalesService {
       lines: lines,
       lineCosts: costs,
       stockQty: stockQty,
+      stocked: stocked,
       interState: inter,
       placeOfSupply: pos,
       billOfSupply: !gst,
@@ -283,6 +295,7 @@ class SalesService {
               igst: il.igst,
               stockQty: p.stockQty[i],
               cost: p.lineCosts[i],
+              stocked: Value(p.stocked[i]),
             ),
           );
     }

@@ -125,3 +125,8 @@ Rational returnShare({
   if (alreadyReturnedQty + qty == soldQty) return lineAmount - alreadyReturnedAmount;
   return roundTo(lineAmount * qty / soldQty, scale);
 }
+
+/// docs R11a — cost of goods for a bill line of an item not kept in stock:
+/// its own cost per stock unit × quantity, or zero when no cost is set.
+Rational nonStockCost(Rational stockQty, Rational? unitCost) =>
+    unitCost == null ? zero : roundTo(stockQty * unitCost, unitCostScale);

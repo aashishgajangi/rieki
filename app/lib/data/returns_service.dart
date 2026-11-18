@@ -113,7 +113,7 @@ class ReturnsService {
           prevQty + rd.qty == l.qty
               ? l.cost - sumOf(prev.map((r) => r.cost))
               : roundTo(l.cost * rd.qty / l.qty, unitCostScale),
-          rd.restock,
+          rd.restock && l.stocked,
         ),
       );
     }

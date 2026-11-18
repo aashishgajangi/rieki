@@ -44,7 +44,7 @@ void main() {
     expect(find.text('Billing'), findsWidgets);
 
     // Hiding Stock also hides what needs it.
-    expect(alsoOff(store.modules, Module.stock), {Module.billing, Module.credit});
+    expect(alsoOff(Module.values.toSet(), Module.stock), {Module.making});
 
     FeaturesScreen.save(store, switchOn(store.modules, Module.making));
     await flush();

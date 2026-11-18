@@ -298,6 +298,12 @@ class StockService {
     final complete = d.lines.where((l) => l.itemId != null).toList();
     if (complete.isEmpty) throw ArgumentError('Add at least one item');
     for (final l in complete) {
+      final it = store.item(l.itemId!);
+      if (it != null && !it.trackStock) {
+        throw ArgumentError('${it.name} is not kept in stock. Switch on "Track stock" for it (Items), then enter the purchase.');
+      }
+    }
+    for (final l in complete) {
       if (l.rate == null) throw ArgumentError('Enter a rate for ${store.item(l.itemId!)?.name}');
     }
     final result = preview(d)!;

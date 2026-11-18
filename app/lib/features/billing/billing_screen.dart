@@ -718,8 +718,10 @@ class _BillingScreenState extends State<BillingScreen> {
                 name: i.name,
                 price: price == null ? 'Set price' : '${inr(price)}/${i.stockUnit}',
                 noPrice: price == null,
-                stock: onHand <= zero ? 'Out of stock' : '${qtyText(onHand)} ${i.stockUnit} in stock',
-                outOfStock: onHand <= zero,
+                stock: !store.tracksStock(i.id)
+                    ? ''
+                    : (onHand <= zero ? 'Out of stock' : '${qtyText(onHand)} ${i.stockUnit} in stock'),
+                outOfStock: store.tracksStock(i.id) && onHand <= zero,
                 inBill: inBill == null ? null : qtyText(inBill),
                 onTap: () async {
                   // No price yet → set it right here instead of sending the user away.

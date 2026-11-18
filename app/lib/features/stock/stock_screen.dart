@@ -49,7 +49,7 @@ class _StockScreenState extends State<StockScreen> {
     final store = AppScope.of(context);
     final t = Theme.of(context);
     final inv = store.inventory;
-    final items = store.activeItems;
+    final items = store.stockItems;
     var totalValue = zero;
     var expired = 0, soon = 0;
     for (final i in items) {

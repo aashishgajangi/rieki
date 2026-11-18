@@ -27,8 +27,6 @@ const moduleInfo = {
     Module.billing,
     'Billing',
     'GST bills, payments, returns, printing and discounts',
-    // Until bills can sell items that are not stocked (Phase 1 step 6).
-    needs: {Module.stock},
   ),
   Module.stock: ModuleInfo(Module.stock, 'Stock', 'Purchases, suppliers, batches, expiry, counts and stock reports'),
   Module.making: ModuleInfo(
@@ -113,16 +111,17 @@ Set<Module>? modulesFromText(String? s) {
 
 String modulesToText(Set<Module> on) => [for (final m in Module.values) if (on.contains(m)) m.name].join(',');
 
-/// Onboarding answers → modules (master plan §4.4). Billing and Stock are
-/// always on for now (Billing needs Stock until non-stock items).
+/// Onboarding answers → modules (master plan §4.4). Billing is always on;
+/// without Stock, bills move no stock (docs R11a).
 Set<Module> modulesFromAnswers({
   required IndustryPack pack,
   required bool makes,
+  bool stock = true,
   required bool profit,
   required bool labels,
   required bool credit,
 }) {
-  var on = {Module.billing, Module.stock};
+  var on = {Module.billing, if (stock) Module.stock};
   if (profit) on = switchOn(on, Module.costing);
   if (makes) on = switchOn(on, Module.making);
   if (labels && pack.foodLabels) on = switchOn(on, Module.labels);

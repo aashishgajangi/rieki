@@ -32,11 +32,15 @@ class FeaturesScreen extends StatelessWidget {
     Future<void> toggle(Module m, bool value) async {
       if (value) {
         final added = switchOn(on, m).difference({...on, m});
-        if (added.isNotEmpty) {
+        final stockBack = switchOn(on, m).contains(Module.stock) && !on.contains(Module.stock) && store.movements.isNotEmpty;
+        if (added.isNotEmpty || stockBack) {
           final ok = await _confirm(
             context,
             'Switch on ${moduleInfo[m]!.name}?',
-            '${moduleInfo[m]!.name} needs ${names(added)}, so ${added.length == 1 ? 'it is' : 'they are'} switched on too.',
+            [
+              if (added.isNotEmpty) '${moduleInfo[m]!.name} needs ${names(added)}, so ${added.length == 1 ? 'it is' : 'they are'} switched on too.',
+              if (stockBack) 'Bills made while Stock was off did not change stock — count your shelf (Stock → Stock count) so it is right again.',
+            ].join('\n\n'),
             'Switch on',
           );
           if (ok != true) return;
@@ -54,6 +58,7 @@ class FeaturesScreen extends StatelessWidget {
         context,
         'Hide ${moduleInfo[m]!.name}?',
         '${also.isEmpty ? '' : '${names(also)} ${also.length == 1 ? 'needs' : 'need'} it, so ${also.length == 1 ? 'it is' : 'they are'} hidden too. '}'
+            '${m == Module.stock ? 'Bills will no longer change stock. ' : ''}'
             'Nothing is deleted — switch it on again any time and everything is still there.',
         'Hide',
       );
