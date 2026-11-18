@@ -28,4 +28,21 @@ void main() {
     expect(modulesFromText('billing, teleport'), {Module.billing});
     expect(modulesFromText(null), isNull);
   });
+
+  test('onboarding answers → modules', () {
+    expect(
+      modulesFromAnswers(pack: resellerPack, makes: false, profit: false, labels: false, credit: false),
+      {Module.billing, Module.stock},
+    );
+    // Making brings Costing even if the owner said no to profit.
+    expect(
+      modulesFromAnswers(pack: foodPack, makes: true, profit: false, labels: true, credit: true),
+      Module.values.toSet(),
+    );
+    // No food labels outside food packs.
+    expect(
+      modulesFromAnswers(pack: electronicsPack, makes: true, profit: true, labels: true, credit: false),
+      {Module.billing, Module.stock, Module.making, Module.costing},
+    );
+  });
 }

@@ -9,7 +9,8 @@ import '../../data/business_kind.dart';
 import '../settings/devices_screen.dart' show joinBusiness;
 import '../../data/store.dart';
 
-/// First-launch wizard: business type → industry → GST → start.
+/// First-launch wizard: business type → industry → what you need → GST →
+/// start. "What you need" picks the modules (master plan §4.4).
 class SetupWizard extends StatefulWidget {
   const SetupWizard({super.key});
   @override
@@ -31,6 +32,16 @@ class _SetupWizardState extends State<SetupWizard> {
   SoldAs soldAs = SoldAs.packed;
   final fssai = TextEditingController();
 
+  // What you need (plain questions → modules).
+  bool wantProfit = true, wantLabels = true, wantCredit = true;
+  Set<Module> get _modules => modulesFromAnswers(
+    pack: pack,
+    makes: type != BusinessType.reseller && pack.production,
+    profit: wantProfit,
+    labels: wantLabels,
+    credit: wantCredit,
+  );
+
   @override
   void dispose() {
     name.dispose();
@@ -42,7 +53,7 @@ class _SetupWizardState extends State<SetupWizard> {
   bool get _canNext => switch (step) {
     0 => name.text.trim().isNotEmpty,
     1 => !pack.foodLabels || (diet != null && (fssai.text.trim().isEmpty || cleanFssai(fssai.text) != null)),
-    2 => scheme == GstScheme.unregistered || gstin.text.trim().isEmpty || gstinError == null,
+    3 => scheme == GstScheme.unregistered || gstin.text.trim().isEmpty || gstinError == null,
     _ => true,
   };
 
@@ -71,6 +82,7 @@ class _SetupWizardState extends State<SetupWizard> {
         diet: Value(pack.foodLabels ? diet : null),
         soldAs: Value(soldAs),
         fssaiNo: Value(pack.foodLabels ? (cleanFssai(fssai.text) ?? '') : ''),
+        modules: Value(modulesToText(_modules)),
       ),
     );
   }
@@ -78,8 +90,8 @@ class _SetupWizardState extends State<SetupWizard> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    final steps = [_businessStep, _industryStep, _gstStep, _startStep];
-    final titles = ['Your business', 'Industry', 'GST', 'Get started'];
+    final steps = [_businessStep, _industryStep, _needsStep, _gstStep, _startStep];
+    final titles = ['Your business', 'Industry', 'You need', 'GST', 'Start'];
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -102,7 +114,7 @@ class _SetupWizardState extends State<SetupWizard> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Four quick questions so Rieki fits your business. You can change these later.',
+                    'A few quick questions so Rieki shows only what you use. You can change these later.',
                     style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
                   ),
                   if (step == 0)
@@ -335,6 +347,36 @@ class _SetupWizardState extends State<SetupWizard> {
     );
   }
 
+  Widget _needsStep() {
+    final t = Theme.of(context);
+    Widget ask(String q, String detail, bool value, ValueChanged<bool> on) => SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(q, style: t.textTheme.titleSmall),
+      subtitle: Text(detail),
+      value: value,
+      onChanged: (v) => setState(() => on(v)),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Rieki shows only what you need. Bills and stock are always there.', style: t.textTheme.bodyMedium),
+        const SizedBox(height: 8),
+        ask('Do you want to know your real profit?', 'Cost of every item from your purchase bills, margins and price suggestions', wantProfit,
+            (v) => wantProfit = v),
+        if (pack.foodLabels)
+          ask('Do you print packing labels?', 'FSSAI labels with price, dates and barcode', wantLabels, (v) => wantLabels = v),
+        ask('Do customers or suppliers pay later (udhaar)?', 'Track who owes you and whom you owe', wantCredit, (v) => wantCredit = v),
+        if (type != BusinessType.reseller && pack.production) ...[
+          const SizedBox(height: 4),
+          Text(
+            'You make products, so ${pack.formulaTerm.toLowerCase()}s and production ${pack.runTerm.toLowerCase()}es are on${wantProfit ? '' : ' (they need costing, so that stays on too)'}.',
+            style: t.textTheme.bodySmall,
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _gstStep() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -393,6 +435,13 @@ class _SetupWizardState extends State<SetupWizard> {
   Widget _startStep() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      Text('Your Rieki is ready', style: Theme.of(context).textTheme.titleSmall),
+      const SizedBox(height: 4),
+      Text(
+        '${[for (final m in Module.values) if (_modules.contains(m)) moduleInfo[m]!.name].join(' · ')}\n'
+        'Add more any time: Settings → Features.',
+      ),
+      const SizedBox(height: 16),
       if (pack.id == 'food') ...[
         _choice(
           false,

@@ -92,6 +92,7 @@ void main() {
     await settle(t);
     await tapText(t, 'Continue');
     await tapText(t, 'Continue');
+    await tapText(t, 'Continue');
     await tapText(t, 'Explore with a sample bakery first');
     await tapText(t, 'Start using Rieki');
     await settle(t, 2500);

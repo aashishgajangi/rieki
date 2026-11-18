@@ -163,10 +163,16 @@ void main() {
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue')).onPressed, isNull);
     await tester.tap(find.text('Pure veg'));
     await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await tester.pump(const Duration(milliseconds: 400));
+    // What you need: plain questions, all yes by default.
+    expect(find.text('Do you want to know your real profit?'), findsOneWidget);
+    expect(find.text('Do you print packing labels?'), findsOneWidget);
     for (var i = 0; i < 2; i++) {
       await tester.tap(find.text('Continue'));
       await tester.pump(const Duration(milliseconds: 400));
     }
+    expect(find.text('Your Rieki is ready'), findsOneWidget);
     expect(find.text('Start empty (recommended)'), findsOneWidget);
     await tester.tap(find.text('Explore with a sample bakery first'));
     await tester.pump();
@@ -177,6 +183,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Namaste, Sai Bakers'), findsOneWidget);
     expect(store.business!.diet, Diet.veg);
+    expect(store.business!.modules, 'billing,stock,making,costing,labels,credit');
 
     await tester.tap(find.descendant(of: find.byType(NavigationRail), matching: find.text('Recipes')));
     await tester.pump(const Duration(milliseconds: 400));

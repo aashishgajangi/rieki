@@ -114,8 +114,8 @@ void main() {
     await settle(t);
     await tapText(t, 'Continue');
     await tapText(t, 'Pure veg'); // food: veg / non-veg is asked
-    for (var i = 0; i < 2; i++) {
-      await tapText(t, 'Continue');
+    for (var i = 0; i < 3; i++) {
+      await tapText(t, 'Continue'); // industry, what you need, GST
     }
     expect(find.text('Start empty (recommended)'), findsOneWidget);
     await tapText(t, 'Explore with a sample bakery first');

@@ -112,3 +112,20 @@ Set<Module>? modulesFromText(String? s) {
 }
 
 String modulesToText(Set<Module> on) => [for (final m in Module.values) if (on.contains(m)) m.name].join(',');
+
+/// Onboarding answers → modules (master plan §4.4). Billing and Stock are
+/// always on for now (Billing needs Stock until non-stock items).
+Set<Module> modulesFromAnswers({
+  required IndustryPack pack,
+  required bool makes,
+  required bool profit,
+  required bool labels,
+  required bool credit,
+}) {
+  var on = {Module.billing, Module.stock};
+  if (profit) on = switchOn(on, Module.costing);
+  if (makes) on = switchOn(on, Module.making);
+  if (labels && pack.foodLabels) on = switchOn(on, Module.labels);
+  if (credit) on = switchOn(on, Module.credit);
+  return on;
+}
