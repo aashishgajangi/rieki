@@ -81,7 +81,7 @@ Files in this folder: `icon-512.png`, `feature-graphic.png` (1024×500),
 | Health apps | My app does not have health features |
 | Financial features | **My app doesn't provide any financial features** (it is bookkeeping/billing for the owner's own business: no loans, banking, payments, investing or crypto) |
 | Government app | No |
-| Data safety → collects or shares user data? | **No** (nothing leaves the device; the release app has no internet permission) |
+| Data safety → collects or shares user data? | **No** (nothing leaves the business's own devices; the network permission is used only for Wi-Fi sync between them) |
 | Data safety → security practices | Not applicable (no data collected) |
 | Advertising ID | No, the app does not use an advertising ID |
 

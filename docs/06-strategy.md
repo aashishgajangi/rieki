@@ -12,9 +12,10 @@ This is Rieki's main promise, for every business that does not want its
 recipes, costs, margins and supplier prices on someone else's server. It must
 stay *provably* true, so it is enforced in the build, not just promised:
 
-- The Android release app has **no internet permission** (removed in
-  `android/app/src/release/AndroidManifest.xml`). Anyone can check this in the
-  phone's app info. Its only permission is the camera (scanning, bill photos).
+- The Android release app declares the network permission **only for Wi-Fi
+  sync** between the business's own devices (`android/app/src/release/AndroidManifest.xml`);
+  `app/lib/sync/lan.dart` refuses anything but local addresses (no DNS, no
+  proxy, no public IPs). Other permission: the camera (scanning, bill photos).
 - Google's usage-statistics sender that ML Kit bundles is **disabled** (its
   backend removed in the main manifest). Text reading and barcode scanning
   run fully on the device with bundled models; nothing is downloaded.

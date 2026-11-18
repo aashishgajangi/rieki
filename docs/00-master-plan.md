@@ -166,7 +166,7 @@ Status: ✅ done · 🔨 doing · ⏳ next · ○ later
 4. ✅ Fix fault 3 — merged row changes go under the last uid, with `also` = earlier uids.
 5. ✅ Sync stress test (`test/sync_stress_test.dart`, main + 2 helpers, 2 seeds): random bills/returns/counts/edits on 2–3 devices with dropped replies at every step; invariants after each round.
 6. ⏳ Stock Proof screen: tap any closing stock → every movement behind it.
-7. ⏳ Fix privacy-page line "does not even have permission to use the internet" and the Data safety note in `branding/play/LISTING.md` (release has INTERNET for LAN sync). Show wording to the owner first.
+7. ✅ Privacy page + Play Data safety note + 06-strategy now say the network is used only for Wi-Fi sync between own devices (owner approved 2026-11-18). Website not deployed yet — goes with the release.
 8. Release 1.1.5 (Play only after "yes, push it").
 
 ### Phase 1 — Modules and onboarding
