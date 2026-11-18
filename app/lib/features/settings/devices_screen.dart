@@ -397,21 +397,36 @@ class _HelperPanel extends StatelessWidget {
         const SizedBox(height: 10),
         TextButton.icon(
           onPressed: () async {
-            final ok = await showDialog<bool>(
+            // Entries not yet on the main device never reach it after this.
+            final waiting = (await sync.store().sync.pending()).length;
+            if (!context.mounted) return;
+            final choice = await showDialog<String>(
               context: context,
               builder: (c) => AlertDialog(
                 title: const Text('Stop syncing?'),
-                content: const Text(
-                  'This device keeps its copy of the book and works on its own. Anything not yet synced stays only '
-                  'here. You can pair it again later.',
+                content: Text(
+                  waiting == 0
+                      ? 'Everything here has reached the main device. This device keeps its copy of the book and '
+                            'works on its own. You can pair it again later.'
+                      : '$waiting ${waiting == 1 ? 'entry has' : 'entries have'} not reached the main device yet '
+                            '(bills, counts or changes made here). If you stop now, they will never reach the main '
+                            'book. Sync first, then stop.',
                 ),
                 actions: [
-                  TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-                  FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Stop syncing')),
+                  TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+                  if (waiting > 0) ...[
+                    TextButton(
+                      onPressed: () => Navigator.pop(c, 'leave'),
+                      child: Text('Stop anyway', style: TextStyle(color: Theme.of(c).colorScheme.error)),
+                    ),
+                    FilledButton(onPressed: () => Navigator.pop(c, 'sync'), child: const Text('Sync first')),
+                  ] else
+                    FilledButton(onPressed: () => Navigator.pop(c, 'leave'), child: const Text('Stop syncing')),
                 ],
               ),
             );
-            if (ok == true) await sync.leave();
+            if (choice == 'sync') await run(sync.syncNow, 'Synced. Now you can stop syncing safely.');
+            if (choice == 'leave') await sync.leave();
           },
           icon: const Icon(Icons.link_off),
           label: const Text('Stop syncing on this device'),

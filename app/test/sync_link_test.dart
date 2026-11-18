@@ -160,6 +160,22 @@ void main() {
     expect(phone.store.inventory.onHand('$ladoo'), di(47));
     expect(pc.store.inventory.onHand('$ladoo'), di(47));
 
+    // A helper with a newer Rieki than the main is told to update the main.
+    final phoneKey = (await (phone.db.select(phone.db.pairedDevices)
+              ..where((d) => d.deviceId.equals(phone.store.device!.deviceId)))
+            .getSingle())
+        .key;
+    await expectLater(
+      SyncClient.call(
+        '127.0.0.1:${pc.ctl.server.port}',
+        '/sync',
+        deviceId: phone.store.device!.deviceId,
+        key: phoneKey,
+        body: {'proto': syncProtocol + 1, 'outbox': []},
+      ),
+      throwsA(isA<SyncLinkError>().having((e) => '$e', 'message', contains('Update Rieki on the main device'))),
+    );
+
     // PC bills too; the phone sees it after the next sync.
     await pc.store.salesSvc.post(cashBill(ladoo, 2));
     await phone.ctl.syncNow();

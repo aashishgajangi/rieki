@@ -16,6 +16,11 @@ import 'seal.dart';
 /// the one-time pairing secret from the QR code while pairing, then each
 /// device's own key. The main device serves; helpers ask.
 const syncPort = 47321;
+
+/// What a sync message may contain (raise when entries gain meaning an
+/// older main would misread). 2 = 1.1.5: entry times (`_at`), merged row
+/// changes (`also`). A main refuses a helper newer than itself.
+const syncProtocol = 2;
 const discoveryPort = 47322;
 
 class SyncLinkError implements Exception {
@@ -236,6 +241,9 @@ class SyncServer {
     }
     switch (path) {
       case '/sync' || '/handover':
+        if ((msg['proto'] as int? ?? 1) > syncProtocol) {
+          return {'busy': 'This device has a newer Rieki than the main device. Update Rieki on the main device, then sync again.'};
+        }
         if (!s.pro.isPro) {
           return {'busy': 'Rieki Pro has ended on the main device, so devices don\'t sync now. Each device keeps its data; renew Pro to sync again.'};
         }
@@ -394,6 +402,7 @@ class SyncClient {
       deviceId: deviceId,
       key: key,
       body: {
+        'proto': syncProtocol,
         'outbox': [
           for (final o in outbox)
             {'id': o.id, 'uid': o.uid, 'at': o.createdAt.toIso8601String(), 'kind': o.kind, 'payload': o.payload, 'docNo': o.docNo},

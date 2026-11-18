@@ -251,9 +251,12 @@ happened at t, its movements on an item with a count after t are balanced by
 an adjustment at that count's time. Limitation: device clocks must roughly
 agree (phones and PCs use network time).
 
-Also from code reading (not run): outbox deleted on "Leave" without warning;
-edits during a hand-over; no protocol version; false "changed while
-syncing" after main already applied entries.
+Also from code reading: ✅ "Stop syncing" now counts unsynced entries and offers
+"Sync first"; ✅ sync protocol version (`syncProtocol` = 2 in link.dart; a main
+refuses a newer helper with "update the main device"). Still open: edits
+during a hand-over; false "changed while syncing" after main already applied
+entries (harmless now: a resend is safe). Release note for 1.1.5: update the
+main device first (a 1.1.4 main does not know merged row changes).
 
 ## 7. Working rules for the next sessions
 
