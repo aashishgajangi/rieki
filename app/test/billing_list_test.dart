@@ -92,13 +92,14 @@ void main() {
     await flush();
     expect(find.textContaining('in stock'), findsWidgets);
     expect(find.text('Record batch'), findsOneWidget); // bread has a recipe
-    await tester.tap(find.text('Add stock'));
+    expect(find.text('Add purchase'), findsNothing); // made here, not bought
+    await tester.tap(find.text('Count stock'));
     await flush();
     await tester.enterText(find.byType(TextField).last, '5');
     await tester.tap(find.text('Save stock'));
     await flush(10);
     expect(store.inventory.onHand('${bread.id}'), di(5));
-    expect(find.text('Add stock'), findsNothing);
+    expect(find.text('Count stock'), findsNothing);
     expect(find.textContaining('Save bill'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());

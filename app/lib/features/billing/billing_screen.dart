@@ -12,6 +12,8 @@ import '../../widgets/help_texts.dart';
 import '../../widgets/decimal_field.dart';
 import '../items/set_price_dialog.dart';
 import '../production/production_screen.dart' show RunEditor;
+import '../purchase/purchase_screen.dart' show PurchaseEditor;
+import '../../data/stock_service.dart' show PurchaseDraft;
 import 'customers_screen.dart' show CustomerEditor;
 import 'invoice_pdf.dart';
 import 'sales_list.dart';
@@ -209,7 +211,8 @@ class _BillingScreenState extends State<BillingScreen> {
   /// Short-stock message with the ways out, right where the problem is.
   Widget _shortStock(RiekiStore store, String message) {
     final id = _short;
-    final f = id == null ? null : store.formulaForItem(id);
+    final f = id == null || !store.uses(Module.making) ? null : store.formulaForItem(id);
+    final item = id == null ? null : store.item(id);
     return Card(
       color: Theme.of(context).colorScheme.errorContainer,
       margin: const EdgeInsets.only(top: 8),
@@ -233,10 +236,25 @@ class _BillingScreenState extends State<BillingScreen> {
                       icon: const Icon(Icons.precision_manufacturing_outlined),
                       label: const Text('Record batch'),
                     ),
+                  if (item != null && item.kind != ItemKind.manufactured)
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          fullscreenDialog: true,
+                          builder: (_) => PurchaseEditor(
+                            initial: PurchaseDraft()
+                              ..lines.first.itemId = item.id
+                              ..lines.first.unit = item.stockUnit,
+                          ),
+                        ),
+                      ),
+                      icon: const Icon(Icons.receipt_long_outlined),
+                      label: const Text('Add purchase'),
+                    ),
                   OutlinedButton.icon(
                     onPressed: () => _addStock(store, id),
                     icon: const Icon(Icons.inventory_2_outlined),
-                    label: const Text('Add stock'),
+                    label: const Text('Count stock'),
                   ),
                 ],
               ),

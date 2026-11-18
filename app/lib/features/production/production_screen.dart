@@ -6,6 +6,7 @@ import 'package:rieki_core/rieki_core.dart';
 
 import '../../data/db.dart';
 import '../../data/production_service.dart';
+import '../../data/stock_service.dart' show PurchaseDraft;
 import '../../data/store.dart';
 import '../../theme.dart';
 import '../../widgets/capacity_note.dart';
@@ -13,7 +14,9 @@ import '../../widgets/common.dart';
 import '../../widgets/help_texts.dart';
 import '../../widgets/decimal_field.dart';
 import '../recipes/recipe_costing_screen.dart' show explainError;
-import '../stock/stock_screen.dart' show expiryText, expiryColor;
+import '../purchase/purchase_screen.dart' show PurchaseEditor;
+import '../stock/stock_screen.dart' show expiryText, expiryColor, StockDetail;
+import '../../widgets/needs_first.dart';
 
 Color _varColor(Rational v) => v > zero ? RiekiColors.loss : RiekiColors.profit;
 
@@ -305,7 +308,8 @@ class _RunEditorState extends State<RunEditor> {
             const SizedBox(height: 12),
             CapacityNote(formula: store.formulas.firstWhere((x) => x.id == d.formulaId)),
             const SizedBox(height: 12),
-            if (previewError != null) Banner2(previewError),
+            if (_needs(store, d) case final needs when !needs.ready) needs
+            else if (previewError != null) Banner2(previewError),
             _ingredients(store, d, exec),
             const SizedBox(height: 12),
             _output(store, d, exec),
@@ -315,6 +319,42 @@ class _RunEditorState extends State<RunEditor> {
         ],
       ),
     );
+  }
+
+  /// Complete this first: every ingredient in stock (or made now from its
+  /// own recipe), with a direct fix for each one that is short.
+  NeedsFirst _needs(RiekiStore store, RunDraft d) {
+    final f = store.formulas.firstWhere((x) => x.id == d.formulaId);
+    final lines = store.linesOf(f.id);
+    FormulaCost? planned;
+    try {
+      planned = store.production.plan(f, d.batches);
+    } catch (_) {}
+    void open(Widget w) => Navigator.of(context)
+        .push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => w))
+        .then((_) => mounted ? setState(() {}) : null);
+    final needs = [Need('${store.pack.formulaTerm} has ${store.pack.inputTerm}', lines.isNotEmpty)];
+    for (var i = 0; i < lines.length; i++) {
+      final item = store.item(lines[i].itemId);
+      if (item == null) continue;
+      final conv = store.converter(item.id);
+      final unit = Units.parse(lines[i].unit);
+      final plannedQ = planned == null ? null : conv.fromStock(planned.lines[i].issuedStockQty, unit);
+      final stockQ = conv.fromStock(store.inventory.onHand('${item.id}'), unit);
+      final need = d.actual[i] ?? plannedQ ?? zero;
+      final ok = need <= stockQ || (store.formulaForItem(item.id) != null && d.makeSubRecipes);
+      needs.add(
+        Need(
+          ok ? '${item.name} in stock' : '${item.name}: need ${qtyText(need)} ${lines[i].unit}, stock ${qtyText(stockQ)}',
+          ok,
+          [
+            ('Add purchase', () => open(PurchaseEditor(initial: PurchaseDraft()..lines.first.itemId = item.id..lines.first.unit = item.stockUnit))),
+            ('Count stock', () => open(StockDetail(itemId: item.id))),
+          ],
+        ),
+      );
+    }
+    return NeedsFirst(needs: needs);
   }
 
   Widget _header(RiekiStore store, RunDraft d) {

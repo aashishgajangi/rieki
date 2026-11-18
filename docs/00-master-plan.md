@@ -173,7 +173,7 @@ Status: ✅ done · 🔨 doing · ⏳ next · ○ later
 1. Food cleanup (rule 5): general "regulated label" capability with FSSAI rules as food-pack data; general licence-number check; screen words from packs; ask state at setup; labels per-business setting.
 2. ✅ Module registry (`rieki_core/lib/src/modules.dart`: needs, switch on/off with dependents, defaults per pack) + `businesses.modules` (schema v27; null = pack defaults, so old books keep everything) + menu, Home steps/tiles/actions, label buttons, credit bills follow modules; Settings → Features. For now Billing needs Stock (until non-stock items, step 6); Labels only for food packs (until step 1).
 3. ✅ Onboarding step "What you need" (profit? packing labels? udhaar?) → `modulesFromAnswers` in core; last step shows "Your Rieki is ready: …". Existing books keep every module (null = defaults).
-4. "Complete this first" checks on billing, purchase, production.
+4. ✅ "Complete this first" (`widgets/needs_first.dart`): batch screen lists each short ingredient with [Add purchase] [Count stock], Record locked until ready, draft kept. Billing short stock: [Record batch] (only with Making) [Add purchase] (bought items) [Count stock]. Purchase needs nothing first. Use NeedsFirst for any new task screen.
 5. Human-error protection pass on main screens.
 6. Billing-only preset (non-stock items) and Stock preset.
 7. Licence v2 (plan, device and location limits, offline) — keeps old licences valid.
