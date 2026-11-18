@@ -266,6 +266,37 @@ String movementLabel(MovementType t) => switch (t) {
   MovementType.opening => 'Opening stock',
 };
 
+/// The document a movement came from, in words ('' when none).
+String movementDoc(RiekiStore store, String? ref) {
+  if (ref == null || ref.isEmpty) return '';
+  var r = ref;
+  var tail = '';
+  for (final (suffix, words) in [('-R', ' (reversed)'), ('-E', ' (edited)'), ('-X', ' (changed)')]) {
+    if (r.endsWith(suffix)) {
+      r = r.substring(0, r.length - suffix.length);
+      tail = words;
+      break;
+    }
+  }
+  final String doc;
+  if (r.startsWith('SL:')) {
+    doc = 'Bill ${r.substring(3)}';
+  } else if (r.startsWith('CN:')) {
+    doc = 'Return ${r.substring(3)}';
+  } else if (r.startsWith('DN:')) {
+    doc = 'Return to supplier ${r.substring(3)}';
+  } else if (r.startsWith('PB')) {
+    final b = store.purchaseBills.where((b) => '${b.id}' == r.substring(2)).firstOrNull;
+    doc = b == null || b.billNo.isEmpty ? 'Purchase' : 'Purchase bill ${b.billNo}';
+  } else if (r.startsWith('PR:')) {
+    final no = store.lot(r.substring(3))?.batchNo ?? '';
+    doc = no.isEmpty ? 'Batch' : 'Batch $no';
+  } else {
+    doc = switch (r) { 'COUNT' => 'Stock count', 'WASTE' => 'Write-off', 'OPEN' => 'Opening stock', _ => '' };
+  }
+  return doc.isEmpty ? '' : '$doc$tail';
+}
+
 /// One item: batches, history, count, write-off.
 class StockDetail extends StatelessWidget {
   final int itemId;
@@ -280,7 +311,11 @@ class StockDetail extends StatelessWidget {
     final inv = store.inventory;
     final lots = inv.lotsOf(id).where((l) => l.remainingQty > zero).toList()
       ..sort((a, b) => (a.expiry ?? DateTime(9999)).compareTo(b.expiry ?? DateTime(9999)));
-    final history = store.movements.where((m) => m.itemId == itemId).toList().reversed.toList();
+    final ordered = store.movements.where((m) => m.itemId == itemId).toList()..sort((a, b) => a.id.compareTo(b.id));
+    final proof = stockProof(ordered.map((m) => m.qty));
+    final balance = {for (var i = 0; i < ordered.length; i++) ordered[i].id: proof.after[i]};
+    final history = ordered.reversed.toList();
+    final proven = proof.closing == inv.onHand(id);
     final planning = store.purchasedUnitCost(id);
 
     return Scaffold(
@@ -381,7 +416,44 @@ class StockDetail extends StatelessWidget {
               },
             ),
           const SizedBox(height: 16),
-          Text('History', style: t.textTheme.titleSmall),
+          Text('Stock proof', style: t.textTheme.titleSmall),
+          const SizedBox(height: 6),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'In +${qtyText(proof.inQty)}  −  Out ${qtyText(proof.outQty)}  =  ${qtyText(proof.closing)} ${item.stockUnit}',
+                    style: t.textTheme.titleMedium?.merge(tabular),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Icon(
+                        proven ? Icons.verified_outlined : Icons.error_outline,
+                        size: 18,
+                        color: proven ? RiekiColors.profit : t.colorScheme.error,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          proven
+                              ? 'Matches the stock shown above. Every entry is listed below.'
+                              : 'Does not match the stock shown above (${qtyText(inv.onHand(id))}). Please report this.',
+                          style: t.textTheme.bodySmall?.copyWith(color: proven ? null : t.colorScheme.error),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text('Every entry (newest first)', style: t.textTheme.titleSmall),
           const SizedBox(height: 6),
           for (final m in history)
             ListTile(
@@ -396,13 +468,16 @@ class StockDetail extends StatelessWidget {
                 '${movementLabel(m.type)}${m.note.isNotEmpty ? ' — ${m.note}' : ''}'
                 '${m.estimated ? ' (estimated cost)' : ''}',
               ),
-              subtitle: Text(fmtDate(m.at)),
+              subtitle: Text([fmtDate(m.at), movementDoc(store, m.ref)].where((x) => x.isNotEmpty).join(' · ')),
               trailing: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text('${m.qty > zero ? '+' : ''}${qtyText(m.qty)} ${item.stockUnit}', style: tabular),
-                  Text(inr(m.value), style: t.textTheme.bodySmall?.merge(tabular)),
+                  Text(
+                    'stock ${qtyText(balance[m.id]!)}',
+                    style: t.textTheme.bodySmall?.merge(tabular).copyWith(fontWeight: FontWeight.w600),
+                  ),
                 ],
               ),
             ),

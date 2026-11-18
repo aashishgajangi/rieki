@@ -512,6 +512,14 @@ start ≤ date < end:
   Closing stock sheet) and "Stock movements" (every movement, oldest first,
   with its source document).
 
+## R23a. Stock proof (one item)
+
+Tap an item in Stock: every movement behind its stock, oldest at the
+bottom, each with its document (bill, purchase, batch, return, count,
+write-off, opening) and the **balance after it**. On top: In (all + rows) −
+Out (all − rows) = closing. Closing must equal the ledger's on-hand; if it
+ever does not, the screen says so in red (it is a bug — report it).
+
 ## R9a. Bill discount (sales)
 
 - The cashier gives a discount on the whole bill: **₹ flat** or **% of the

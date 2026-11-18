@@ -165,7 +165,7 @@ Status: ✅ done · 🔨 doing · ⏳ next · ○ later
 3. ✅ Fix fault 2 — ids kept per entry in `sync_log.ids` and reloaded on resend (no generation needed).
 4. ✅ Fix fault 3 — merged row changes go under the last uid, with `also` = earlier uids.
 5. ✅ Sync stress test (`test/sync_stress_test.dart`, main + 2 helpers, 2 seeds): random bills/returns/counts/edits on 2–3 devices with dropped replies at every step; invariants after each round.
-6. ⏳ Stock Proof screen: tap any closing stock → every movement behind it.
+6. ✅ Stock Proof (R23a): item screen shows In − Out = closing with a ✓ check, every entry with its document and the balance after it.
 7. ✅ Privacy page + Play Data safety note + 06-strategy now say the network is used only for Wi-Fi sync between own devices (owner approved 2026-11-18). Website not deployed yet — goes with the release.
 8. Release 1.1.5 (Play only after "yes, push it").
 

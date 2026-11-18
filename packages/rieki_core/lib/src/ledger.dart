@@ -397,3 +397,28 @@ Rational countAdjustment({
       for (final (q, t) in movements)
         if (t == null || !t.isAfter(countedAt)) q,
     ]);
+
+/// Stock proof for one item (docs R23a): everything in, everything out, and
+/// the balance after each movement. [qtys]: signed quantities in posting
+/// (seq) order. [closing] = [inQty] − [outQty] and must equal on-hand.
+class StockProof {
+  final Rational inQty, outQty;
+  final List<Rational> after;
+  StockProof(this.inQty, this.outQty, this.after);
+  Rational get closing => inQty - outQty;
+}
+
+StockProof stockProof(Iterable<Rational> qtys) {
+  var inQ = zero, outQ = zero, bal = zero;
+  final after = <Rational>[];
+  for (final q in qtys) {
+    if (q >= zero) {
+      inQ += q;
+    } else {
+      outQ -= q;
+    }
+    bal += q;
+    after.add(bal);
+  }
+  return StockProof(inQ, outQ, after);
+}
