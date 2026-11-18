@@ -5,11 +5,12 @@ small businesses (food manufacturing first, then other industries via packs).
 The owner reviews behaviour and numbers, not code — so tests are the contract.
 
 Read `docs/` before changing anything non-trivial:
+- `docs/00-master-plan.md` — direction, architecture, decisions and the live roadmap (start here)
 - `docs/01-product-spec.md` — what we build and for whom
 - `docs/02-core-model.md` — the industry-neutral building blocks
 - `docs/03-costing-rules.md` — exact maths and rounding (source of truth)
 - `docs/04-industry-packs.md` — how industries are configured
-- `docs/05-roadmap.md` — milestones and current status
+- `docs/05-roadmap.md` — history of finished milestones
 
 ## Non-negotiable rules
 

@@ -1,0 +1,256 @@
+# 00 — Master plan (architecture + roadmap)
+
+The one place for direction, architecture and the roadmap. Started
+2026-11-18 with the owner. **Change this file when a decision changes, and
+date it.** `05-roadmap.md` is the history of finished work; new roadmap items
+go here.
+
+Background research (read only when needed):
+- `reports/Mumbai food software market plan.md` — market, pricing, cloud vs offline, marketing
+- `reports/Universal modular product strategy.md` — industries, modules, multi-location GST, architecture gaps
+- `research_notes/…` — the detailed notes behind both reports
+
+Backup taken before this plan: `~/Softwares/rieki-backups/2026-11-18_v1.1.4/`
+(full git history bundle + working tree, keys excluded; MD5SUMS inside; HEAD 1f1e2e5, app 1.1.4+6).
+
+---
+
+## 1. Vision and promise
+
+**Buy → Make → Pack → Sell → Know real profit.** Highly accurate stock and
+cost, simple enough for a shop owner, works fully offline.
+
+Selling point (owner, 2026-11-18): **accuracy**. Rivals show wrong closing
+stock (seen at a 12-shop restaurant POS customer: opening 5, sold 2, closing 9;
+late deductions; 1 billed, 2 deducted). Rieki: *Opening + In − Out = Closing,
+every time, with proof.* Do not name rivals in marketing.
+
+Do **not** advertise accuracy until Phase 0 passes.
+
+## 2. Decisions log
+
+| Date | Decision |
+|---|---|
+| 2026-11-18 | Fully offline operation **plus cloud sync** (later). Cloud work starts only after a separate discussion. |
+| 2026-11-18 | Server direction: PostgreSQL on a **separate** Debian VPS (not the shared one), Docker, `sync.rieki.app` hostname, off-site backups (pgBackRest), no Redis at the start. |
+| 2026-11-18 | Encryption is a late stage, but the design must not block end-to-end encryption (server orders and stores events by id/sequence, never needs to read contents). |
+| 2026-11-18 | **Modular inside, focused outside**: one app, modules switched per business; sell to food makers first, expand by gates. |
+| 2026-11-18 | Modules agreed: always-on base + Billing, Stock, Making, Costing, Labels, Credit; Team and Locations later. Owner can change modules any time in **Settings → Features**. More features can be added as modules later. |
+| 2026-11-18 | UI must feel light: show only what the customer chose. Powerful onboarding and guidance for everyone; protect against human mistakes. |
+| 2026-11-18 | Languages and country taxes: design for them now (Hindi + Marathi first, India tax first); all world languages, taxes and countries later. |
+| 2026-11-18 | Pricing: charge for **scale, not modules** (Free already has every module on one device). Free ₹0 · Pro ₹3,499/yr (₹399/mo) · Business ₹6,999/yr (₹799/mo) · extra location +₹2,499 · extra device +₹999 — all incl. GST. Existing subscribers keep ₹1,999/₹249. **Not yet approved for release** — accountant must confirm GST position first. |
+| still open | Rule 8 wording for cloud; who keeps master stock in cloud (recommended: main device); owner login (recommended: mobile OTP + QR for devices); test data only in cloud until encryption (recommended); e-way bill / IRN portal links (recommended: not now — prepare data, record numbers). |
+
+## 3. Who we sell to (in order, each with a gate)
+
+| Stage | Sell to | Gate to move on (estimates) |
+|---|---|---|
+| 0 | Current users | Phase 0 accuracy tests all pass |
+| 1 | Owner-run sweet & farsan makers (Mumbai/MMR, face to face) | 50 paying; 40% weekly active at day 90 |
+| 2 | + bakery, pickle, masala makers | 150 paying; 70% renewal; support < 8 h/week |
+| 3 | Food repackers → caterers (production) → dairy & beverage | 400 paying; each segment 30 paying in 6 months |
+| 4 | Candles, soap → cosmetics (after compliance review) | 1,000 paying |
+| 5 | Trade pilots: hardware → agri inputs → garments | Each: 10 interviews, 5 prototype users, 3 paid pre-orders, ≥80% workflow already served |
+| 6 | Any small business (optional) | 1,500 paying; support hire; channel payback < 12 months |
+
+Avoid for now: pharmacy, jewellery, dine-in restaurants (tables/KOT), clinics.
+Stop rule: a gate missed two quarters in a row → stop expanding, fix the stage.
+Locations module gate: ≥10 paying customers ask, 5 agree in writing to ₹6,999.
+
+## 4. Architecture
+
+### 4.1 Today (v1.1.4, schema v26)
+
+```
+Screens (Flutter: Android, Windows, Linux)            app/lib/features (36 files)
+   ↓
+Services (sales, stock, production, returns, sync)   app/lib/data
+   ↓
+rieki_core — all maths, exact Rationals, golden tests packages/rieki_core
+   ↓
+SQLite per device (Drift, 33 tables)                 app/lib/data/db.dart
+   ↕
+Wi-Fi sync: one main book + helpers (outbox replay)  app/lib/sync, docs/07
+```
+
+Strong: exact maths, append-only ledger with FIFO/FEFO lots, full offline,
+one codebase, signed offline licences, encrypted LAN sync.
+Weak: sync faults (§6), local ids differ between devices, single location
+everywhere, no users/roles, English only, food logic and words leak into
+shared code (`label.dart`, `india.dart` cleanFssai, screen words, food as the
+fallback pack, state defaults to 27).
+
+### 4.2 Target
+
+```
+Screens — built from a screen registry; each screen belongs to a module
+   ↓  (hidden when the module is off; never deletes data)
+Guides & checks layer — "complete this first", warnings, onboarding
+   ↓
+Services
+   ↓
+rieki_core
+   ├─ engine: money, units, ledger (+ location later), costing, pricing
+   ├─ modules: list, dependencies, entitlements (plan limits)
+   ├─ tax: TaxRegime interface → India GST pack first (country packs later)
+   └─ packs: industry presets = words, units, fields, labels rules, defaults
+   ↓
+SQLite per device — permanent uids on records (later), location columns (later)
+   ↕
+Sync: same outbox events over Wi-Fi now, over cloud later (PostgreSQL relay)
+```
+
+Project rules stay: all maths in core (rule 2), append-only ledger (rule 4),
+no industry code in core (rule 5), privacy rule 8 changes only by owner decision.
+
+### 4.3 Modules
+
+| Module | Contains | Needs |
+|---|---|---|
+| Base (always) | Business, items, customers, tax, backup, settings | — |
+| Billing | Bills, payments, returns, printing, discounts | Base |
+| Stock | Purchases, batches, expiry, counts, stock reports | Base |
+| Making | Recipes, production batches, wastage | Stock, Costing |
+| Costing | Real cost, margins, profit reports, price suggestions | Base (purchase prices) |
+| Labels | Packing labels, barcodes | Base (+ Making for ingredients) |
+| Credit | Customer and supplier dues, reminders | Billing or Stock |
+| Team (later) | Staff PIN, permissions, audit by person | Permanent ids |
+| Locations (later) | Branches/godowns, transfers, per-location stock & numbering | Permanent ids; cloud for different networks |
+
+Rules: a module switches on what it needs; switching off only hides; existing
+books get every module they already use; Free = any modules on 1 device.
+Billing without Stock needs "non-stock items" (sale line that issues no
+stock) — do not build it on negative stock (`ledger.dart` settle is unfinished).
+
+### 4.4 Onboarding and guidance
+
+- Onboarding asks plain questions, not settings: *What do you do? (only bills / buy & sell ready goods / make & sell) · Track stock? · Know real profit? · Print packing labels? · Credit customers?* → "Your Rieki is ready: …". Goal: first real bill or recipe in 5 minutes. Advanced things appear when needed (e.g. second shop → Locations).
+- **Complete this first**: every task shows a checklist of what is missing with a direct fix button (e.g. batch: recipe ✓, ingredient price ✗ [Add price], stock short ✗ [Add purchase] → Start locked). After fixing, return to the same screen with nothing lost. Build on the Home checklist and "?" help.
+- **Human-error protection**, three levels:
+  - Stop (records would be wrong): sell beyond stock, missing GST, duplicate supplier bill, wrong FY date.
+  - Warn (unusual): price below cost, quantity 10× usual, g vs kg slip, expired batch, discount above limit.
+  - Recover: cancel/reverse with reason, history kept, nothing silently deleted.
+  - Few warnings — stop only for wrong data.
+- Test with 5 real owners using it without help; fix where they get stuck.
+
+### 4.5 Languages
+
+- Move every screen string into translation files (Flutter `gen-l10n`, ARB). Help texts (`widgets/help_texts.dart`) included. Pack words become translatable keys.
+- First: English, **Hindi, Marathi**. Then Gujarati. Later: any language.
+- Printed bills/labels: language per document (bill in Marathi, GST terms stay valid).
+- Numbers: Indian grouping for ₹; locale formatting for other countries later.
+- Fonts: bundle Devanagari for PDFs (₹ font already bundled).
+
+### 4.6 Country taxes
+
+- Core gets a `TaxRegime` interface: tax lines per item/date/parties, invoice rules (number length, required fields, words), rounding, return summaries.
+- **India GST** becomes the first regime (CGST+SGST/IGST, composition, HSN, dated rates — rates changed 22 Sep 2025, so rates are data with dates, not code).
+- Country pack = tax regime + currency + number format + invoice rules + accounting export. Later candidates: VAT (UAE/GCC), UK VAT, US sales tax (hardest), Nepal/Sri Lanka. Only when there is demand.
+- Golden tests per regime, owner/accountant-verified.
+
+### 4.7 Sync and cloud (cloud = later, after discussion)
+
+- Keep one main book + outbox (FIFO needs one order). Cloud carries the same sealed events; Wi-Fi stays as fallback; billing never waits for internet.
+- Before cloud: permanent ids, per-entry confirmation (helper deletes only confirmed entries — fixes fault 4), protocol version in messages, send changes not the whole book.
+- Server: PostgreSQL on separate Debian VPS; API stateless in Docker; `business_id` on every row; config in Git; secrets in env; pgBackRest continuous + daily off-site, 7 daily / 4 weekly / 12 monthly; monthly restore test. Growth: 1 VPS (≤1k businesses) → split API/DB → 2+ API + standby (+Redis if needed) → Patroni cluster. Migration: build from Git, restore, replicate, short pause, promote, move DNS, keep old 7 days.
+- Rule 8, website, privacy policy, Play listing + Data safety, in-app notice all change in the same release as cloud.
+
+## 5. Roadmap
+
+Status: ✅ done · 🔨 doing · ⏳ next · ○ later
+
+### Phase 0 — Accuracy and safety (⏳ next, start after chat compaction)
+1. ⏳ Safety net: migration tests from every old schema, ledger checker (opening + in − out = closing per item after random operations, incl. sync).
+2. ⏳ Fix fault 1 (count replay) — see §6.
+3. ⏳ Fix fault 2 (id map lost after a lost reply) — see §6.
+4. ⏳ Fix fault 3 (second edit lost after a lost reply) — see §6.
+5. ⏳ Sync stress test: random bills/returns/counts/edits on 2–3 devices with dropped replies at every step; invariants after each round.
+6. ⏳ Stock Proof screen: tap any closing stock → every movement behind it.
+7. ⏳ Fix privacy-page line "does not even have permission to use the internet" and the Data safety note in `branding/play/LISTING.md` (release has INTERNET for LAN sync). Show wording to the owner first.
+8. Release 1.1.5 (Play only after "yes, push it").
+
+### Phase 1 — Modules and onboarding
+1. Food cleanup (rule 5): general "regulated label" capability with FSSAI rules as food-pack data; general licence-number check; screen words from packs; ask state at setup; labels per-business setting.
+2. Module registry in core + per-business settings + screen registry; Settings → Features.
+3. New onboarding (§4.4); existing books keep all modules they use.
+4. "Complete this first" checks on billing, purchase, production.
+5. Human-error protection pass on main screens.
+6. Billing-only preset (non-stock items) and Stock preset.
+7. Licence v2 (plan, device and location limits, offline) — keeps old licences valid.
+
+### Phase 2 — Counter strength
+Hindi + Marathi (all strings to ARB first), staff PIN + roles + audit log
+(after permanent ids), hold bill, weighing scale + weight barcodes, direct
+Bluetooth ESC/POS printer, CMP-08 report, GST preset check with CA.
+
+### Phase 3 — Maker strength
+Advance orders → production plan, dealer/wholesale price lists,
+quotation/challan, purchase orders, nutrition panel (optional).
+
+### Phase 4 — Permanent ids and cloud (after separate discussion)
+Permanent uids, per-entry confirmation, protocol versions, delta sync;
+then cloud backup → owner phone view → cloud sync; rule 8 + public text changes.
+
+### Phase 5 — Locations
+Location in engine (default location for old rows, never rewrite ledger),
+transfers (dispatch → in transit → receive, shortage), numbering per location
+within 16 chars, per-location prices/reorder/reports. GST: same GSTIN =
+delivery challan; different GSTIN = tax invoice (Rule 28). CA confirms before coding.
+
+### Phase 6 — Next segments and countries
+Presets per §3 gates; country packs per §4.6 on demand.
+
+### Business track (parallel)
+30 owner interviews, 50-shop billing audit, supplier/CA/FoSTaC partners,
+₹25k 90-day budget (ads only after 5 paying), accountant: GST registration +
+who remits GST on Play sales. See the market report §90-day plan.
+
+## 6. Known sync faults (runtime-proven 2026-11-18) and fix design
+
+Probe: two books (main + helper) in one test, real services. All in today's
+Wi-Fi sync (multi-device only); fault 4 only in a delayed/cloud flow.
+
+| # | Case | Correct | Got |
+|---|---|---|---|
+| 1 | Helper counts 90 (book 100), then main sells 5, then sync | 85 | 90 |
+| 2 | Reply lost; helper made Barfi (id 2) earlier, main meanwhile made Peda (id 2); helper bills 1 Barfi; resend | Barfi 9, Peda 10 | Barfi 10, Peda 9 |
+| 3 | Reply lost; helper edits price again (20 → 25); resend | ₹25 | ₹20 |
+| 4 | Helper takes a book made before main applied its bill | bill kept | bill gone from helper |
+
+Causes and fixes (code in `app/lib/data/sync_service.dart`, `stock_service.dart`, `sync/link.dart`):
+
+1. **Count** replays the counted total (`recordCount` sets stock = counted).
+   Fix: the count must apply *as of when it was counted*: adjustment =
+   counted − (main stock as of count time), so later sales stay on top.
+   Movement `at` is the document date (can be backdated), so add a
+   wall-clock `postedAt` to stock movements (schema v27; old rows null →
+   treat as before any count). Helper sends `countedAt`. Calculation helper
+   lives in core. Test both orders (sale before count, sale after count).
+2. **Id map** (`ids` in `replay`) lives only for one call; on resend the
+   already-done entries are skipped, so later entries use raw helper ids.
+   Fix: persist the map on main (new table `sync_id_map(device, gen, table,
+   helperId, mainId)`, written in the same transaction as the entry). Each
+   book main sends carries a random **generation**; the helper stores it
+   (`this_device.bookGen`) and sends it with its outbox; main loads the map
+   for (device, gen). Unmapped ids mean "main's id as of that book" (ids are
+   AUTOINCREMENT, never reused). A row `insert` already in the map becomes an
+   update (no duplicates on resend).
+3. **Merged row changes** in `prepare()` keep the *first* outbox row's uid;
+   main skips it as done. Fix: keep the first row's position (order matters
+   for references) but use the *last* change's uid; with fix 2, a repeated
+   insert becomes an update.
+4. Wi-Fi `/sync` replays then snapshots, so not reachable today. Before cloud:
+   helper deletes only entries main confirmed; the separate path where a
+   problem entry leaves the helper (kept only in main's "Needs attention")
+   must show clearly on the helper too.
+
+Also from code reading (not run): outbox deleted on "Leave" without warning;
+edits during a hand-over; no protocol version; false "changed while
+syncing" after main already applied entries.
+
+## 7. Working rules for the next sessions
+
+- Tests are the contract: `dart test` in core, `flutter test` in app; golden values never changed to pass.
+- After each change: tests → commit → build Linux + APK → install on Pixel (`tool/phone_test.sh`, always `--no-uninstall`) → restart desktop.
+- No Play publish without the owner's "yes, push it". No cloud code before the cloud discussion.
+- Be concise; owner prefers low-usage, step-by-step work.

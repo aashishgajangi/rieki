@@ -1,4 +1,6 @@
-# 05 — Roadmap
+# 05 — Roadmap (history)
+
+Finished work up to v1.1.4. **The live roadmap is in `00-master-plan.md`** (from 2026-11-18).
 
 Status legend: ✅ done · 🔨 in progress · ⏳ next · ○ later
 
