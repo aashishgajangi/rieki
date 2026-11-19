@@ -46,7 +46,7 @@ pw.Barcode? _barcodeFor(String gtin) {
   return pw.Barcode.code128();
 }
 
-/// FSSAI veg (green ●) / non-veg (brown ▲) symbol.
+/// Veg (green ●) / non-veg (brown ▲) symbol (food packs' label rules).
 pw.Widget _mark(FoodMark m, double size) {
   final color = m == FoodMark.veg ? PdfColor.fromHex('#008000') : PdfColor.fromHex('#7B3F00');
   return pw.Container(
@@ -111,7 +111,7 @@ pw.Widget _label(LabelData d, LabelPaper p) {
       title,
       pw.Text(price, style: st()),
       pw.Text(dates, style: st()),
-      if (d.fssaiNo.isNotEmpty) pw.Text('FSSAI ${d.fssaiNo}', style: st()),
+      if (d.licenceNo.isNotEmpty) pw.Text('${d.rules.licence} ${d.licenceNo}', style: st()),
       if (bc != null) ...[
         pw.SizedBox(height: 1),
         pw.BarcodeWidget(barcode: bc, data: d.gtin, height: h * 0.28, width: w * 0.62, textStyle: st(k: 0.8)),
@@ -134,16 +134,16 @@ pw.Widget _label(LabelData d, LabelPaper p) {
       pw.Row(
         crossAxisAlignment: pw.CrossAxisAlignment.end,
         children: [
-          if (d.fssaiNo.isNotEmpty)
+          if (d.licenceNo.isNotEmpty)
             pw.Expanded(
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
                   pw.Text(
-                    'fssai',
+                    d.rules.licence.toLowerCase(),
                     style: pw.TextStyle(fontSize: base * 1.5, fontWeight: pw.FontWeight.bold, fontStyle: pw.FontStyle.italic),
                   ),
-                  pw.Text('Lic. No. ${d.fssaiNo}', style: st()),
+                  pw.Text('Lic. No. ${d.licenceNo}', style: st()),
                 ],
               ),
             )

@@ -482,7 +482,7 @@ class _ItemEditorState extends State<ItemEditor> {
                   controller: hsn,
                   decoration: const InputDecoration(labelText: 'HSN code (optional)'),
                 ),
-                if (pack.foodLabels) ..._labelOptions(store, t),
+                if (pack.foodLabels || store.uses(Module.labels)) ..._labelOptions(store, t),
               ],
             ),
           ),
@@ -491,16 +491,19 @@ class _ItemEditorState extends State<ItemEditor> {
     );
   }
 
-  /// FSSAI mark, packed / loose, barcode number (GTIN).
+  /// Diet mark (food packs), packed / loose, barcode number (GTIN).
   List<Widget> _labelOptions(RiekiStore store, ThemeData t) {
+    final rules = store.pack.labelRules;
     final diet = store.business?.diet;
     final defaultSold = store.business?.soldAs ?? SoldAs.packed;
     const soldLabel = {SoldAs.packed: 'Packed', SoldAs.loose: 'Loose', SoldAs.both: 'Both'};
     return [
       const SizedBox(height: 16),
-      Text('Food label & barcode', style: t.textTheme.titleSmall),
+      Text(rules.dietMark ? 'Food label & barcode' : 'Label & barcode', style: t.textTheme.titleSmall),
       const SizedBox(height: 8),
-      if (diet == Diet.veg)
+      if (!rules.dietMark)
+        const SizedBox.shrink()
+      else if (diet == Diet.veg)
         const Row(children: [FoodMarkIcon(FoodMark.veg), SizedBox(width: 8), Text('Veg (your business is pure veg)')])
       else
         Wrap(
@@ -565,6 +568,8 @@ class _ItemEditorState extends State<ItemEditor> {
 
   /// Packing label: net quantity, MRP, allergens, storage, ingredients.
   List<Widget> _packLabel(RiekiStore store, ThemeData t) {
+    final rules = store.pack.labelRules;
+    if (!_sells && !rules.allergens) return const [];
     final it = widget.item;
     final auto = it == null ? <String>{} : store.labels.allergensOf(it.copyWith(allergens: ''));
     final none = allergens.trim() == 'none';
@@ -617,6 +622,7 @@ class _ItemEditorState extends State<ItemEditor> {
       ),
       const SizedBox(height: 12),
       ],
+      if (rules.allergens) ...[
       Text('Contains (allergens)', style: t.textTheme.bodyMedium),
       const SizedBox(height: 6),
       Wrap(
@@ -638,12 +644,14 @@ class _ItemEditorState extends State<ItemEditor> {
             : 'Set this on ingredients too: products pick it up from their recipes.',
         style: t.textTheme.bodySmall,
       ),
+      ],
       if (_sells) ...[
       const SizedBox(height: 12),
       TextField(
         controller: storage,
         decoration: const InputDecoration(labelText: 'Storage (optional)', hintText: 'Store in a cool, dry place'),
       ),
+      if (rules.ingredients) ...[
       const SizedBox(height: 12),
       TextField(
         controller: ingredientsText,
@@ -656,6 +664,7 @@ class _ItemEditorState extends State<ItemEditor> {
           helperMaxLines: 2,
         ),
       ),
+      ],
       ],
     ];
   }

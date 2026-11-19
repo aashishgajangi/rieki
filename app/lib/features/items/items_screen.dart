@@ -85,7 +85,9 @@ class _ItemsScreenState extends State<ItemsScreen> {
           EmptyState(
             icon: Icons.category_outlined,
             title: 'No items yet',
-            message: 'Add your raw materials first — maida, sugar, oil, packing pouches…',
+            message: store.uses(Module.making)
+                ? 'Add what you buy first — ${store.pack.inputTerm} and packing — then what you make.'
+                : 'Add the goods you sell, with their cost and selling price.',
             action: FilledButton(
               onPressed: () => showEditor(context, const ItemEditor()),
               child: const Text('Add first item'),

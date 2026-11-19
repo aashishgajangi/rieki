@@ -23,7 +23,8 @@ class _SetupWizardState extends State<SetupWizard> {
   BusinessType type = BusinessType.manufacturer;
   IndustryPack pack = foodPack;
   GstScheme scheme = GstScheme.regular;
-  String stateCode = '27';
+  /// Asked, never assumed: it decides CGST+SGST or IGST on every bill.
+  String? stateCode;
   final gstin = TextEditingController();
   String? gstinError;
   bool sample = false;
@@ -54,8 +55,8 @@ class _SetupWizardState extends State<SetupWizard> {
 
   bool get _canNext => switch (step) {
     0 => name.text.trim().isNotEmpty,
-    1 => !pack.foodLabels || (diet != null && (fssai.text.trim().isEmpty || cleanFssai(fssai.text) != null)),
-    3 => scheme == GstScheme.unregistered || gstin.text.trim().isEmpty || gstinError == null,
+    1 => !pack.foodLabels || (diet != null && (fssai.text.trim().isEmpty || cleanLicenceNo(fssai.text, pack.labelRules.licenceDigits) != null)),
+    3 => stateCode != null && (scheme == GstScheme.unregistered || gstin.text.trim().isEmpty || gstinError == null),
     _ => true,
   };
 
@@ -78,12 +79,12 @@ class _SetupWizardState extends State<SetupWizard> {
         name: name.text.trim(),
         type: type,
         gstScheme: scheme,
-        stateCode: stateCode,
+        stateCode: stateCode!,
         gstin: Value(scheme == GstScheme.unregistered || g.isEmpty ? null : g),
         packId: pack.id,
         diet: Value(pack.foodLabels ? diet : null),
         soldAs: Value(soldAs),
-        fssaiNo: Value(pack.foodLabels ? (cleanFssai(fssai.text) ?? '') : ''),
+        fssaiNo: Value(cleanLicenceNo(fssai.text, pack.labelRules.licenceDigits) ?? ''),
         modules: Value(modulesToText(_modules)),
       ),
     );
@@ -332,9 +333,11 @@ class _SetupWizardState extends State<SetupWizard> {
             controller: fssai,
             keyboardType: TextInputType.number,
             decoration: InputDecoration(
-              labelText: 'FSSAI licence / registration no. (optional)',
+              labelText: '${pack.labelRules.licenceName} (optional)',
               helperText: 'Printed on your bills and labels. You can add it later in Settings.',
-              errorText: fssai.text.trim().isEmpty || cleanFssai(fssai.text) != null ? null : 'Should be 14 digits',
+              errorText: fssai.text.trim().isEmpty || cleanLicenceNo(fssai.text, pack.labelRules.licenceDigits) != null
+                  ? null
+                  : 'Should be ${pack.labelRules.licenceDigits} digits',
             ),
             onChanged: (_) => setState(() {}),
           ),
@@ -368,8 +371,12 @@ class _SetupWizardState extends State<SetupWizard> {
               (v) => wantStock = v),
         ask('Do you want to know your real profit?', 'Cost of every item from your purchase bills, margins and price suggestions', wantProfit,
             (v) => wantProfit = v),
-        if (pack.foodLabels)
-          ask('Do you print packing labels?', 'FSSAI labels with price, dates and barcode', wantLabels, (v) => wantLabels = v),
+        ask(
+          'Do you print packing labels?',
+          '${pack.labelRules.licence.isEmpty ? 'Labels' : '${pack.labelRules.licence} labels'} with price, dates and barcode',
+          wantLabels,
+          (v) => wantLabels = v,
+        ),
         ask('Do customers or suppliers pay later (udhaar)?', 'Track who owes you and whom you owe', wantCredit, (v) => wantCredit = v),
         if (_makes) ...[
           const SizedBox(height: 4),
@@ -428,9 +435,11 @@ class _SetupWizardState extends State<SetupWizard> {
         const SizedBox(height: 8),
       ],
       DropdownButtonFormField<String>(
+        key: ValueKey(stateCode), // a GSTIN fills it in
         initialValue: stateCode,
         isExpanded: true,
-        decoration: const InputDecoration(labelText: 'State (decides CGST+SGST or IGST)'),
+        hint: const Text('Choose your state'),
+        decoration: const InputDecoration(labelText: 'Your state (decides CGST+SGST or IGST)'),
         items: [for (final s in gstStates) DropdownMenuItem(value: s.code, child: Text(s.toString()))],
         onChanged: (v) => setState(() => stateCode = v!),
       ),

@@ -6,6 +6,48 @@ enum ItemKind { purchased, manufactured, both }
 
 enum Tracking { none, batch, serial }
 
+/// What a packing label must carry in this industry (docs R25) — pack data,
+/// never code: food gets the FSSAI rules; every other pack the basic
+/// Legal Metrology label (name, net quantity, MRP, maker, date, barcode).
+class LabelRules {
+  /// The licence printed on bills and labels, e.g. "FSSAI"; '' = none.
+  final String licence;
+
+  /// Its full name in Settings, and how many digits it has (0 = none).
+  final String licenceName;
+  final int licenceDigits;
+
+  /// Veg / non-veg mark, ingredients list, allergens ("Contains"), use-by date.
+  final bool dietMark;
+  final bool ingredients;
+  final bool allergens;
+  final bool useBy;
+
+  const LabelRules({
+    this.licence = '',
+    this.licenceName = '',
+    this.licenceDigits = 0,
+    this.dietMark = false,
+    this.ingredients = false,
+    this.allergens = false,
+    this.useBy = false,
+  });
+}
+
+/// Packaged food in India (FSSAI Labelling & Display Regulations).
+const foodLabelRules = LabelRules(
+  licence: 'FSSAI',
+  licenceName: 'FSSAI licence / registration no.',
+  licenceDigits: 14,
+  dietMark: true,
+  ingredients: true,
+  allergens: true,
+  useBy: true,
+);
+
+/// Any other packed goods (Legal Metrology basics only).
+const basicLabelRules = LabelRules();
+
 class IndustryPack {
   final String id;
   final String name;
@@ -36,9 +78,11 @@ class IndustryPack {
   /// each mapped to one shared word. Used when matching bill lines to items.
   final Map<String, String> nameSynonyms;
 
-  /// Food labelling (FSSAI): veg / non-veg mark, FSSAI number on bills,
-  /// packed or loose. Off for industries that don't sell food.
-  final bool foodLabels;
+  /// What packing labels (and bills) must carry — see [LabelRules].
+  final LabelRules labelRules;
+
+  /// Sells food: veg / non-veg mark, licence on bills, packed or loose.
+  bool get foodLabels => labelRules.dietMark;
 
   /// Word in an ingredient name → allergen key (docs R25), to suggest
   /// "Contains: …" until the owner sets it.
@@ -61,7 +105,7 @@ class IndustryPack {
     required this.preferredUnits,
     required this.defaultTracking,
     this.nameSynonyms = const {},
-    this.foodLabels = false,
+    this.labelRules = basicLabelRules,
     this.allergenHints = const {},
   });
 }
@@ -133,7 +177,7 @@ const foodPack = IndustryPack(
   preferredUnits: ['kg', 'g', 'l', 'ml', 'pcs'],
   defaultTracking: Tracking.batch,
   nameSynonyms: indianFoodSynonyms,
-  foodLabels: true,
+  labelRules: foodLabelRules,
   allergenHints: indianAllergenHints,
 );
 
@@ -154,7 +198,7 @@ const resellerPack = IndustryPack(
   preferredUnits: ['pcs', 'kg', 'l', 'dozen'],
   defaultTracking: Tracking.none,
   nameSynonyms: indianFoodSynonyms,
-  foodLabels: true,
+  labelRules: foodLabelRules,
   allergenHints: indianAllergenHints,
 );
 

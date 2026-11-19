@@ -142,13 +142,13 @@ class _LabelScreenState extends State<LabelScreen> {
           )
         else
           Text(
-            '✓ All FSSAI label details are filled in.',
+            '✓ All ${data.rules.licence.isEmpty ? '' : '${data.rules.licence} '}label details are filled in.',
             style: TextStyle(color: RiekiColors.profit, fontWeight: FontWeight.w600),
           ),
         const SizedBox(height: 8),
         Text(
-          'Check the label before printing many. The FSSAI logo is shown as text — '
-          'your printer shop can add the official logo if your packs need it.',
+          'Check the label before printing many.'
+          '${data.rules.licence.isEmpty ? '' : ' The ${data.rules.licence} logo is shown as text — your printer shop can add the official logo if your packs need it.'}',
           style: t.textTheme.bodySmall,
         ),
       ],

@@ -114,9 +114,11 @@ void main() {
     await settle(t);
     await tapText(t, 'Continue');
     await tapText(t, 'Pure veg'); // food: veg / non-veg is asked
-    for (var i = 0; i < 3; i++) {
-      await tapText(t, 'Continue'); // industry, what you need, GST
-    }
+    await tapText(t, 'Continue'); // industry
+    await tapText(t, 'Continue'); // what you need
+    await t.enterText(find.widgetWithText(TextField, 'GSTIN (optional)'), '27AAPFU0939F1ZV'); // sets the state
+    await settle(t);
+    await tapText(t, 'Continue'); // GST
     expect(find.text('Start empty (recommended)'), findsOneWidget);
     await tapText(t, 'Explore with a sample bakery first');
     await tapText(t, 'Start using Rieki');

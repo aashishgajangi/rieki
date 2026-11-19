@@ -212,9 +212,8 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
   Set<Module> get modules => modulesFromText(business?.modules) ?? defaultModules(pack);
   bool uses(Module m) => modules.contains(m) && canUse(m);
 
-  /// Modules this business can switch on. Labels print food (FSSAI) labels
-  /// only, until the general label capability (Phase 1 step 1).
-  bool canUse(Module m) => m != Module.labels || pack.foodLabels;
+  /// Modules this business can switch on (all of them today).
+  bool canUse(Module m) => true;
 
   /// Bills take this item out of stock (docs R11a).
   bool tracksStock(int itemId) => uses(Module.stock) && (item(itemId)?.trackStock ?? true);

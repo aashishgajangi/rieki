@@ -46,10 +46,10 @@ void main() {
       modulesFromAnswers(pack: foodPack, makes: true, profit: false, labels: true, credit: true),
       Module.values.toSet(),
     );
-    // No food labels outside food packs.
+    // Labels for any industry (basic label rules outside food).
     expect(
       modulesFromAnswers(pack: electronicsPack, makes: true, profit: true, labels: true, credit: false),
-      {Module.billing, Module.stock, Module.making, Module.costing},
+      {Module.billing, Module.stock, Module.making, Module.costing, Module.labels},
     );
   });
 }

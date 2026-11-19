@@ -67,7 +67,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final g = gstin.text.trim().toUpperCase();
     final err = g.isEmpty ? null : validateGstin(g);
     final f = fssai.text.trim();
-    final fErr = f.isEmpty || cleanFssai(f) != null ? null : 'Should be 14 digits';
+    final rules = packById(packId).labelRules;
+    final fErr = f.isEmpty || cleanLicenceNo(f, rules.licenceDigits) != null ? null : 'Should be ${rules.licenceDigits} digits';
     if (name.text.trim().isEmpty || err != null || fErr != null) {
       setState(() {
         gstinError = err;
@@ -89,7 +90,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         stateCode: Value(stateCode),
         gstin: Value(scheme == GstScheme.unregistered || g.isEmpty ? null : g),
         packId: Value(packId),
-        fssaiNo: Value(cleanFssai(f) ?? ''),
+        fssaiNo: Value(cleanLicenceNo(f, rules.licenceDigits) ?? ''),
         diet: Value(diet),
         soldAs: Value(soldAs),
       ),
@@ -183,8 +184,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   keyboardType: TextInputType.number,
                   onChanged: (_) => setState(() => saved = false),
                   decoration: InputDecoration(
-                    labelText: 'FSSAI licence / registration no.',
-                    helperText: 'FSSAI asks for it on every bill — printed on bills and labels',
+                    labelText: packById(packId).labelRules.licenceName,
+                    helperText: 'Printed on your bills and labels',
                     errorText: fssaiError,
                   ),
                 ),

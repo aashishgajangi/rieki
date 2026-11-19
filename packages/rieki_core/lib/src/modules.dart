@@ -124,7 +124,7 @@ Set<Module> modulesFromAnswers({
   var on = {Module.billing, if (stock) Module.stock};
   if (profit) on = switchOn(on, Module.costing);
   if (makes) on = switchOn(on, Module.making);
-  if (labels && pack.foodLabels) on = switchOn(on, Module.labels);
+  if (labels) on = switchOn(on, Module.labels);
   if (credit) on = switchOn(on, Module.credit);
   return on;
 }

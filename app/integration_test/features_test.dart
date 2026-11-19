@@ -92,6 +92,8 @@ void main() {
     await settle(t);
     await tapText(t, 'Continue');
     await tapText(t, 'Continue');
+    await t.enterText(find.widgetWithText(TextField, 'GSTIN (optional)'), '27AAPFU0939F1ZV'); // sets the state
+    await settle(t);
     await tapText(t, 'Continue');
     await tapText(t, 'Explore with a sample bakery first');
     await tapText(t, 'Start using Rieki');

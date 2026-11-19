@@ -54,8 +54,10 @@ class DashboardScreen extends StatelessWidget {
     final steps = <_Step>[
       if (stock)
         _Step(
-        bought.isEmpty ? 'Add your raw materials' : 'Add your raw materials (${bought.length} added)',
-        'Everything you buy: ingredients and packing (pouches, boxes, labels), with cost per kg or piece. '
+        // Words from the industry pack: "ingredients", "components", "items".
+        // (Makers keep the old title: skipped steps are remembered by title.)
+        '${making ? 'Add your raw materials' : 'Add what you buy'}${bought.isEmpty ? '' : ' (${bought.length} added)'}',
+        'Everything you buy: ${making ? '${pack.inputTerm} and packing' : 'goods for sale and packing'}, with cost per kg or piece. '
             'Add at least 3 to continue.',
         bought.length >= 3,
         'Add item',
@@ -74,7 +76,7 @@ class DashboardScreen extends StatelessWidget {
         _Step(
           'Create a ${pack.formulaTerm.toLowerCase()}',
           'List every ${pack.inputTerm.replaceAll('ingredients', 'ingredient').replaceAll('components', 'component')} for one '
-              '${pack.runTerm.toLowerCase()}, plus packing, gas and labour — Rieki shows the real cost per piece and per kg.',
+              '${pack.runTerm.toLowerCase()}, plus packing, power and labour — Rieki shows the real cost per piece and per kg.',
           store.formulas.any((f) => store.linesOf(f.id).length >= 2),
           'Make a ${pack.formulaTerm.toLowerCase()}',
           () => showRecipeWizard(context),
@@ -114,7 +116,7 @@ class DashboardScreen extends StatelessWidget {
       if (billing)
         _Step(
         'Make your first bill',
-        'Sell, share the bill on WhatsApp, and see your profit.',
+        costing ? 'Sell, share the bill on WhatsApp, and see your profit.' : 'Sell and share the bill on WhatsApp.',
         store.sales.isNotEmpty,
         'Open billing',
         () => go('Billing'),

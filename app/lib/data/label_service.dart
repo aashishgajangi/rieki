@@ -17,7 +17,9 @@ class LabelData {
   final DateTime? useBy;
   final String maker;
   final String address;
-  final String fssaiNo;
+  /// Licence / registration number and what it is (pack's [LabelRules]).
+  final String licenceNo;
+  final LabelRules rules;
   final String care; // phone / email
   final String storage;
   final String gtin;
@@ -36,7 +38,8 @@ class LabelData {
     required this.useBy,
     required this.maker,
     required this.address,
-    required this.fssaiNo,
+    required this.licenceNo,
+    this.rules = foodLabelRules,
     required this.care,
     required this.storage,
     required this.gtin,
@@ -44,14 +47,15 @@ class LabelData {
   });
 
   /// What still has to be filled in before the label is complete.
+  /// Only what this industry's label rules ask for (docs R25).
   List<String> get missing => [
-    if (ingredients.isEmpty) 'ingredients (add a recipe, or type them in the product)',
+    if (rules.ingredients && ingredients.isEmpty) 'ingredients (add a recipe, or type them in the product)',
     if (netQty.isEmpty) 'net quantity of one pack',
     if (mrp == null) 'MRP (set a selling price or the MRP)',
-    if (useBy == null) 'use-by date (set shelf life days)',
-    if (fssaiNo.isEmpty) 'FSSAI licence number (Settings)',
+    if (rules.useBy && useBy == null) 'use-by date (set shelf life days)',
+    if (rules.licence.isNotEmpty && licenceNo.isEmpty) '${rules.licence} licence number (Settings)',
     if (address.isEmpty) 'business address (Settings)',
-    if (mark == null) 'veg / non-veg mark',
+    if (rules.dietMark && mark == null) 'veg / non-veg mark',
   ];
 }
 
@@ -114,11 +118,13 @@ class LabelService {
     final mrp = mrpOf(item);
     final q = item.packQty;
     final usp = mrp == null || q == null || item.packUnit.isEmpty ? null : unitSalePrice(mrp, q, Units.parse(item.packUnit));
+    final rules = store.pack.labelRules;
     return LabelData(
       name: item.name,
-      mark: store.foodMarkOf(item),
-      ingredients: ingredientsOf(item),
+      mark: rules.dietMark ? store.foodMarkOf(item) : null,
+      ingredients: rules.ingredients ? ingredientsOf(item) : '',
       allergens: [
+        if (rules.allergens)
         for (final k in allergenLabels.keys)
           if (allergensOf(item).contains(k)) allergenLabels[k]!,
       ],
@@ -130,7 +136,8 @@ class LabelService {
       useBy: useByDate(expiry: expiry, madeOn: madeOn, shelfLifeDays: item.shelfLifeDays),
       maker: b.legalName.isNotEmpty ? b.legalName : b.name,
       address: b.address,
-      fssaiNo: b.fssaiNo,
+      licenceNo: rules.licence.isEmpty ? '' : b.fssaiNo,
+      rules: rules,
       care: [if (b.phone.isNotEmpty) b.phone, if (b.email.isNotEmpty) b.email].join(' · '),
       storage: item.storage,
       gtin: item.gtin,

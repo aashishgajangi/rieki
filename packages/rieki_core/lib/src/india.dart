@@ -88,11 +88,12 @@ String? validateGstin(String input) {
 bool isInterState(String fromStateCode, String toStateCode) =>
     fromStateCode != toStateCode;
 
-/// FSSAI licence / registration number: 14 digits (spaces ignored).
-/// Returns the clean number, or null when it is not 14 digits.
-String? cleanFssai(String s) {
+/// A licence / registration number of [digits] digits (e.g. FSSAI: 14, from
+/// the pack's [LabelRules]); spaces and dashes ignored. Returns the clean
+/// number, or null when it is not that long.
+String? cleanLicenceNo(String s, int digits) {
   final d = s.replaceAll(RegExp(r'[\s-]'), '');
-  return RegExp(r'^\d{14}$').hasMatch(d) ? d : null;
+  return digits > 0 && RegExp('^\\d{$digits}\$').hasMatch(d) ? d : null;
 }
 
 /// GTIN (barcode number: EAN-8, UPC-A 12, EAN-13, GTIN-14): right length and

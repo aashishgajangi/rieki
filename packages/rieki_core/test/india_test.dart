@@ -42,7 +42,11 @@ void main() {
     expect(validGtin('12345'), isFalse);
     expect(validGtin('890106301003A'), isFalse);
     expect(gtinCheckDigit('890106301003'), 1);
-    expect(cleanFssai('1152 1999 0001 23'), '11521999000123');
-    expect(cleanFssai('1152199900012'), isNull); // 13 digits
+    // Licence numbers by the pack's rules (FSSAI: 14 digits).
+    final n = foodLabelRules.licenceDigits;
+    expect(cleanLicenceNo('1152 1999 0001 23', n), '11521999000123');
+    expect(cleanLicenceNo('1152199900012', n), isNull); // 13 digits
+    expect(cleanLicenceNo('1152-1999-0001-23', n), '11521999000123');
+    expect(cleanLicenceNo('11521999000123', basicLabelRules.licenceDigits), isNull); // no licence
   });
 }

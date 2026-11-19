@@ -168,10 +168,15 @@ void main() {
     // What you need: plain questions, all yes by default.
     expect(find.text('Do you want to know your real profit?'), findsOneWidget);
     expect(find.text('Do you print packing labels?'), findsOneWidget);
-    for (var i = 0; i < 2; i++) {
-      await tester.tap(find.text('Continue'));
-      await tester.pump(const Duration(milliseconds: 400));
-    }
+    await tester.tap(find.text('Continue'));
+    await tester.pump(const Duration(milliseconds: 400));
+    // GST: the state is asked, never assumed; a GSTIN fills it in.
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue')).onPressed, isNull);
+    await tester.enterText(find.widgetWithText(TextField, 'GSTIN (optional)'), '27AAPFU0939F1ZV');
+    await tester.pump();
+    expect(find.text('27 · Maharashtra'), findsOneWidget);
+    await tester.tap(find.text('Continue'));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Your Rieki is ready'), findsOneWidget);
     expect(find.text('Start empty (recommended)'), findsOneWidget);
     await tester.tap(find.text('Explore with a sample bakery first'));
