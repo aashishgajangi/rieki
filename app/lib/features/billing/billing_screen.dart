@@ -68,7 +68,7 @@ class ProductTile extends StatelessWidget {
     // Out of stock: dimmed, so it is not tapped by mistake (still tappable —
     // the bill then offers the fixes).
     return Opacity(
-      opacity: outOfStock && !selected ? 0.55 : 1,
+      opacity: outOfStock && !selected ? (t.brightness == Brightness.dark ? 0.72 : 0.55) : 1,
       child: Material(
       color: selected ? cs.primaryContainer : cs.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(14),

@@ -436,6 +436,17 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/07c_phone_import.png'));
     await teardown(tester, store);
   });
+  testWidgets('phone dark', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    final store = await pumpApp(tester, size: const Size(400, 860));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/07g_phone_dark_home.png'));
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Billing')));
+    await tester.pump(const Duration(milliseconds: 500));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/07h_phone_dark_billing.png'));
+    await teardown(tester, store);
+  });
+
   testWidgets('phone billing', (tester) async {
     final store = await pumpApp(tester, size: const Size(400, 860));
     // A small shop: prices on the bought goods, bread in stock.
