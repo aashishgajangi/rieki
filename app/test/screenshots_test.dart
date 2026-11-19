@@ -436,6 +436,36 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/07c_phone_import.png'));
     await teardown(tester, store);
   });
+  testWidgets('phone billing', (tester) async {
+    final store = await pumpApp(tester, size: const Size(400, 860));
+    // A small shop: prices on the bought goods, bread in stock.
+    for (final i in store.activeItems) {
+      (store.db.update(store.db.items)..where((x) => x.id.equals(i.id))).write(ItemsCompanion(salePrice: Value(di(30 + i.id * 7))));
+    }
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final bread = store.items.firstWhere((i) => i.name == 'Bread loaf 400 g').id;
+    store.stock.recordCount(bread, di(40));
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Billing')));
+    await tester.pump(const Duration(milliseconds: 500));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/07d_phone_billing.png'));
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.widgetWithText(ProductTile, 'Bread loaf 400 g').first);
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/07e_phone_billing_lines.png'));
+    await tester.tap(find.text('Review bill'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/07f_phone_bill.png'));
+    await teardown(tester, store);
+  });
+
   // Google Play phone screenshots: 1080 × 1920 (432 × 768 at 2.5×). The demo
   // bakery after a normal day: opening stock, a bread batch, a sale, expenses.
   // flutter test --tags screenshots --run-skipped --update-goldens test/screenshots_test.dart --plain-name 'play store'

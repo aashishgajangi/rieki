@@ -45,6 +45,9 @@ class ProductTile extends StatelessWidget {
   final bool outOfStock;
   final String? inBill;
   final VoidCallback onTap;
+
+  /// One less of it in the bill (shown when it is in the bill).
+  final VoidCallback? onRemove;
   const ProductTile({
     super.key,
     required this.name,
@@ -54,6 +57,7 @@ class ProductTile extends StatelessWidget {
     required this.outOfStock,
     required this.inBill,
     required this.onTap,
+    this.onRemove,
   });
 
   @override
@@ -61,7 +65,11 @@ class ProductTile extends StatelessWidget {
     final t = Theme.of(context);
     final cs = t.colorScheme;
     final selected = inBill != null;
-    return Material(
+    // Out of stock: dimmed, so it is not tapped by mistake (still tappable —
+    // the bill then offers the fixes).
+    return Opacity(
+      opacity: outOfStock && !selected ? 0.55 : 1,
+      child: Material(
       color: selected ? cs.primaryContainer : cs.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
@@ -120,8 +128,19 @@ class ProductTile extends StatelessWidget {
                   ),
                 ),
               ),
+            if (selected && onRemove != null)
+              Positioned(
+                right: 2,
+                bottom: 2,
+                child: IconButton(
+                  tooltip: 'One less',
+                  onPressed: onRemove,
+                  icon: Icon(Icons.remove_circle_outline, color: cs.primary),
+                ),
+              ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -133,6 +152,9 @@ class _BillingScreenState extends State<BillingScreen> {
   /// One-tap payment: paid in full in [payMode], or all on credit when null.
   /// [split] switches to typing amounts per mode (draft.paid).
   PayMode? payMode = PayMode.cash;
+
+  /// Phone: profit hidden until tapped — the customer often sees the screen.
+  bool showProfit = false;
   bool split = false;
 
   /// Phone only: showing the bill (review + payment) instead of products.
@@ -550,7 +572,31 @@ class _BillingScreenState extends State<BillingScreen> {
                 ],
               )
             : (showBill ? _bill(store, p, previewError) : _products(store, wide: false)),
-        bottomNavigationBar: !wide && !reviewing && draft.lines.isNotEmpty ? _bottomBar(store, p, previewError) : null,
+        bottomNavigationBar: wide || draft.lines.isEmpty
+            ? null
+            : !reviewing
+            ? _bottomBar(store, p, previewError)
+            : p == null
+            ? null
+            : SafeArea(
+                child: Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 10), child: _saveButton(store, p)),
+              ),
+      ),
+    );
+  }
+
+  /// Save, enabled only when the money adds up (and credit is allowed).
+  Widget _saveButton(RiekiStore store, SalePreview p) {
+    final paid = sumOf(_paid(p.total).values);
+    final credit = p.total - paid;
+    final noCredit = !store.uses(Module.credit) && editing == null && credit > zero;
+    return FilledButton.icon(
+      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+      onPressed: posting || credit < zero || noCredit ? null : () => _save(store, p),
+      icon: const Icon(Icons.check),
+      label: Text(
+        editing == null ? 'Save bill ${inr(p.total)}' : 'Save changes ${inr(p.total)}',
+        style: const TextStyle(fontSize: 17),
       ),
     );
   }
@@ -741,6 +787,15 @@ class _BillingScreenState extends State<BillingScreen> {
                     : (onHand <= zero ? 'Out of stock' : '${qtyText(onHand)} ${i.stockUnit} in stock'),
                 outOfStock: store.tracksStock(i.id) && onHand <= zero,
                 inBill: inBill == null ? null : qtyText(inBill),
+                onRemove: () => setState(() {
+                  final l = draft.lines.lastWhere((x) => x.itemId == i.id);
+                  if (l.qty > one) {
+                    l.qty -= one;
+                  } else {
+                    draft.lines.remove(l);
+                  }
+                  gen++;
+                }),
                 onTap: () async {
                   // No price yet → set it right here instead of sending the user away.
                   if (i.salePrice == null) {
@@ -862,14 +917,20 @@ class _BillingScreenState extends State<BillingScreen> {
           const SizedBox(height: 4),
           kv('Total', inr(p.total), big: true),
           if (store.uses(Module.costing) || p.commission > zero)
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Text(
-              '${p.commission > zero ? '${p.channelName} commission ${inr(p.commission)} · ' : ''}'
-              '${!store.uses(Module.costing) ? '' : 'Profit ${inr(p.profitAfterCommission)}'
-                  '${p.profit.marginPct == null ? '' : ' (${fixed(p.profit.marginPct!, 1)}%)'}'}',
-              style: t.textTheme.bodySmall?.copyWith(
-                color: p.profit.grossProfit >= zero ? RiekiColors.profit : RiekiColors.loss,
+          InkWell(
+            // Phone: hidden until tapped (the customer often sees the screen).
+            onTap: wide ? null : () => setState(() => showProfit = !showProfit),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 2, bottom: 2),
+              child: Text(
+                '${p.commission > zero ? '${p.channelName} commission ${inr(p.commission)} · ' : ''}'
+                '${!store.uses(Module.costing) ? '' : (wide || showProfit) ? 'Profit ${inr(p.profitAfterCommission)}'
+                    '${p.profit.marginPct == null ? '' : ' (${fixed(p.profit.marginPct!, 1)}%)'}' : 'Profit ••••  (tap to see)'}',
+                style: t.textTheme.bodySmall?.copyWith(
+                  color: !(wide || showProfit)
+                      ? t.colorScheme.onSurfaceVariant
+                      : (p.profit.grossProfit >= zero ? RiekiColors.profit : RiekiColors.loss),
+                ),
               ),
             ),
           ),
@@ -971,15 +1032,8 @@ class _BillingScreenState extends State<BillingScreen> {
           else if (credit < zero)
             Pill('Change to return: ${inr(-credit)}', color: t.colorScheme.tertiary),
           const SizedBox(height: 16),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-            onPressed: posting || credit < zero || noCredit ? null : () => _save(store, p),
-            icon: const Icon(Icons.check),
-            label: Text(
-              editing == null ? 'Save bill ${inr(p.total)}' : 'Save changes ${inr(p.total)}',
-              style: const TextStyle(fontSize: 17),
-            ),
-          ),
+          // Phone: Save stays pinned at the bottom of the screen instead.
+          if (wide) _saveButton(store, p),
           if (credit < zero)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -1030,7 +1084,6 @@ class _BillingScreenState extends State<BillingScreen> {
           ),
           IconButton.filledTonal(
             tooltip: l.qty > one ? 'One less' : 'Remove',
-            visualDensity: VisualDensity.compact,
             onPressed: () => setState(() {
               if (l.qty > one) {
                 l.qty -= one;
@@ -1051,7 +1104,6 @@ class _BillingScreenState extends State<BillingScreen> {
           ),
           IconButton.filledTonal(
             tooltip: 'One more',
-            visualDensity: VisualDensity.compact,
             onPressed: () => setState(() {
               l.qty += one;
               gen++;
