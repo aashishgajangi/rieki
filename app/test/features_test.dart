@@ -50,6 +50,19 @@ void main() {
     await flush();
     expect(find.text('Production'), findsWidgets);
 
+    // Open Expenses (below the recipe section), then hide Making: the menu
+    // shrinks but the open section stays Expenses (it was chosen by name).
+    await tester.tap(find.descendant(of: find.byType(NavigationRail), matching: find.text('Expenses')));
+    await flush();
+    final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+    expect(rail.destinations[rail.selectedIndex!].label, isA<Text>().having((t) => t.data, 'label', 'Expenses'));
+    FeaturesScreen.save(store, switchOff(store.modules, Module.making));
+    await flush();
+    final after = tester.widget<NavigationRail>(find.byType(NavigationRail));
+    expect(after.destinations[after.selectedIndex!].label, isA<Text>().having((t) => t.data, 'label', 'Expenses'));
+    FeaturesScreen.save(store, switchOn(store.modules, Module.making));
+    await flush();
+
     // The Features screen: hiding Credit asks first, then hides it.
     await tester.pumpWidget(AppScope(store: store, child: const MaterialApp(home: FeaturesScreen())));
     await flush();

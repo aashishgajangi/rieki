@@ -80,7 +80,11 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
+  /// The open section, by name: switching a module on or off changes the
+  /// menu, and a position number would then point at another section.
+  String _current = 'Home';
   int _index = 0;
+  List<_Destination> _dests = const [];
 
   /// Sections visited (kept short; Back goes to Home, see _onBack).
   final List<int> _history = [];
@@ -92,6 +96,7 @@ class _AppShellState extends State<AppShell> {
       _history.add(_index);
       if (_history.length > 20) _history.removeAt(0);
       _index = i;
+      _current = _dests[i].label;
     });
   }
 
@@ -101,6 +106,7 @@ class _AppShellState extends State<AppShell> {
       setState(() {
         _history.clear();
         _index = 0;
+        _current = _dests.first.label;
       });
       return;
     }
@@ -119,8 +125,12 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
-    final dests = _destinations(store);
-    if (_index >= dests.length) _index = 0;
+    final dests = _dests = _destinations(store);
+    _index = dests.indexWhere((d) => d.label == _current);
+    if (_index < 0) {
+      _index = 0; // its module was switched off
+      _current = dests.first.label;
+    }
     final wide = MediaQuery.sizeOf(context).width >= 840;
     void go(String label) {
       final i = dests.indexWhere((d) => d.label == label);
@@ -153,7 +163,8 @@ class _AppShellState extends State<AppShell> {
           body: SafeArea(child: body),
           bottomNavigationBar: NavigationBar(
             selectedIndex: inBar,
-            labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+            // Labels always: icons alone (batch, purchase) are easy to mix up.
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
             onDestinationSelected: (i) async {
               if (i < barCount) return _select(i);
               final picked = await showModalBottomSheet<int>(

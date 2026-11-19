@@ -122,7 +122,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.only(top: 12),
             child: Text('Saved', style: TextStyle(color: t.colorScheme.primary)),
           ),
-        ConstrainedBox(
+        // A list stretches its children: Align lets the form keep a readable width.
+        Align(
+          alignment: Alignment.topLeft,
+          child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -446,6 +449,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ],
           ),
+        ),
         ),
       ],
     );
