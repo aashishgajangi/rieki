@@ -37,7 +37,8 @@ Do **not** advertise accuracy until Phase 0 passes.
 | 2026-11-18 | **Modular inside, focused outside**: one app, modules switched per business; sell to food makers first, expand by gates. |
 | 2026-11-18 | Modules agreed: always-on base + Billing, Stock, Making, Costing, Labels, Credit; Team and Locations later. Owner can change modules any time in **Settings → Features**. More features can be added as modules later. |
 | 2026-11-18 | UI must feel light: show only what the customer chose. Powerful onboarding and guidance for everyone; protect against human mistakes. |
-| 2026-11-18 | Languages and country taxes: design for them now (Hindi + Marathi first, India tax first); all world languages, taxes and countries later. |
+| 2026-11-18 | Languages and country taxes: design for them now (India tax first); all world languages, taxes and countries later. |
+| 2026-11-19 | **No Indian regional languages** (Hindi, Marathi, state languages). Languages come only with selling to other countries (Europe etc.), together with their country packs (Phase 6). English only until then. |
 | 2026-11-18 | Pricing: charge for **scale, not modules** (Free already has every module on one device). Free ₹0 · Pro ₹3,499/yr (₹399/mo) · Business ₹6,999/yr (₹799/mo) · extra location +₹2,499 · extra device +₹999 — all incl. GST. Existing subscribers keep ₹1,999/₹249. **Not yet approved for release** — accountant must confirm GST position first. |
 | still open | Rule 8 wording for cloud; who keeps master stock in cloud (recommended: main device); owner login (recommended: mobile OTP + QR for devices); test data only in cloud until encryption (recommended); e-way bill / IRN portal links (recommended: not now — prepare data, record numbers). |
 
@@ -135,11 +136,9 @@ Billing without Stock uses non-stock lines (R11a) — never negative stock
 
 ### 4.5 Languages
 
-- Move every screen string into translation files (Flutter `gen-l10n`, ARB). Help texts (`widgets/help_texts.dart`) included. Pack words become translatable keys.
-- First: English, **Hindi, Marathi**. Then Gujarati. Later: any language.
-- Printed bills/labels: language per document (bill in Marathi, GST terms stay valid).
-- Numbers: Indian grouping for ₹; locale formatting for other countries later.
-- Fonts: bundle Devanagari for PDFs (₹ font already bundled).
+- **Owner decision 2026-11-19: no Hindi / Marathi / state languages.** English only in India. Languages arrive with other countries (Europe etc.) in Phase 6, per country pack.
+- When that starts: move every screen string into translation files (Flutter `gen-l10n`, ARB), help texts and pack words included; language per printed document; locale number/date/currency formatting; fonts per script.
+- Until then: keep new screen text in one place per screen (easy to move later), no string building that breaks in other languages.
 
 ### 4.6 Country taxes
 
@@ -179,7 +178,7 @@ Status: ✅ done · 🔨 doing · ⏳ next · ○ later
 7. Licence v2 (plan, device and location limits, offline) — keeps old licences valid.
 
 ### Phase 2 — Counter strength
-Hindi + Marathi (all strings to ARB first), staff PIN + roles + audit log
+Staff PIN + roles + audit log
 (after permanent ids), hold bill, weighing scale + weight barcodes, direct
 Bluetooth ESC/POS printer, CMP-08 report, GST preset check with CA.
 
@@ -198,7 +197,8 @@ within 16 chars, per-location prices/reorder/reports. GST: same GSTIN =
 delivery challan; different GSTIN = tax invoice (Rule 28). CA confirms before coding.
 
 ### Phase 6 — Next segments and countries
-Presets per §3 gates; country packs per §4.6 on demand.
+Presets per §3 gates; country packs per §4.6 on demand — each with its
+languages (§4.5: strings to ARB first), tax regime, currency and formats.
 
 ### Business track (parallel)
 30 owner interviews, 50-shop billing audit, supplier/CA/FoSTaC partners,
