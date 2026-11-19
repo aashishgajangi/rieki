@@ -5,7 +5,7 @@
 #   3. ALWAYS reinstall the normal release app (the test build hangs on the
 #      Flutter logo if opened normally) — even if the test fails.
 set -u
-DEVICE=${1:-59211FDCH000FS}
+DEVICE=${1:-36171JEGR12110}  # Pixel 6a: the dev/test phone (owner, 2026-11-19)
 export PATH=$HOME/development/flutter/bin:$HOME/Android/Sdk/platform-tools:$PATH
 export GRADLE_OPTS="-Dorg.gradle.configuration-cache=false"
 cd "$(dirname "$0")/../app"
