@@ -7,6 +7,10 @@ set -euo pipefail
 cd "$(dirname "$0")/../app"
 SERIAL="${1:-36171JEGR12110}"
 adb -s "$SERIAL" get-state >/dev/null || { echo "phone $SERIAL not connected"; exit 1; }
+# Never over a Play Store copy: flutter would uninstall it (and its data).
+if adb -s "$SERIAL" shell pm list packages -i com.gajangi.rieki | grep -q 'installer=com.android.vending'; then
+  echo "Rieki on $SERIAL is the Play Store version — stopping, nothing installed or removed."; exit 1
+fi
 OFFER_FILE="$(mktemp)"; rm -f "$OFFER_FILE"
 LOG=build/sync_live_pc.log
 OFFER_FILE="$OFFER_FILE" flutter test test/live/sync_live_pc_test.dart --tags live --run-skipped >"$LOG" 2>&1 &

@@ -22,7 +22,21 @@ trap restore_release EXIT
 echo "== backup of real data"
 if [ "$($D get-state 2>/dev/null)" != "device" ]; then echo "phone $DEVICE not connected — stopping"; trap - EXIT; exit 1; fi
 HAD_APP=$($D shell pm list packages "$APP" | grep -c "package:$APP\$")
-flutter build apk --debug >/dev/null 2>&1 && $D install -r build/app/outputs/flutter-apk/app-debug.apk | tail -1
+# The Play Store copy is signed with Google's key: our builds can't update it,
+# its data can't be read (no backup possible), and `flutter test` would
+# UNINSTALL it ("Uninstalling old version…") despite --no-uninstall, deleting
+# the data. Stop before anything is installed. (Happened on the 6a, 2026-11-19.)
+if [ "$HAD_APP" != "0" ] && [ "$($D shell pm list packages -i "$APP" | grep -c 'installer=com.android.vending')" != "0" ]; then
+  echo "Rieki on $DEVICE is the Play Store version — stopping. Nothing was installed or removed."
+  echo "Test on a phone without the Play version, or (only if the owner agrees) uninstall it there first."
+  trap - EXIT; exit 1
+fi
+flutter build apk --debug >/dev/null 2>&1
+OUT=$($D install -r build/app/outputs/flutter-apk/app-debug.apk 2>&1 | tail -1); echo "$OUT"
+if ! echo "$OUT" | grep -q Success; then
+  echo "could not install the test build over the installed app — stopping (nothing removed)"
+  trap - EXIT; exit 1
+fi
 $D shell am force-stop $APP
 if [ "$HAD_APP" = "0" ] || ! $D shell run-as $APP ls files/rieki.sqlite >/dev/null 2>&1; then
   echo "no Rieki data on this phone — nothing to back up"

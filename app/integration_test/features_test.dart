@@ -150,6 +150,8 @@ void main() {
 
     // 3. Item editor: label section shows recipe allergens + MRP from price
     await open(t, ItemEditor(item: store.item(katli)));
+    // The page's own list (text fields have scroll areas of their own).
+    await t.scrollUntilVisible(find.text('More options'), 250, scrollable: find.byType(Scrollable).first, maxScrolls: 40);
     await tapText(t, 'More options');
     await t.scrollUntilVisible(find.text('Packing label'), 250, scrollable: find.byType(Scrollable).first, maxScrolls: 40);
     await settle(t);
