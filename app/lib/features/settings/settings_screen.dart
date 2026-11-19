@@ -275,6 +275,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               DropdownButtonFormField<String>(
                 key: ValueKey('pack-$type'),
                 initialValue: packId,
+                isExpanded: true, // long names wrap instead of overflowing
                 decoration: InputDecoration(
                   labelText: 'Industry',
                   helperText: type == BusinessType.reseller

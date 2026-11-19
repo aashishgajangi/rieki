@@ -78,7 +78,8 @@ class ProductTile extends StatelessWidget {
                     padding: EdgeInsets.only(right: selected ? 26 : 0),
                     child: Text(
                       name,
-                      maxLines: 2,
+                      // Large text: one line, so price and stock still fit.
+                      maxLines: MediaQuery.textScalerOf(context).scale(16) / 16 > 1.2 ? 1 : 2,
                       overflow: TextOverflow.ellipsis,
                       style: t.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w600,
@@ -715,9 +716,10 @@ class _BillingScreenState extends State<BillingScreen> {
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
           sliver: SliverGrid.builder(
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
               maxCrossAxisExtent: 200,
-              mainAxisExtent: 112,
+              // Grows with the phone's font size (large text never overflows).
+              mainAxisExtent: 112 * ((MediaQuery.textScalerOf(context).scale(16) / 16).clamp(1, 3)) + 8,
               crossAxisSpacing: 10,
               mainAxisSpacing: 10,
             ),

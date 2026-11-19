@@ -262,6 +262,8 @@ class _QuickActions extends StatelessWidget {
       builder: (context, c) {
         final perRow = c.maxWidth < 600 ? 2 : actions.length;
         final w = (c.maxWidth - 12 * (perRow - 1)) / perRow;
+        // Grows with the phone's font size (large text never overflows).
+        final k = MediaQuery.textScalerOf(context).scale(16) / 16;
         return Wrap(
           spacing: 12,
           runSpacing: 12,
@@ -269,7 +271,7 @@ class _QuickActions extends StatelessWidget {
             for (final (i, (label, icon, onTap)) in actions.indexed)
               SizedBox(
                 width: w,
-                height: 92,
+                height: 92 * (k < 1 ? 1 : k) + 4,
                 child: Material(
                   color: i == 0 ? t.colorScheme.primary : t.colorScheme.primaryContainer,
                   borderRadius: BorderRadius.circular(18),
@@ -325,6 +327,14 @@ class _ChecklistState extends State<_Checklist> {
     final next = steps.indexWhere((s) => !s.done);
     bool shown(int i) => showAll || i == next || (steps[i].done && !steps[i].skipped && steps[i].more != null);
     final hidden = [for (var i = 0; i < steps.length; i++) if (!shown(i)) i].length;
+    // Narrow phone or large text: the step's button goes under its text.
+    final k = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final stacked = MediaQuery.sizeOf(context).width / k < 420;
+    Widget? action(int i, _Step s) => s.done && !s.skipped && s.more != null
+        ? OutlinedButton.icon(onPressed: s.onTap, icon: const Icon(Icons.add, size: 18), label: Text(s.more!))
+        : !s.done
+        ? (i == next ? FilledButton(onPressed: s.onTap, child: Text(s.action)) : TextButton(onPressed: s.onTap, child: Text(s.action)))
+        : null;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(18),
@@ -383,6 +393,8 @@ class _ChecklistState extends State<_Checklist> {
                           ),
                           if (!s.done) Text(s.why, style: t.textTheme.bodySmall),
                           if (s.skipped) Text('Skipped — you can still do it any time', style: t.textTheme.bodySmall),
+                          if (stacked && action(i, s) != null)
+                            Padding(padding: const EdgeInsets.only(top: 6), child: action(i, s)),
                           if (!s.done && s.onSkip != null)
                             Align(
                               alignment: Alignment.centerLeft,
@@ -395,12 +407,7 @@ class _ChecklistState extends State<_Checklist> {
                         ],
                       ),
                     ),
-                    if (s.done && !s.skipped && s.more != null)
-                      OutlinedButton.icon(onPressed: s.onTap, icon: const Icon(Icons.add, size: 18), label: Text(s.more!)),
-                    if (!s.done)
-                      i == next
-                          ? FilledButton(onPressed: s.onTap, child: Text(s.action))
-                          : TextButton(onPressed: s.onTap, child: Text(s.action)),
+                    if (!stacked) ?action(i, s),
                   ],
                 ),
               ),
