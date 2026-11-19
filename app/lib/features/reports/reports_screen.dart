@@ -38,22 +38,26 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final monthly = MonthlyView.of(basisPnl, days: basis.days, months: monthsSpanned(basis.start, basis.end));
     final basisNote = identical(basis, p) ? null : 'Based on this month';
     final wide = MediaQuery.sizeOf(context).width >= 1000;
+    // Costing off (Settings → Features): no profit figures — costs aren't kept.
+    final costing = store.uses(Module.costing);
 
     final left = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _PnlCard(pnl: pnl),
-        const SizedBox(height: 14),
+        if (costing) ...[_PnlCard(pnl: pnl), const SizedBox(height: 14)],
         _DailyChart(data: r.daily(p)),
       ],
     );
     final right = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _BreakEvenCard(m: monthly, note: basisNote),
-        const SizedBox(height: 14),
-        _RoiCard(m: monthly, capital: r.capitalUpTo(basis.end), note: basisNote),
-        if (store.salesSvc.chargesGst) ...[const SizedBox(height: 14), _GstCard(gst: r.gst(p))],
+        if (costing) ...[
+          _BreakEvenCard(m: monthly, note: basisNote),
+          const SizedBox(height: 14),
+          _RoiCard(m: monthly, capital: r.capitalUpTo(basis.end), note: basisNote),
+          const SizedBox(height: 14),
+        ],
+        if (store.salesSvc.chargesGst) _GstCard(gst: r.gst(p)),
       ],
     );
     final rows = switch (tab) {
@@ -68,7 +72,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         PageHeader(
           help: Help.reports,
           title: 'Reports',
-          subtitle: 'Real profit, break-even and return on investment',
+          subtitle: costing ? 'Real profit, break-even and return on investment' : 'Sales and GST',
           action: Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -87,6 +91,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 icon: const Icon(Icons.calendar_view_day_outlined),
                 label: const Text('Day-wise summary'),
               ),
+              if (store.uses(Module.stock))
               OutlinedButton.icon(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StockReportScreen())),
                 icon: const Icon(Icons.inventory_2_outlined),
@@ -169,7 +174,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           inr(row.profit),
                           style: tabular.copyWith(fontWeight: FontWeight.w600, color: _pl(row.profit)),
                         ),
-                        if (row.marginPct != null)
+                        if (costing && row.marginPct != null)
                           Text('${fixed(row.marginPct!, 1)}% margin', style: t.textTheme.bodySmall),
                       ],
                     ),

@@ -218,7 +218,13 @@ class _AppShellState extends State<AppShell> {
           // SingleChildScrollView was centred vertically).
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            NavigationRail(
+            // A short window: the rail scrolls instead of overflowing.
+            LayoutBuilder(
+              builder: (context, c) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: c.maxHeight),
+                  child: IntrinsicHeight(
+                    child: NavigationRail(
               selectedIndex: _index,
               onDestinationSelected: _select,
               labelType: NavigationRailLabelType.all,
@@ -240,6 +246,10 @@ class _AppShellState extends State<AppShell> {
                     label: Text(d.label),
                   ),
               ],
+                    ),
+                  ),
+                ),
+              ),
             ),
             VerticalDivider(width: 1, color: scheme.outlineVariant.withValues(alpha: 0.5)),
             Expanded(child: body),

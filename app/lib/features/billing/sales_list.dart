@@ -89,7 +89,7 @@ class SalesListScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(inr(s.total), style: t.textTheme.titleSmall?.merge(tabular)),
-                    if (!s.cancelled)
+                    if (!s.cancelled && store.uses(Module.costing))
                       Text(
                         'profit ${inr(s.taxable - s.costOfGoods - s.commission)}',
                         style: t.textTheme.bodySmall?.copyWith(color: RiekiColors.profit),
@@ -242,8 +242,9 @@ class SaleDetail extends StatelessWidget {
           if (s.roundOff != zero) kv('Round off', inr(s.roundOff)),
           kv('Total', inr(s.total), bold: true),
           const SizedBox(height: 6),
-          kv('Cost of goods', inr(s.costOfGoods)),
+          if (store.uses(Module.costing)) kv('Cost of goods', inr(s.costOfGoods)),
           if (s.commission > zero) kv('${s.channelName} commission', inr(s.commission)),
+          if (store.uses(Module.costing))
           kv(
             'Profit${profit.marginPct == null ? '' : ' (${fixed(profit.marginPct!, 1)}%)'}',
             inr(profit.grossProfit),

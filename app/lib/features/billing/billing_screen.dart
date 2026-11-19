@@ -859,12 +859,13 @@ class _BillingScreenState extends State<BillingScreen> {
           if (p.invoice.roundOff != zero) kv('Round off', inr(p.invoice.roundOff)),
           const SizedBox(height: 4),
           kv('Total', inr(p.total), big: true),
+          if (store.uses(Module.costing) || p.commission > zero)
           Padding(
             padding: const EdgeInsets.only(top: 2),
             child: Text(
               '${p.commission > zero ? '${p.channelName} commission ${inr(p.commission)} · ' : ''}'
-              'Profit ${inr(p.profitAfterCommission)}'
-              '${p.profit.marginPct == null ? '' : ' (${fixed(p.profit.marginPct!, 1)}%)'}',
+              '${!store.uses(Module.costing) ? '' : 'Profit ${inr(p.profitAfterCommission)}'
+                  '${p.profit.marginPct == null ? '' : ' (${fixed(p.profit.marginPct!, 1)}%)'}'}',
               style: t.textTheme.bodySmall?.copyWith(
                 color: p.profit.grossProfit >= zero ? RiekiColors.profit : RiekiColors.loss,
               ),

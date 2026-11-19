@@ -1,4 +1,5 @@
 import 'num.dart';
+import 'sales.dart' show financialYear;
 
 /// Human-error checks (master plan §4.4). Warnings only: the owner can
 /// still save. Few and specific — stop only where records would be wrong
@@ -53,3 +54,19 @@ String? purchaseRateWarning({required Rational unitCost, Rational? lastUnitCost,
 /// A bill dated after today is never right (stop).
 bool isFutureDate(DateTime date, DateTime now) =>
     DateTime(date.year, date.month, date.day).isAfter(DateTime(now.year, now.month, now.day));
+
+/// A discount above half of what it is taken from is rarely meant (a typed
+/// ₹ amount meant as %, an extra zero). [before]: the amount before it.
+String? discountWarning(Rational before, Rational discount) {
+  if (before <= zero || discount <= zero || discount * di(2) <= before) return null;
+  return 'Discount is ${fixed(discount / before * hundred, 0)}% of the bill';
+}
+
+/// A purchase dated after today, or in an earlier financial year (its GST
+/// and books are already closed, usually).
+String? purchaseDateWarning(DateTime date, DateTime now) {
+  if (isFutureDate(date, now)) return 'The bill date is after today — check the date.';
+  final fy = financialYear(date);
+  if (fy != financialYear(now)) return 'The bill date is in financial year $fy, not this year (${financialYear(now)}).';
+  return null;
+}

@@ -214,6 +214,11 @@ class SalesService {
         out.add('${item.name}: $w');
       }
     }
+    // Line + bill discounts together, against the bill before any discount.
+    final gross = sumOf(p.source.map((l) => l.qty * l.price!));
+    final disc = sumOf(p.source.map((l) => l.discount)) + p.discount;
+    final dw = discountWarning(gross, disc);
+    if (dw != null) out.add(dw);
     return out;
   }
 

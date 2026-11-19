@@ -40,4 +40,17 @@ void main() {
     expect(isFutureDate(DateTime(2026, 11, 18, 23), today), isFalse);
     expect(isFutureDate(DateTime(2026, 11, 19), today), isTrue);
   });
+
+  test('discount above half the bill', () {
+    expect(discountWarning(di(1000), di(500)), isNull);
+    expect(discountWarning(di(1000), di(600)), 'Discount is 60% of the bill');
+    expect(discountWarning(zero, di(10)), isNull);
+  });
+
+  test('purchase date: future or another financial year', () {
+    expect(purchaseDateWarning(DateTime(2026, 11, 10), today), isNull);
+    expect(purchaseDateWarning(DateTime(2026, 11, 20), today), contains('after today'));
+    expect(purchaseDateWarning(DateTime(2026, 3, 31), today), 'The bill date is in financial year 25-26, not this year (26-27).');
+    expect(purchaseDateWarning(DateTime(2026, 4, 1), today), isNull);
+  });
 }

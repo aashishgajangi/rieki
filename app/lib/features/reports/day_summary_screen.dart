@@ -55,7 +55,8 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
                   _Stat('Days', '${days.length}'),
                   _Stat('Bills', '$bills'),
                   _Stat('Billed', inr(sum((d) => d.billed))),
-                  _Stat('Net profit', inr(sum((d) => d.pnl.netProfit)), color: _pl(sum((d) => d.pnl.netProfit))),
+                  if (store.uses(Module.costing))
+                    _Stat('Net profit', inr(sum((d) => d.pnl.netProfit)), color: _pl(sum((d) => d.pnl.netProfit))),
                   _Stat('Received', inr(sum((d) => d.totalReceived))),
                   _Stat('Paid out', inr(sum((d) => d.totalPaidOut))),
                 ],
@@ -103,6 +104,7 @@ class _DayCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final p = d.pnl;
+    final costing = AppScope.of(context).uses(Module.costing);
     Widget kv(String k, Rational v, {bool bold = false, bool minus = false, Color? color}) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
@@ -130,7 +132,7 @@ class _DayCard extends StatelessWidget {
             if (d.totalReceived > zero) 'received ${inr(d.totalReceived)}',
           ].join(' · '),
         ),
-        trailing: Column(
+        trailing: !costing ? null : Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
@@ -144,15 +146,17 @@ class _DayCard extends StatelessWidget {
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
         expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          head('Sales & profit'),
+          head(costing ? 'Sales & profit' : 'Sales'),
           kv('Sales, before GST (net of returns)', p.sales),
           if (d.gst != zero) kv('GST collected', d.gst),
-          kv('Cost of what was sold', p.costOfGoods, minus: true),
-          kv('Gross profit', p.grossProfit, bold: true),
-          if (p.commissions > zero) kv('Channel commission', p.commissions, minus: true),
-          if (p.stockLosses > zero) kv('Stock lost', p.stockLosses, minus: true, color: RiekiColors.loss),
-          if (p.totalExpenses > zero) kv('Expenses', p.totalExpenses, minus: true),
-          kv('Net profit', p.netProfit, bold: true, color: _pl(p.netProfit)),
+          if (costing) ...[
+            kv('Cost of what was sold', p.costOfGoods, minus: true),
+            kv('Gross profit', p.grossProfit, bold: true),
+            if (p.commissions > zero) kv('Channel commission', p.commissions, minus: true),
+            if (p.stockLosses > zero) kv('Stock lost', p.stockLosses, minus: true, color: RiekiColors.loss),
+            if (p.totalExpenses > zero) kv('Expenses', p.totalExpenses, minus: true),
+            kv('Net profit', p.netProfit, bold: true, color: _pl(p.netProfit)),
+          ],
           if (d.totalReceived > zero) ...[
             head('Money received'),
             for (final m in PayMode.values)

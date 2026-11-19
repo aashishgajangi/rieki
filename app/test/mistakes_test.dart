@@ -78,6 +78,15 @@ void main() {
     expect(store.salesSvc.warnings(store.salesSvc.preview(bill(2, 8)), DateTime.now()), isEmpty);
   });
 
+  test('a discount above half the bill is named', () async {
+    final big = bill(4, 15)
+      ..discount = di(40)
+      ..paid[PayMode.cash] = di(20);
+    expect(store.salesSvc.warnings(store.salesSvc.preview(big), DateTime.now()), contains('Discount is 67% of the bill'));
+    final small = bill(4, 15)..discount = di(10);
+    expect(store.salesSvc.warnings(store.salesSvc.preview(small), DateTime.now()), isEmpty);
+  });
+
   test('a bill dated after today is refused', () async {
     final tomorrow = DateTime.now().add(const Duration(days: 1));
     await expectLater(

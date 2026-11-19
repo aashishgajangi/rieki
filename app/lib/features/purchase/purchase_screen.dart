@@ -318,6 +318,8 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
         'Add it on the line if the pack shows one, or set a shelf life on the item so it fills in by itself.',
       );
     }
+    final dateWarning = purchaseDateWarning(draft.date, DateTime.now());
+    if (dateWarning != null) out.add(dateWarning);
     // A rate far from last time: often a g / kg or box / piece slip.
     LandedCostResult? landed;
     try {
