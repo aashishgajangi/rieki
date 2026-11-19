@@ -303,15 +303,28 @@ class _QuickActions extends StatelessWidget {
   }
 }
 
-class _Checklist extends StatelessWidget {
+/// Getting started: the next step and the steps you keep adding to are
+/// shown; the rest fold away ("Show all steps"), so today's numbers stay in
+/// view while setup is still going.
+class _Checklist extends StatefulWidget {
   final List<_Step> steps;
   final int done;
   const _Checklist({required this.steps, required this.done});
 
   @override
+  State<_Checklist> createState() => _ChecklistState();
+}
+
+class _ChecklistState extends State<_Checklist> {
+  bool showAll = false;
+
+  @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
+    final steps = widget.steps, done = widget.done;
     final next = steps.indexWhere((s) => !s.done);
+    bool shown(int i) => showAll || i == next || (steps[i].done && !steps[i].skipped && steps[i].more != null);
+    final hidden = [for (var i = 0; i < steps.length; i++) if (!shown(i)) i].length;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(18),
@@ -333,6 +346,7 @@ class _Checklist extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             for (final (i, s) in steps.indexed)
+              if (shown(i))
               Container(
                 margin: const EdgeInsets.only(top: 8),
                 padding: const EdgeInsets.all(12),
@@ -390,6 +404,15 @@ class _Checklist extends StatelessWidget {
                   ],
                 ),
               ),
+            if (hidden > 0 || showAll)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => setState(() => showAll = !showAll),
+                  icon: Icon(showAll ? Icons.expand_less : Icons.expand_more),
+                  label: Text(showAll ? 'Show less' : 'Show all ${steps.length} steps'),
+                ),
+              ),
           ],
         ),
       ),
@@ -406,7 +429,9 @@ class _TodayPanel extends StatelessWidget {
     final t = Theme.of(context);
     return LayoutBuilder(
       builder: (context, c) {
-        final perRow = c.maxWidth < 600 ? 2 : 4;
+        // As many as fit at ~200 px each (no tile left alone on a row).
+        final most = tiles.isEmpty ? 1 : tiles.length;
+        final perRow = c.maxWidth < 600 ? (most < 2 ? most : 2) : (c.maxWidth ~/ 220).clamp(1, most);
         final w = (c.maxWidth - 12 * (perRow - 1)) / perRow;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,

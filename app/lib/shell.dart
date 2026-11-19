@@ -22,11 +22,15 @@ class _Destination {
   final IconData icon;
   final IconData selectedIcon;
   final WidgetBuilder builder;
-  const _Destination(this.label, this.icon, this.selectedIcon, this.builder);
+
+  /// Menu group: 0 Home · 1 daily work · 2 records · 3 reports & settings.
+  /// The desktop menu leaves a gap between groups.
+  final int group;
+  const _Destination(this.label, this.icon, this.selectedIcon, this.builder, {this.group = 1});
 }
 
 List<_Destination> _destinations(RiekiStore store) => [
-  _Destination('Home', Icons.space_dashboard_outlined, Icons.space_dashboard, (_) => const DashboardScreen()),
+  _Destination('Home', Icons.space_dashboard_outlined, Icons.space_dashboard, (_) => const DashboardScreen(), group: 0),
   if (store.uses(Module.billing))
     _Destination('Billing', Icons.point_of_sale_outlined, Icons.point_of_sale, (_) => const BillingScreen()),
   if (store.uses(Module.making))
@@ -48,18 +52,19 @@ List<_Destination> _destinations(RiekiStore store) => [
       (_) => const RecipeCostingScreen(),
     ),
   if (store.uses(Module.billing) || store.uses(Module.credit))
-    _Destination('Customers', Icons.people_outline, Icons.people, (_) => const CustomersScreen()),
-  _Destination('Items', Icons.category_outlined, Icons.category, (_) => const ItemsScreen()),
+    _Destination('Customers', Icons.people_outline, Icons.people, (_) => const CustomersScreen(), group: 2),
+  _Destination('Items', Icons.category_outlined, Icons.category, (_) => const ItemsScreen(), group: 2),
   if (store.uses(Module.stock))
-    _Destination('Suppliers', Icons.local_shipping_outlined, Icons.local_shipping, (_) => const SuppliersScreen()),
-  _Destination('Reports', Icons.insights_outlined, Icons.insights, (_) => const ReportsScreen()),
+    _Destination('Suppliers', Icons.local_shipping_outlined, Icons.local_shipping, (_) => const SuppliersScreen(), group: 2),
+  _Destination('Reports', Icons.insights_outlined, Icons.insights, (_) => const ReportsScreen(), group: 3),
   _Destination(
     'Expenses',
     Icons.account_balance_wallet_outlined,
     Icons.account_balance_wallet,
     (_) => const ExpensesScreen(),
+    group: 3,
   ),
-  _Destination('Settings', Icons.settings_outlined, Icons.settings, (_) => const SettingsScreen()),
+  _Destination('Settings', Icons.settings_outlined, Icons.settings, (_) => const SettingsScreen(), group: 3),
 ];
 
 /// Lets any screen switch the main section, e.g. ShellNav.go(context, 'Billing').
@@ -250,8 +255,10 @@ class _AppShellState extends State<AppShell> {
                 ),
               ),
               destinations: [
-                for (final d in dests)
+                for (final (i, d) in dests.indexed)
                   NavigationRailDestination(
+                    // A gap where a new group starts (work · records · reports).
+                    padding: EdgeInsets.only(top: i > 0 && dests[i - 1].group != d.group ? 14 : 0),
                     icon: Icon(d.icon),
                     selectedIcon: Icon(d.selectedIcon),
                     label: Text(d.label),

@@ -218,6 +218,8 @@ class _StockScreenState extends State<StockScreen> {
                             if (avg != null) Pill('avg ${inr(avg)}/${i.stockUnit}', color: t.colorScheme.outline),
                             if (e != null) Pill(expiryText(e), color: expiryColor(e) ?? t.colorScheme.tertiary),
                             if (qty < zero) const Pill('Negative stock', color: RiekiColors.loss),
+                            if (qty == zero && !(store.reorderInfo(i.id)?.low ?? false))
+                              Pill('Out of stock', color: t.colorScheme.error),
                             if (store.reorderInfo(i.id) case final r? when r.low)
                               Pill(
                                 'Low · buy ~${qtyText(r.suggest, maxScale: 1)} ${i.stockUnit}',
@@ -234,7 +236,11 @@ class _StockScreenState extends State<StockScreen> {
                             '${qtyText(qty)} ${i.stockUnit}',
                             style: t.textTheme.titleSmall
                                 ?.merge(tabular)
-                                .copyWith(color: qty < zero ? RiekiColors.loss : null),
+                                .copyWith(
+                                  color: qty < zero
+                                      ? RiekiColors.loss
+                                      : (qty == zero ? t.colorScheme.onSurfaceVariant : null),
+                                ),
                           ),
                           Text(inr(inv.onHandValue(id)), style: t.textTheme.bodySmall?.merge(tabular)),
                         ],
