@@ -4,6 +4,7 @@ import 'package:rieki_core/rieki_core.dart';
 
 import '../../data/db.dart';
 import '../../data/store.dart';
+import '../../widgets/food_mark.dart';
 import '../../widgets/common.dart';
 import 'backup_panel.dart';
 import '../../data/business_kind.dart';
@@ -202,10 +203,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   runSpacing: 8,
                   children: [
                     for (final (d, label) in const [(Diet.veg, 'Pure veg'), (Diet.nonVeg, 'Non-veg'), (Diet.mixed, 'Both')])
-                      ChoiceChip(
-                        label: Text(label),
+                      MarkChip(
+                        mark: d == Diet.mixed ? null : (d == Diet.veg ? FoodMark.veg : FoodMark.nonVeg),
+                        label: label,
                         selected: diet == d,
-                        onSelected: (_) => setState(() {
+                        onSelected: () => setState(() {
                           diet = d;
                           saved = false;
                         }),

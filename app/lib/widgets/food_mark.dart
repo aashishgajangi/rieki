@@ -52,3 +52,40 @@ class _MarkPainter extends CustomPainter {
   @override
   bool shouldRepaint(_MarkPainter o) => o.mark != mark;
 }
+
+/// A veg / non-veg choice that keeps the FSSAI mark visible when chosen (a
+/// plain chip would draw its tick over the mark). Chosen = the mark's colour
+/// as border and tint. [mark] null = no mark (e.g. "Both").
+class MarkChip extends StatelessWidget {
+  final FoodMark? mark;
+  final String label;
+  final bool selected;
+  final VoidCallback onSelected;
+  const MarkChip({super.key, required this.mark, required this.label, required this.selected, required this.onSelected});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final dark = t.brightness == Brightness.dark;
+    final color = switch (mark) {
+      FoodMark.veg => dark ? const Color(0xFF5DBB63) : vegGreen,
+      FoodMark.nonVeg => dark ? const Color(0xFFC98A5A) : nonVegBrown,
+      null => t.colorScheme.primary,
+    };
+    return ChoiceChip(
+      showCheckmark: false,
+      // The legal mark is printed on white; keep it readable in dark mode.
+      avatar: mark == null
+          ? null
+          : DecoratedBox(
+              decoration: BoxDecoration(color: dark ? Colors.white : null, borderRadius: BorderRadius.circular(3)),
+              child: Padding(padding: EdgeInsets.all(dark ? 1.5 : 0), child: FoodMarkIcon(mark!, size: dark ? 15 : 18)),
+            ),
+      label: Text(label, style: selected ? const TextStyle(fontWeight: FontWeight.w600) : null),
+      selected: selected,
+      selectedColor: color.withValues(alpha: dark ? .22 : .12),
+      side: BorderSide(color: selected ? color : t.colorScheme.outlineVariant, width: selected ? 2 : 1),
+      onSelected: (_) => onSelected(),
+    );
+  }
+}

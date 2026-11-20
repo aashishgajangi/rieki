@@ -304,11 +304,11 @@ class _SetupWizardState extends State<SetupWizard> {
             runSpacing: 8,
             children: [
               for (final (d, label) in const [(Diet.veg, 'Pure veg'), (Diet.nonVeg, 'Non-veg'), (Diet.mixed, 'Both veg & non-veg')])
-                ChoiceChip(
-                  avatar: d == Diet.mixed ? null : FoodMarkIcon(d == Diet.veg ? FoodMark.veg : FoodMark.nonVeg, size: 16),
-                  label: Text(label),
+                MarkChip(
+                  mark: d == Diet.mixed ? null : (d == Diet.veg ? FoodMark.veg : FoodMark.nonVeg),
+                  label: label,
                   selected: diet == d,
-                  onSelected: (_) => setState(() => diet = d),
+                  onSelected: () => setState(() => diet = d),
                 ),
             ],
           ),

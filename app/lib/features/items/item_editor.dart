@@ -640,11 +640,11 @@ class _ItemEditorState extends State<ItemEditor> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             for (final m in FoodMark.values)
-              ChoiceChip(
-                avatar: FoodMarkIcon(m),
-                label: Text(m == FoodMark.veg ? 'Veg' : 'Non-veg (incl. egg)'),
+              MarkChip(
+                mark: m,
+                label: m == FoodMark.veg ? 'Veg' : 'Non-veg (incl. egg)',
                 selected: (foodMark ?? (diet == Diet.nonVeg ? FoodMark.nonVeg : null)) == m,
-                onSelected: (_) => setState(() => foodMark = m),
+                onSelected: () => setState(() => foodMark = m),
               ),
           ],
         ),
