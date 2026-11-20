@@ -17,20 +17,27 @@ Files in this folder: `icon-512.png`, `feature-graphic.png` (1024×500),
 ## Main store listing
 **Short description** (80 max):
 
-> Recipe costing, purchases, stock & GST billing. Works offline. No tracking.
+> Costing, stock & GST billing for makers and shops. Works offline. No tracking.
 
 **Full description:**
 
 > Know what every product really costs.
 >
-> Rieki is costing, purchases, stock, production and GST billing for small food businesses — bakeries, sweet shops, snack and namkeen makers, dry-fruit packers, cloud kitchens and small traders.
+> Rieki is costing, purchases, stock and GST billing for small businesses that make or sell goods — food makers such as bakeries, sweet shops, snack and namkeen makers and cloud kitchens, and shops and traders of any goods: grocery, hardware, stationery, garments, gifts.
+>
+> Turn on only what you need: just billing, billing with stock, or full costing and production.
 >
 > PRIVATE BY DESIGN
 > • Works fully offline. Rieki talks only to your own phones and computers on your Wi-Fi (to keep them in sync) — never the internet.
-> • No account, no sign-up. Your recipes, costs and customers stay on your phone.
+> • No account, no sign-up. Your costs, margins and customers stay on your phone.
 > • No ads, no tracking, no data collection.
 >
-> RECIPE COSTING TO THE PAISA
+> SIMPLE FOR SHOPS AND TRADERS
+> • Purchases, bills and stock — no recipes or extra screens
+> • Margin on every sale, from what you really paid
+> • Prices inclusive or exclusive of GST
+>
+> RECIPE COSTING TO THE PAISA (FOR MAKERS)
 > • Ingredients, wastage, sub-recipes, packing, gas and labour
 > • True cost per piece or per kg, worked out exactly
 > • Selling price for the margin or markup you want
@@ -44,7 +51,7 @@ Files in this folder: `icon-512.png`, `feature-graphic.png` (1024×500),
 > STOCK AND PRODUCTION
 > • Record production batches; stock moves by itself
 > • Batches and expiry dates
-> • Raw material, packing and finished goods kept apart
+> • Goods for resale, raw material, packing and finished goods kept apart
 > • Stock count that shows exactly what is short
 >
 > GST BILLING

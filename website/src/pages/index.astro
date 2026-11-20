@@ -4,8 +4,12 @@ import { SITE, NAME, PRO_PRICE, EMAIL, PLAY_URL } from '../consts'
 
 const features = [
   {
+    title: 'Simple for shops and traders',
+    text: 'Only buy and sell? Rieki shows just purchases, bills, stock and your margin on every sale — no recipes, no extra screens. Switch on more when you need it.',
+  },
+  {
     title: 'Recipe costing to the paisa',
-    text: 'Ingredients, wastage, sub-recipes, packing, gas and labour. See the true cost per piece or per kg, and a selling price for the margin you want.',
+    text: 'If you make what you sell: ingredients, wastage, sub-recipes, packing, gas and labour. The true cost per piece or per kg, and a selling price for the margin you want.',
   },
   {
     title: 'Purchases from the bill itself',
@@ -13,11 +17,11 @@ const features = [
   },
   {
     title: 'Production batches',
-    text: 'Record what went in and what came out. Stock moves by itself, and every batch shows what it really cost.',
+    text: 'For makers: record what went in and what came out. Stock moves by itself, and every batch shows what it really cost.',
   },
   {
     title: 'Stock you can trust',
-    text: 'Batches and expiry dates, raw material, packing and finished goods kept apart, and a stock count that shows exactly what is short.',
+    text: 'Batches and expiry dates, goods for resale, raw material, packing and finished goods kept apart, and a stock count that shows exactly what is short.',
   },
   {
     title: 'GST billing',
@@ -37,7 +41,8 @@ const privacy = [
 
 const faqs = [
   ['Is my data really not uploaded anywhere?', 'Yes. Rieki stores everything on your own device and has no server to send it to. You make backups yourself, as files you keep where you choose.'],
-  ['Which businesses is Rieki for?', 'Small food makers — bakeries, sweet shops, snack and namkeen makers, dry-fruit packers, cloud kitchens — and small traders who buy, make or repack, and sell.'],
+  ['Which businesses is Rieki for?', 'Small businesses in India that make or sell goods: food makers — bakeries, sweet shops, snack and namkeen makers, dry-fruit packers, cloud kitchens — and shops and traders of any goods, such as grocery, hardware, stationery, garments and gifts.'],
+  ['I only buy and sell. Is Rieki too much for me?', 'No. Choose “I resell products” when you start: you get purchases, bills, stock and the margin on every sale, without recipes or production. Switch features on or off any time in Settings → Features.'],
   ['Does it work for GST?', 'Yes. GST rates, HSN codes, CGST + SGST within the state and IGST across states. Always have your accountant check your returns.'],
   ['What does it cost?', `Rieki is free for one device. Rieki Pro (${PRO_PRICE} a year with the first 14 days free, or ₹249 a month) adds up to 3 devices synced over your Wi-Fi, unlimited bill reading from photos and PDFs (Free reads 10 a month), and accountant exports. Subscribe in the app through Google Play.`],
 ]
@@ -50,7 +55,7 @@ const app = {
   applicationCategory: 'BusinessApplication',
   operatingSystem: 'Android, Linux',
   downloadUrl: 'https://play.google.com/store/apps/details?id=com.gajangi.rieki',
-  description: 'Offline recipe costing, purchases, stock, production and GST billing for small food businesses in India. Works offline, no account, no tracking.',
+  description: 'Offline costing, purchases, stock, production and GST billing for small makers, shops and traders in India. Works offline, no account, no tracking.',
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
 }
 const faqLd = {
@@ -60,8 +65,8 @@ const faqLd = {
 }
 ---
 <Base
-  title="Rieki — recipe costing and GST billing that never leaves your device"
-  description="Know the true cost of everything you make. Offline recipe costing, purchases, stock, production and GST billing for small food businesses in India. Works offline, no account, no tracking."
+  title="Rieki — costing, stock and GST billing that never leaves your device"
+  description="Know the true cost and margin of everything you make or sell. Offline costing, purchases, stock, production and GST billing for small makers, shops and traders in India. Works offline, no account, no tracking."
   jsonLd={[app, faqLd]}
 >
   <!-- Hero -->
@@ -75,7 +80,7 @@ const faqLd = {
         Know what every product really costs.
       </h1>
       <p class="max-w-xl text-lg leading-relaxed text-muted">
-        Recipe costing, purchases, stock, production and GST billing for small food businesses — on your phone and computer, with{' '}
+        Costing, purchases, stock and GST billing for small makers, shops and traders — on your phone and computer, with{' '}
         <strong class="font-semibold text-ink">no account, no tracking and nothing sent to any server.</strong>
       </p>
       <div class="flex flex-wrap items-center gap-3">
@@ -94,7 +99,7 @@ const faqLd = {
   <!-- Privacy promise -->
   <section class="bg-forest-deep text-cream" aria-labelledby="private">
     <div class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-      <h2 id="private" class="max-w-2xl text-3xl font-semibold text-white sm:text-4xl">Your recipes and margins are your business. They stay on your device.</h2>
+      <h2 id="private" class="max-w-2xl text-3xl font-semibold text-white sm:text-4xl">Your costs and margins are your business. They stay on your device.</h2>
       <div class="mt-10 grid gap-8 md:grid-cols-3">
         {privacy.map(([t, d]) => (
           <div class="border-t border-white/20 pt-5">
@@ -124,7 +129,7 @@ const faqLd = {
   <!-- Screens -->
   <section class="bg-cream/70" aria-labelledby="see-h">
     <div class="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-      <h2 id="see-h" class="text-3xl font-semibold text-forest-deep sm:text-4xl">The cost of a bread loaf, worked out</h2>
+      <h2 id="see-h" class="text-3xl font-semibold text-forest-deep sm:text-4xl">For makers: the cost of a bread loaf, worked out</h2>
       <p class="mt-3 max-w-2xl text-lg text-muted">Change a quantity, a wastage or a price and every figure updates — down to the exact paisa, with the price to charge for your margin.</p>
       <figure class="mt-10">
         <img src="/screens/recipe-costing.png" width="1440" height="960" loading="lazy" alt="Recipe costing for a 400 g bread loaf: ingredients, direct costs, cost per piece ₹20.69 and a suggested selling price of ₹41" class="w-full rounded-2xl border border-line shadow-lg" />
@@ -142,9 +147,9 @@ const faqLd = {
 
   <!-- Who for -->
   <section class="mx-auto max-w-6xl px-4 py-20 sm:px-6" aria-labelledby="who-h">
-    <h2 id="who-h" class="text-3xl font-semibold text-forest-deep sm:text-4xl">Made for small food makers and traders</h2>
+    <h2 id="who-h" class="text-3xl font-semibold text-forest-deep sm:text-4xl">Made for small makers, shops and traders</h2>
     <ul class="mt-8 flex flex-wrap gap-3 text-base font-medium">
-      {['Bakeries', 'Sweet shops', 'Snacks & namkeen', 'Dry fruits & packing', 'Cloud kitchens', 'Chocolates & desserts', 'Traders & repackers'].map((w) => (
+      {['Bakeries', 'Sweet shops', 'Snacks & namkeen', 'Dry fruits & packing', 'Cloud kitchens', 'Grocery & kirana', 'Hardware & stationery', 'Garments & gifts', 'Traders & repackers'].map((w) => (
         <li class="rounded-full border border-line bg-white px-4 py-2 text-ink">{w}</li>
       ))}
     </ul>
