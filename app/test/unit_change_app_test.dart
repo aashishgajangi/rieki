@@ -95,7 +95,7 @@ void main() {
 
     await open(tester, store, store.item(id));
     // Typed including GST: 432 before GST shows as 453.60.
-    expect(find.textContaining('(incl. GST'), findsOneWidget);
+    expect(find.textContaining('(inclusive of GST'), findsOneWidget);
     await pickUnit(tester, 'kg', 'pcs');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
@@ -150,7 +150,7 @@ void main() {
     await tester.pump();
     await tester.enterText(price, '35');
     await tester.pump();
-    expect(find.textContaining('₹33.33 + 5% GST'), findsOneWidget);
+    expect(find.text('₹33.33'), findsOneWidget);
     await tester.tap(find.text('Save'));
     await flush();
     final item = store.items.singleWhere((i) => i.name == 'Kaju Katli');
@@ -165,7 +165,7 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Item name'), 'Kaju Katli');
     await tester.tap(find.text('Made here'));
     await tester.pump();
-    expect(find.textContaining('(before GST'), findsOneWidget);
+    expect(find.textContaining('(exclusive of GST'), findsOneWidget);
     final price = find.ancestor(of: find.text('₹'), matching: find.byType(TextField)).last;
     await tester.ensureVisible(find.text('5%'));
     await tester.pumpAndSettle();

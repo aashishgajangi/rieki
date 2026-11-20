@@ -5,6 +5,7 @@ import 'package:rieki_core/rieki_core.dart';
 import '../../data/db.dart';
 import '../../data/store.dart';
 import '../../widgets/food_mark.dart';
+import '../../widgets/gst_split.dart';
 import '../../widgets/common.dart';
 import 'backup_panel.dart';
 import '../../data/business_kind.dart';
@@ -328,21 +329,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   },
                   decoration: InputDecoration(labelText: 'GSTIN', errorText: gstinError),
                 ),
-              if (scheme == GstScheme.regular)
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Selling prices I type include GST'),
-                  subtitle: Text(
-                    inclGst
-                        ? 'Type ₹35 → the customer pays ₹35 (₹33.33 + ₹1.67 GST at 5%). Profit is always worked out without GST.'
-                        : 'Type ₹35 → GST is added on top (₹36.75 at 5%).',
-                  ),
-                  value: inclGst,
-                  onChanged: (v) => setState(() {
-                    inclGst = v;
+              if (scheme == GstScheme.regular) ...[
+                const SizedBox(height: 8),
+                Text('Product prices are', style: t.textTheme.bodyMedium),
+                const SizedBox(height: 6),
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: true, label: Text('Inclusive of GST'), icon: Icon(Icons.inventory_2_outlined)),
+                    ButtonSegment(value: false, label: Text('Exclusive of GST'), icon: Icon(Icons.add_box_outlined)),
+                  ],
+                  selected: {inclGst},
+                  onSelectionChanged: (v) => setState(() {
+                    inclGst = v.first;
                     saved = false;
                   }),
                 ),
+                const SizedBox(height: 8),
+                GstSplit(price: di(100), rate: di(5), inclusive: inclGst, example: true),
+                const SizedBox(height: 12),
+              ],
               DropdownButtonFormField<String>(
                 key: ValueKey(stateCode),
                 initialValue: stateCode,

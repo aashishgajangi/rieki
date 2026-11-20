@@ -5,6 +5,7 @@ import 'package:rieki_core/rieki_core.dart';
 import '../../data/db.dart';
 import '../../widgets/barcode_scan.dart';
 import '../../widgets/food_mark.dart';
+import '../../widgets/gst_split.dart';
 import '../../data/store.dart';
 import '../../widgets/decimal_field.dart';
 import '../../widgets/gst_choice.dart';
@@ -472,7 +473,7 @@ class _ItemEditorState extends State<ItemEditor> {
             children: [
               Expanded(
                 child: Text(
-                  'Selling price per $stockUnit (${inclGst ? 'incl. GST' : (store.salesSvc.chargesGst ? 'before GST' : 'no GST')}'
+                  'Selling price per $stockUnit (${inclGst ? 'inclusive of GST' : (store.salesSvc.chargesGst ? 'exclusive of GST' : 'no GST')}'
                   '${_buys ? ', optional)' : ') — or let Recipe costing work it out'}',
                   style: t.textTheme.bodyMedium,
                 ),
@@ -485,13 +486,10 @@ class _ItemEditorState extends State<ItemEditor> {
               ),
             ],
           ),
-          if (inclGst && priceTyped != null && gst != null && gst! > zero)
+          if (store.salesSvc.chargesGst && priceTyped != null && priceTyped! > zero && gst != null && gst! > zero)
             Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                '${inr(priceBeforeGst(priceTyped!, gst!))} + ${qtyText(gst!)}% GST — profit is worked out on ${inr(priceBeforeGst(priceTyped!, gst!))}',
-                style: t.textTheme.bodySmall,
-              ),
+              padding: const EdgeInsets.only(top: 8),
+              child: GstSplit(price: priceTyped!, rate: gst!, inclusive: inclGst),
             ),
           const SizedBox(height: 12),
           Row(
