@@ -592,6 +592,31 @@ class StockService {
     }
   }
 
+  /// docs R26 — the item's stock unit changes ([from] → its new unit):
+  /// 1 [from] = [factor] new units. Every open batch is converted at the
+  /// same value; batch number, dates and expiry are kept. Main device only
+  /// (a helper's book follows when it takes in the main book).
+  Future<void> changeUnit(int itemId, String from, String to, Rational factor) => db.transaction(() async {
+    if (store.sync.isHelper) throw StateError('Change the unit on the main device');
+    final inv = await _loadInventory();
+    final rows = {for (final l in await (db.select(db.lots)..where((l) => l.itemId.equals(itemId))).get()) l.id: l};
+    final now = DateTime.now();
+    final pairs = inv.changeUnit('$itemId', factor, at: now, newLotId: newLotId, ref: 'UNIT');
+    for (final (old, fresh) in pairs) {
+      final o = rows[old.id];
+      await db.into(db.lots).insert(LotsCompanion.insert(
+        id: fresh.id,
+        itemId: itemId,
+        receivedAt: o?.receivedAt ?? now,
+        expiry: Value(o?.expiry),
+        batchNo: Value(o?.batchNo ?? ''),
+        mfgDate: Value(o?.mfgDate),
+      ));
+    }
+    final n = inv.movements.length - pairs.length * 2;
+    await _writeMovements(inv.movements.skip(n), note: 'Unit changed: 1 $from = ${qtyText(factor, maxScale: 6)} $to');
+  });
+
   /// Main device, after taking in a helper entry that happened at [t]: its
   /// stock movements (ids above [afterSeq]) that happened before a count
   /// already saved here are already in what was counted — balance them out

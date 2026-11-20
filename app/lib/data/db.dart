@@ -62,6 +62,10 @@ class Businesses extends Table {
   /// everything they had.
   TextColumn get modules => text().nullable()();
 
+  /// Selling prices are typed including GST (schema v28, docs R26a). They
+  /// are still stored before GST; only typing and showing change.
+  BoolColumn get pricesInclGst => boolean().withDefault(const Constant(true))();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -817,7 +821,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 27;
+  int get schemaVersion => 28;
 
   /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
   /// add a column only if it is not there yet.
@@ -845,6 +849,9 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
+      }
+      if (from < 28) {
+        await _addColumnIfMissing(m, businesses, businesses.pricesInclGst);
       }
       if (from < 27) {
         await _addColumnIfMissing(m, stockMovements, stockMovements.postedAt);

@@ -130,3 +130,13 @@ Rational returnShare({
 /// its own cost per stock unit × quantity, or zero when no cost is set.
 Rational nonStockCost(Rational stockQty, Rational? unitCost) =>
     unitCost == null ? zero : roundTo(stockQty * unitCost, unitCostScale);
+
+/// docs R26a — a selling price typed including GST, kept before GST (the
+/// way every price is stored), exact enough that adding the GST back and
+/// rounding to paise gives the typed price again.
+Rational priceBeforeGst(Rational inclusive, Rational gstRate) =>
+    roundTo(inclusive / (one + pct(gstRate)), unitCostScale);
+
+/// The price the customer pays: [beforeGst] plus GST, rounded to paise.
+Rational priceWithGst(Rational beforeGst, Rational gstRate) =>
+    roundMoney(beforeGst * (one + pct(gstRate)));

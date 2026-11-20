@@ -48,6 +48,11 @@ class _ItemEditorState extends State<ItemEditor> {
   String? gstError;
   late Rational? stdCost = widget.item?.standardCost;
   late Rational? salePrice = widget.item?.salePrice;
+
+  /// Prices typed including GST (Settings → GST, docs R26a); stored before.
+  late final bool inclGst = store.pricesInclGst;
+  late final Rational? _typed0 = salePrice == null ? null : (inclGst ? priceWithGst(salePrice!, widget.item!.gstRate) : salePrice);
+  late Rational? priceTyped = _typed0;
   late Rational? minStock = widget.item?.minStock;
   late StockClass? stockClass = widget.item?.stockClass;
   late FoodMark? foodMark = widget.item?.foodMark;
@@ -85,7 +90,18 @@ class _ItemEditorState extends State<ItemEditor> {
   /// may skip it (0 %, each purchase takes the rate from its bill).
   bool get _sells => kind != ItemKind.purchased || salePrice != null;
 
+  /// The price as stored (before GST) from what was typed.
+  Rational? _storedPrice() {
+    final p = priceTyped;
+    if (p == null) return null;
+    if (!inclGst) return p;
+    final old = widget.item;
+    if (old != null && p == _typed0 && gst == old.gstRate) return old.salePrice; // untouched
+    return priceBeforeGst(p, gst ?? zero);
+  }
+
   Future<void> _save() async {
+    salePrice = _storedPrice();
     if (gst == null && _sells) {
       setState(() {
         gstError = 'Choose the GST you charge customers';
@@ -135,7 +151,115 @@ class _ItemEditorState extends State<ItemEditor> {
       setState(() => error = 'Enter the cost per $stockUnit so the stock you have now has a value');
       return;
     }
-    final id = await store.db.saveItem(
+    final old = widget.item;
+    UnitChange? change;
+    var convertStock = false;
+    if (old != null && old.stockUnit != stockUnit) {
+      final r = await _unitChange(old, conv);
+      if (r == null) return;
+      (change, convertStock) = r;
+      if (change != null) {
+        if (stdCost != null && stdCost == old.standardCost) stdCost = change.perUnit(stdCost!);
+        if (salePrice != null && priceTyped == _typed0) salePrice = change.perUnit(salePrice!);
+        if (minStock != null && minStock == old.minStock) minStock = change.qty(minStock!);
+      }
+    }
+    final ch = change;
+    final id = await store.db.transaction(() async {
+      final id = await _write(code);
+      if (old != null && ch != null) {
+        final f = store.formulaForItem(old.id);
+        if (f != null && f.overheadPerUnit != zero) {
+          await (store.db.update(store.db.formulas)..where((x) => x.id.equals(f.id))).write(
+            FormulasCompanion(overheadPerUnit: Value(ch.perUnit(f.overheadPerUnit))),
+          );
+        }
+        if (convertStock) await store.stock.changeUnit(old.id, old.stockUnit, stockUnit, ch.factor);
+      }
+      return id;
+    });
+    if (opening != null) {
+      // Wait until the live store has the new item, then count its stock.
+      for (var i = 0; i < 50 && store.item(id) == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+      }
+      await store.stock.recordCount(id, opening, note: 'Opening stock');
+    }
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  /// docs R26 — the stock unit was changed on an item that may have stock.
+  /// Returns null to stop (error shown or cancelled), else the change (null
+  /// when the units can't be converted and there is no stock) and whether
+  /// stock is converted.
+  Future<(UnitChange?, bool)?> _unitChange(ItemRow old, UnitConverter conv) async {
+    final from = old.stockUnit, to = stockUnit;
+    final inv = store.inventory;
+    final onHand = inv.onHand('${old.id}');
+    final history = store.movements.any((m) => m.itemId == old.id);
+    if (history && store.sync.isHelper) {
+      setState(() => error = 'Change the unit on the main device — it keeps this item\'s stock');
+      return null;
+    }
+    if (onHand < zero) {
+      setState(() => error = 'Stock of ${old.name} is below zero. Count it first, then change the unit.');
+      return null;
+    }
+    UnitChange? change;
+    try {
+      change = UnitChange(conv.factor(Units.parse(from), Units.parse(to)));
+    } on UnitConversionError {
+      change = null;
+    }
+    if (change == null && onHand > zero) {
+      setState(
+        () => error = 'You have ${qtyText(onHand)} $from. Add a conversion below (for example 1 $to = 50 g) so it '
+            'can be converted to $to — or count it to 0 first.',
+      );
+      return null;
+    }
+    // Recipes that use or make this item must still work in the new unit.
+    final f = store.formulaForItem(old.id);
+    final recipes = [
+      if (f != null && !conv.canConvert(Units.parse(f.outputUnit))) 'its recipe makes it in ${f.outputUnit}',
+      for (final l in store.formulaLines.where((l) => l.itemId == old.id))
+        if (!conv.canConvert(Units.parse(l.unit)))
+          'the recipe for ${store.item(store.formulas.firstWhere((x) => x.id == l.formulaId).outputItemId)?.name ?? '?'} uses it in ${l.unit}',
+    ];
+    if (recipes.isNotEmpty) {
+      setState(() => error = 'Can\'t change to $to: ${recipes.join('; ')}. Add a conversion below first.');
+      return null;
+    }
+    final value = inv.onHandValue('${old.id}');
+    String per(Rational? p) => p == null ? '' : inr(p);
+    final lines = <String>[
+      if (onHand > zero && change != null) ...[
+        'Stock: ${qtyText(onHand)} $from → ${qtyText(change.qty(onHand))} $to',
+        'Value stays ${inr(value)} (cost ${per(value / onHand)}/$from → ${per(change.perUnit(value / onHand))}/$to)',
+      ],
+      if (change != null && old.salePrice != null && priceTyped == _typed0)
+        'Selling price: ${per(_typed0)}/$from → ${per(inclGst ? priceWithGst(change.perUnit(old.salePrice!), gst ?? zero) : change.perUnit(old.salePrice!))}/$to',
+      if (priceTyped != null && priceTyped != _typed0) 'Selling price: ${per(priceTyped)}/$to (as you typed)',
+      if (change == null) 'No stock to convert. Check the cost and selling price — they are now per $to.',
+      'Old bills keep their units. Sync your other devices before changing.',
+    ];
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Change unit from $from to $to?'),
+        content: Text(lines.join('\n\n')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Change unit')),
+        ],
+      ),
+    );
+    if (ok != true) return null;
+    return (change, onHand > zero && change != null);
+  }
+
+  Future<int> _write(String code) async {
+    return store.db.saveItem(
       ItemsCompanion(
         id: widget.item == null ? const Value.absent() : Value(widget.item!.id),
         name: Value(name.text.trim()),
@@ -175,14 +299,6 @@ class _ItemEditorState extends State<ItemEditor> {
           ),
       ],
     );
-    if (opening != null) {
-      // Wait until the live store has the new item, then count its stock.
-      for (var i = 0; i < 50 && store.item(id) == null; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 40));
-      }
-      await store.stock.recordCount(id, opening, note: 'Opening stock');
-    }
-    if (mounted) Navigator.of(context).pop();
   }
 
   Future<void> _archive() async {
@@ -356,15 +472,27 @@ class _ItemEditorState extends State<ItemEditor> {
             children: [
               Expanded(
                 child: Text(
-                  _buys
-                      ? 'Selling price per $stockUnit (before GST, optional)'
-                      : 'Selling price per $stockUnit (before GST) — or let Recipe costing work it out',
+                  'Selling price per $stockUnit (${inclGst ? 'incl. GST' : (store.salesSvc.chargesGst ? 'before GST' : 'no GST')}'
+                  '${_buys ? ', optional)' : ') — or let Recipe costing work it out'}',
                   style: t.textTheme.bodyMedium,
                 ),
               ),
-              DecimalField.optional(value: salePrice, prefix: '₹', width: 130, onOptionalChanged: (v) => salePrice = v),
+              DecimalField.optional(
+                value: priceTyped,
+                prefix: '₹',
+                width: 130,
+                onOptionalChanged: (v) => setState(() => priceTyped = v),
+              ),
             ],
           ),
+          if (inclGst && priceTyped != null && gst != null && gst! > zero)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                '${inr(priceBeforeGst(priceTyped!, gst!))} + ${qtyText(gst!)}% GST — profit is worked out on ${inr(priceBeforeGst(priceTyped!, gst!))}',
+                style: t.textTheme.bodySmall,
+              ),
+            ),
           const SizedBox(height: 12),
           Row(
             children: [

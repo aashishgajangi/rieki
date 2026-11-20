@@ -172,3 +172,15 @@ const _unitAliases = {
   'qtl': 'quintal', 'ton': 'tonne', 'tons': 'tonne', 'mt': 'tonne',
   'mtr': 'm', 'meter': 'm', 'metre': 'm', 'feet': 'ft', 'foot': 'ft',
 };
+
+/// docs R26 — an item's stock unit changes: 1 old unit = [factor] new units.
+class UnitChange {
+  final Rational factor;
+  const UnitChange(this.factor);
+
+  /// A quantity in the old unit, in the new unit.
+  Rational qty(Rational oldQty) => roundTo(oldQty * factor, qtyScale);
+
+  /// A price or cost per old unit, per new unit.
+  Rational perUnit(Rational perOld) => roundTo(perOld / factor, unitCostScale);
+}

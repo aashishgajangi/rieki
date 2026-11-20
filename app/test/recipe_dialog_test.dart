@@ -73,7 +73,9 @@ void main() {
     final bread = store.items.singleWhere((i) => i.name == 'Bread loaf 400 g');
     expect(bread.kind, ItemKind.manufactured);
     expect(bread.stockUnit, 'pcs');
-    expect(bread.salePrice, di(35)); // optional price given at creation
+    // Optional price given at creation, typed including GST (docs R26a).
+    expect(bread.salePrice, d('33.333333'));
+    expect(store.salesSvc.defaultPrice(bread, 'pcs', includeTax: true), di(35));
     expect(bread.gstRate, di(5));
     final f = store.formulaForItem(bread.id)!;
     expect(f.outputQty, di(40));

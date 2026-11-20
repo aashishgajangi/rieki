@@ -18,6 +18,11 @@ enum MovementType {
   /// A known cost (like a purchase) but never income or loss. Stored by
   /// name — always append new values at the end.
   opening,
+
+  /// The item's stock unit changed (docs R26): each open lot leaves in the
+  /// old unit and comes back in the new one, at the same value.
+  unitChangeOut,
+  unitChangeIn,
 }
 
 bool _isInbound(MovementType t) => const {
@@ -26,6 +31,7 @@ bool _isInbound(MovementType t) => const {
       MovementType.adjustmentIn,
       MovementType.returnIn,
       MovementType.opening,
+      MovementType.unitChangeIn,
     }.contains(t);
 
 class Lot {
@@ -191,6 +197,8 @@ class Inventory {
     for (var i = _movements.length - 1; i >= 0; i--) {
       final m = _movements[i];
       if (m.itemId != itemId || reversed.contains(m.seq)) continue;
+      // Earlier receipts are in the old unit (docs R26).
+      if (m.type == MovementType.unitChangeIn) return m.value / m.qty;
       if (m.type == MovementType.purchase || m.type == MovementType.productionIn || m.type == MovementType.opening) {
         return m.value / m.qty;
       }
@@ -338,6 +346,34 @@ class Inventory {
     }
     _movements.addAll(out);
     return IssueResult(out);
+  }
+
+  /// docs R26 — the item's stock unit changed: 1 old unit = [factor] new
+  /// units. Each open lot is emptied (unitChangeOut) and received again in
+  /// the new unit (unitChangeIn) at the same value and expiry, under the id
+  /// [newLotId] gives. Returns the (old lot, new lot) pairs. Stock below
+  /// zero cannot be converted (count it first).
+  List<(Lot, Lot)> changeUnit(String itemId, Rational factor,
+      {required DateTime at, required String Function() newLotId, String? ref}) {
+    if (factor <= zero) throw ArgumentError('factor must be positive');
+    if (_negative(itemId) > zero) {
+      throw StateError('stock of $itemId is below zero — count it first');
+    }
+    final pairs = <(Lot, Lot)>[];
+    for (final lot in _pickOrder(itemId)) {
+      final q = lot.remainingQty;
+      final v = lot.remainingValue;
+      lot.remainingQty = zero;
+      lot.remainingValue = zero;
+      _movements.add(StockMovement(
+          seq: ++_seq, itemId: itemId, lotId: lot.id, type: MovementType.unitChangeOut,
+          qty: -q, value: -v, at: at, ref: ref));
+      final fresh = receive(
+          itemId: itemId, qty: q * factor, value: v, at: at,
+          type: MovementType.unitChangeIn, lotId: newLotId(), expiry: lot.expiry, ref: ref);
+      pairs.add((lot, fresh));
+    }
+    return pairs;
   }
 
   /// Reverses a movement with an opposite entry. The original stays.

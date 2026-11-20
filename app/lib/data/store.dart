@@ -216,6 +216,9 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
   bool canUse(Module m) => true;
 
   /// Bills take this item out of stock (docs R11a).
+  /// Selling prices are typed and shown including GST (docs R26a).
+  bool get pricesInclGst => salesSvc.chargesGst && (business?.pricesInclGst ?? true);
+
   bool tracksStock(int itemId) => uses(Module.stock) && (item(itemId)?.trackStock ?? true);
 
   Map<int, ItemRow>? _itemById;

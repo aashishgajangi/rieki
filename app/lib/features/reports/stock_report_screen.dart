@@ -23,6 +23,7 @@ const flowLabel = {
   StockFlow.returnedOut: 'Returned to supplier',
   StockFlow.wasted: 'Written off (wasted)',
   StockFlow.countDifference: 'Stock count difference',
+  StockFlow.unitChange: 'Unit changed',
 };
 
 /// Where a movement came from, and the screen that shows it.

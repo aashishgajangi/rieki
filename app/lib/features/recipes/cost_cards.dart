@@ -268,6 +268,9 @@ class ProfitCard extends StatelessWidget {
   final String productName;
   final String stockUnit;
   final Rational? salePrice; // per stock unit, before GST
+
+  /// GST charged on the price (null = no GST): shows what the customer pays.
+  final Rational? gstRate;
   final Rational fullCostPerStockUnit;
   final Rational batchStockQty;
   final String batchLabel;
@@ -281,6 +284,7 @@ class ProfitCard extends StatelessWidget {
     required this.productName,
     required this.stockUnit,
     required this.salePrice,
+    this.gstRate,
     required this.fullCostPerStockUnit,
     required this.batchStockQty,
     required this.batchLabel,
@@ -319,7 +323,8 @@ class ProfitCard extends StatelessWidget {
             Text('Selling price & profit', style: t.textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(
-              'Cost ${inr(fullCostPerStockUnit)} per $stockUnit. Pick a margin, or type your own price — billing uses it.',
+              'Cost ${inr(fullCostPerStockUnit)} per $stockUnit. Pick a margin, or type your own price — billing uses it.'
+              '${gstRate == null ? '' : ' Prices here are before GST${p == null ? '' : ' (customer pays ${inr(priceWithGst(p, gstRate!))} with ${qtyText(gstRate!)}% GST)'}.'}',
               style: t.textTheme.bodySmall,
             ),
             if (base != null) ...[

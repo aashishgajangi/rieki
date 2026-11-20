@@ -270,6 +270,8 @@ String movementLabel(MovementType t) => switch (t) {
   MovementType.returnOut => 'Returned to supplier',
   MovementType.reversal => 'Reversal',
   MovementType.opening => 'Opening stock',
+  MovementType.unitChangeOut => 'Unit changed (old unit out)',
+  MovementType.unitChangeIn => 'Unit changed (new unit in)',
 };
 
 /// The document a movement came from, in words ('' when none).

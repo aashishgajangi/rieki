@@ -33,6 +33,9 @@ enum StockFlow {
 
   /// Stock count found more (+) or less (−) than the books.
   countDifference,
+
+  /// The stock unit changed (docs R26): same value, quantity in the new unit.
+  unitChange,
 }
 
 /// Movement type → flow. A reversal counts against the flow it undoes,
@@ -47,6 +50,7 @@ StockFlow flowOf(MovementType t) => switch (t) {
       MovementType.returnOut => StockFlow.returnedOut,
       MovementType.wastage => StockFlow.wasted,
       MovementType.adjustmentIn || MovementType.adjustmentOut => StockFlow.countDifference,
+      MovementType.unitChangeOut || MovementType.unitChangeIn => StockFlow.unitChange,
       MovementType.reversal => throw ArgumentError('a reversal takes the flow of what it reverses'),
     };
 

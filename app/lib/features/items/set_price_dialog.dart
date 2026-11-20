@@ -33,8 +33,15 @@ class _SetPriceDialog extends StatefulWidget {
 }
 
 class _SetPriceDialogState extends State<_SetPriceDialog> {
-  late Rational? price = widget.item.salePrice;
+  /// What is typed: including GST when Settings says so (docs R26a).
+  late final bool incl = widget.store.pricesInclGst;
+  late Rational? price = widget.item.salePrice == null
+      ? null
+      : (incl ? priceWithGst(widget.item.salePrice!, widget.item.gstRate) : widget.item.salePrice);
   int gen = 0;
+
+  /// Before GST (how prices are stored and profit is worked out).
+  Rational? get _before => price == null ? null : (incl ? priceBeforeGst(price!, widget.item.gstRate) : price);
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +73,8 @@ class _SetPriceDialogState extends State<_SetPriceDialog> {
                   for (final m in [20, 30, 40, 50])
                     Builder(
                       builder: (_) {
-                        final p = ceilToStep(priceForMargin(cost, di(m)), one);
+                        final ex = priceForMargin(cost, di(m));
+                        final p = ceilToStep(incl ? priceWithGst(ex, item.gstRate) : ex, one);
                         return ActionChip(
                           label: Text('$m% → ${inr(p)}'),
                           onPressed: () => setState(() {
@@ -82,7 +90,7 @@ class _SetPriceDialogState extends State<_SetPriceDialog> {
             const SizedBox(height: 14),
             Row(
               children: [
-                Expanded(child: Text(gst ? 'Price per $u (before GST)' : 'Price per $u')),
+                Expanded(child: Text(gst ? 'Price per $u (${incl ? 'incl.' : 'before'} GST)' : 'Price per $u')),
                 DecimalField.optional(
                   key: ValueKey(gen),
                   value: price,
@@ -94,14 +102,14 @@ class _SetPriceDialogState extends State<_SetPriceDialog> {
             ),
             if (price != null && price! > zero) ...[
               const SizedBox(height: 8),
-              if (gst)
-                Text(
-                  'Customer pays ${inr(roundMoney(price! * (one + pct(item.gstRate))))} incl. ${qtyText(item.gstRate)}% GST',
-                ),
+              if (gst && incl)
+                Text('${inr(_before!)} + ${qtyText(item.gstRate)}% GST · customer pays ${inr(price!)}'),
+              if (gst && !incl)
+                Text('Customer pays ${inr(priceWithGst(price!, item.gstRate))} incl. ${qtyText(item.gstRate)}% GST'),
               if (cost != null)
                 Text(
-                  'Profit ${inr(price! - cost)} per $u (${fixed(marginPctOf(price!, cost), 1)}% margin)',
-                  style: TextStyle(color: price! >= cost ? RiekiColors.profit : RiekiColors.loss),
+                  'Profit ${inr(_before! - cost)} per $u (${fixed(marginPctOf(_before!, cost), 1)}% margin)',
+                  style: TextStyle(color: _before! >= cost ? RiekiColors.profit : RiekiColors.loss),
                 ),
             ],
           ],
@@ -115,7 +123,7 @@ class _SetPriceDialogState extends State<_SetPriceDialog> {
               : () async {
                   await (widget.store.db.update(
                     widget.store.db.items,
-                  )..where((i) => i.id.equals(item.id))).write(ItemsCompanion(salePrice: Value(price)));
+                  )..where((i) => i.id.equals(item.id))).write(ItemsCompanion(salePrice: Value(_before)));
                   if (context.mounted) Navigator.pop(context, true);
                 },
           child: const Text('Save price'),

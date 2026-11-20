@@ -183,6 +183,7 @@ class _RecipeCostingScreenState extends State<RecipeCostingScreen> {
           productName: output.name,
           stockUnit: output.stockUnit,
           salePrice: output.salePrice,
+          gstRate: store.salesSvc.chargesGst ? output.gstRate : null,
           fullCostPerStockUnit: cost.unitCost + f.overheadPerUnit,
           batchStockQty: cost.outputStockQty,
           batchLabel:
@@ -766,7 +767,10 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
               Row(
                 children: [
                   Expanded(
-                    child: Text('Selling price per $unit (before GST)\nOptional — if you already know it', style: t.textTheme.bodyMedium),
+                    child: Text(
+                      'Selling price per $unit (${store.pricesInclGst ? 'incl.' : 'before'} GST)\nOptional — if you already know it',
+                      style: t.textTheme.bodyMedium,
+                    ),
                   ),
                   DecimalField.optional(
                     key: ValueKey('newprice-$unit'),
@@ -796,6 +800,11 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
         FilledButton(
           onPressed: () async {
             var itemId = existing?.id;
+            // Typed including GST (docs R26a) → stored before GST.
+            final rate = existing?.gstRate ?? gst;
+            final price = this.price == null || !store.pricesInclGst || rate == null
+                ? this.price
+                : priceBeforeGst(this.price!, rate);
             if (itemId == null) {
               final n = name.text.trim();
               if (n.isEmpty) return setState(() => error = 'Type the product name');

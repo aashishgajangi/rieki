@@ -40,6 +40,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late BusinessType type = b.type;
   late String packId = b.packId;
   late GstScheme scheme = b.gstScheme;
+  late bool inclGst = b.pricesInclGst;
   late String stateCode = b.stateCode;
   String? gstinError;
   String? dbPath;
@@ -87,6 +88,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         invoiceNote: Value(note.text.trim()),
         type: Value(type),
         gstScheme: Value(scheme),
+        pricesInclGst: Value(inclGst),
         stateCode: Value(stateCode),
         gstin: Value(scheme == GstScheme.unregistered || g.isEmpty ? null : g),
         packId: Value(packId),
@@ -323,6 +325,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     });
                   },
                   decoration: InputDecoration(labelText: 'GSTIN', errorText: gstinError),
+                ),
+              if (scheme == GstScheme.regular)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Selling prices I type include GST'),
+                  subtitle: Text(
+                    inclGst
+                        ? 'Type ₹35 → the customer pays ₹35 (₹33.33 + ₹1.67 GST at 5%). Profit is always worked out without GST.'
+                        : 'Type ₹35 → GST is added on top (₹36.75 at 5%).',
+                  ),
+                  value: inclGst,
+                  onChanged: (v) => setState(() {
+                    inclGst = v;
+                    saved = false;
+                  }),
                 ),
               DropdownButtonFormField<String>(
                 key: ValueKey(stateCode),

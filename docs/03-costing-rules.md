@@ -578,3 +578,37 @@ FSSAI consultant.
   or A4 sticker sheets (12 / 21 / 65), with "start at sticker no." for a
   used sheet. Small labels (50×25, 65-per-sheet) carry name, mark, net qty,
   MRP, unit price, batch, dates, FSSAI no. and barcode.
+
+## R26. Changing an item's stock unit
+
+Stock quantities carry no unit of their own: they are in the item's stock
+unit. Renaming the unit (kg → pcs) without converting would read 99 kg as
+99 pcs at the kg cost, so a unit change on an item with stock converts it:
+
+- 1 old unit = *factor* new units, found from standard links (kg ↔ g) and the
+  item's conversions (1 pcs = 50 g → 1 kg = 20 pcs).
+- Each open lot leaves in the old unit (`unitChangeOut`) and comes back in the
+  new one (`unitChangeIn`) with qty × factor at the **same value**; expiry,
+  batch number and dates are kept. The ledger only grows; old bills keep
+  their units. Example: 99 kg worth ₹34,189.20 → 1,980 pcs worth ₹34,189.20.
+- The last unit cost restarts from the `unitChangeIn` (earlier receipts are
+  in the old unit). In the stock report the change is its own line,
+  "Unit changed", with zero value.
+- Cost per unit, the selling price and the low-stock alert are converted when
+  the owner did not change them in the same edit (price ÷ factor, alert ×
+  factor, rounded to 6 decimals); a recipe's overhead per unit too.
+- Refused, with what to do: stock but no way to convert (add a conversion or
+  count to 0), stock below zero (count first), a recipe that would no longer
+  convert, or on a helper device (change it on the main device; sync helpers
+  first).
+
+## R26a. Selling prices typed including GST
+
+Prices are always **stored before GST**; costing, margins and profit use that.
+Settings → GST "Selling prices I type include GST" (on by default) changes
+only typing and showing: typed ₹35 at 5% is stored as
+round6(35 ÷ 1.05) = 33.333333, and the bill price round2(33.333333 × 1.05) =
+₹35.00 again — exact for every rate and any paise price. Profit per piece is
+worked out on ₹33.33. A GST-registered (regular) business cannot issue a bill
+without GST on a taxable item; composition gives a Bill of Supply, exempt items
+use 0 %.
