@@ -402,7 +402,10 @@ class _ItemEditorState extends State<ItemEditor> {
               final auto = stockClassOf(
                 kind: kind,
                 usedInRecipe: widget.item != null && store.formulaLines.any((l) => l.itemId == widget.item!.id),
-                sold: salePrice != null || (widget.item != null && store.saleLines.any((l) => l.itemId == widget.item!.id)),
+                sold:
+                    !store.uses(Module.making) ||
+                    priceTyped != null ||
+                    (widget.item != null && store.saleLines.any((l) => l.itemId == widget.item!.id)),
                 category: category.text,
               );
               return DropdownButtonFormField<StockClass?>(

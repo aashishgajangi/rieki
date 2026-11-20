@@ -36,3 +36,12 @@ Each pack also carries the words its screens use: `formulaTerm` (Recipe / Kit / 
 `runTerm` (Batch / Assembly / Work order), `inputTerm` (ingredients / items /
 components), `productExamples` and `runExample` (hint text in New recipe).
 No screen hard-codes food words.
+
+## Shop / trading (any goods) — pack `shop` (2026-11-19)
+
+The default for "I resell products": buy ready goods, sell with margin. No
+recipes or production, no food questions, the basic packing label, no expiry
+by default, warranty available. Food resellers (grocery, sweets, dry fruits)
+choose **Food & grocery shop** (pack `retail`, unchanged id), which keeps the
+FSSAI number on bills and the veg / non-veg mark. Without the Making module a
+bought item is "Traded goods", never "Raw materials".

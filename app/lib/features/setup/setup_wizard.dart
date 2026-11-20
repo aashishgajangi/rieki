@@ -290,6 +290,8 @@ class _SetupWizardState extends State<SetupWizard> {
             p.description,
             p.id == 'food'
                 ? Icons.bakery_dining_outlined
+                : p.id == 'retail'
+                ? Icons.local_grocery_store_outlined
                 : p.id == 'electronics'
                 ? Icons.memory_outlined
                 : Icons.storefront_outlined,
@@ -474,7 +476,11 @@ class _SetupWizardState extends State<SetupWizard> {
           (v) => setState(() => sample = v),
         ),
       ] else
-        Text('You are all set. Add your items first, then your ${pack.formulaTerm.toLowerCase()}s.'),
+        Text(
+          pack.production
+              ? 'You are all set. Add your items first, then your ${pack.formulaTerm.toLowerCase()}s.'
+              : 'You are all set. Add the items you buy and sell, then make your first purchase and bill.',
+        ),
     ],
   );
 }

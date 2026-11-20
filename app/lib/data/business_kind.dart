@@ -1,13 +1,13 @@
 import 'package:rieki_core/rieki_core.dart';
 
 
-/// Industries that fit what the business does: resellers get the reseller
-/// pack (no recipes/production); makers and "both" get the packs with
+/// Industries that fit what the business does: resellers get the trading
+/// packs (any goods first, then food & grocery; no recipes/production); makers and "both" get the packs with
 /// production. Used by the setup wizard and Settings.
 /// Rieki is for food businesses first: packs in [hiddenPacks] are not offered
 /// to new businesses, but a business already using one ([keep]) keeps it.
 List<IndustryPack> packsFor(BusinessType t, {String? keep}) => t == BusinessType.reseller
-    ? [resellerPack]
+    ? [shopPack, resellerPack]
     : industryPacks.where((p) => p.production && (!hiddenPacks.contains(p.id) || p.id == keep)).toList();
 
 const hiddenPacks = {'electronics'};

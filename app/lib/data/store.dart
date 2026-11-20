@@ -393,7 +393,8 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
   StockClass stockClassOfItem(ItemRow i) => stockClassOf(
     kind: i.kind,
     usedInRecipe: formulaLines.any((l) => l.itemId == i.id),
-    sold: i.salePrice != null || saleLines.any((l) => l.itemId == i.id),
+    // Without Making nothing goes into a recipe: bought goods are for resale.
+    sold: !uses(Module.making) || i.salePrice != null || saleLines.any((l) => l.itemId == i.id),
     category: i.category,
     override: i.stockClass,
   );

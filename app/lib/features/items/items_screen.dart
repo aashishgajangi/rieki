@@ -42,7 +42,9 @@ class _ItemsScreenState extends State<ItemsScreen> {
         PageHeader(
           help: Help.items,
           title: 'Items',
-          subtitle: 'Raw materials, packing, semi-finished and finished goods',
+          subtitle: store.uses(Module.making)
+              ? 'Raw materials, packing, semi-finished and finished goods'
+              : 'Goods you buy and sell, packing and consumables',
           action: Wrap(
             spacing: 8,
             runSpacing: 8,

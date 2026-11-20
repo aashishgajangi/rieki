@@ -181,10 +181,31 @@ const foodPack = IndustryPack(
   allergenHints: indianAllergenHints,
 );
 
+/// General trading: any ready goods bought and sold with margin. No food
+/// questions; the basic packing label.
+const shopPack = IndustryPack(
+  id: 'shop',
+  name: 'Shop / trading (any goods)',
+  description: 'Buy ready goods and sell with margin: hardware, stationery, garments, gifts, electronics…',
+  formulaTerm: 'Kit',
+  runTerm: 'Assembly',
+  inputTerm: 'items',
+  productExamples: 'Gift set, Combo pack',
+  runExample: 'one assembly → 10 gift sets',
+  production: false,
+  expiry: false,
+  warranty: true,
+  serials: false,
+  categories: ['Goods for resale', 'Packing material', 'Consumables'],
+  preferredUnits: ['pcs', 'kg', 'l', 'm', 'dozen'],
+  defaultTracking: Tracking.none,
+);
+
+/// Reselling food (grocery, sweets, dry fruits): FSSAI number on bills.
 const resellerPack = IndustryPack(
   id: 'retail',
-  name: 'Reseller / retail',
-  description: 'Buy finished products and resell with margin',
+  name: 'Food & grocery shop',
+  description: 'Resell packed food, sweets, dry fruits, grocery — FSSAI number on bills',
   formulaTerm: 'Kit',
   runTerm: 'Assembly',
   inputTerm: 'items',
@@ -221,7 +242,7 @@ const electronicsPack = IndustryPack(
 );
 
 /// Packs available today. More arrive per docs/04 rollout order.
-const industryPacks = [foodPack, resellerPack, electronicsPack];
+const industryPacks = [foodPack, shopPack, resellerPack, electronicsPack];
 
 IndustryPack packById(String id) =>
     industryPacks.firstWhere((p) => p.id == id, orElse: () => foodPack);

@@ -38,7 +38,7 @@ class SuppliersScreen extends StatelessWidget {
           EmptyState(
             icon: Icons.local_shipping_outlined,
             title: 'No suppliers yet',
-            message: 'Add the people you buy raw material from.',
+            message: store.uses(Module.making) ? 'Add the people you buy raw material from.' : 'Add the people you buy goods from.',
             action: FilledButton(
               onPressed: () => showEditor(context, const SupplierEditor()),
               child: const Text('Add supplier'),
