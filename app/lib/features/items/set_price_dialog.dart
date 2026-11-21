@@ -59,7 +59,8 @@ class _SetPriceDialogState extends State<_SetPriceDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              cost == null ? 'Cost not known yet (add a recipe or purchase).' : 'Your cost: ${inr(cost)} per $u',
+              cost == null
+                  ? 'Cost not known yet (${widget.store.uses(Module.making) ? 'add a recipe or purchase' : 'enter a purchase or the item\'s cost'}).' : 'Your cost: ${inr(cost)} per $u',
               style: t.textTheme.titleSmall,
             ),
             if (cost != null) ...[

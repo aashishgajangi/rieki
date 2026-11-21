@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:rieki_core/rieki_core.dart';
 
+import '../data/store.dart';
 import 'decimal_field.dart';
 
 /// GST slabs in use (0, 5, 18, 40 %, plus 3 % and 0.25 % for a few goods).
@@ -21,6 +22,7 @@ class GstChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final other = value != null && !gstSlabs.any((g) => d(g) == value);
+    final food = context.getInheritedWidgetOfExactType<AppScope>()?.notifier?.pack.foodLabels ?? false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -28,7 +30,7 @@ class GstChoice extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           forSale
-              ? 'Printed on your bills. Most packed food is 5% — check the rate for your product with your CA.'
+              ? 'Printed on your bills. ${food ? 'Most packed food is 5% — c' : 'C'}heck the rate for your product (HSN) with your CA.'
               : 'Only fills in purchases for you; each purchase can use the rate on its bill. Not sure? Skip.',
           style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
         ),

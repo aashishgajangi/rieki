@@ -89,7 +89,7 @@ class _ItemEditorState extends State<ItemEditor> {
 
   /// Items you sell must have the GST you charge chosen; bought-only items
   /// may skip it (0 %, each purchase takes the rate from its bill).
-  bool get _sells => kind != ItemKind.purchased || salePrice != null;
+  bool get _sells => kind != ItemKind.purchased || priceTyped != null;
 
   /// The price as stored (before GST) from what was typed.
   Rational? _storedPrice() {

@@ -40,7 +40,7 @@ class _ItemsScreenState extends State<ItemsScreen> {
       padding: const EdgeInsets.all(24),
       children: [
         PageHeader(
-          help: Help.items,
+          help: store.uses(Module.making) ? Help.items : Help.itemsShop,
           title: 'Items',
           subtitle: store.uses(Module.making)
               ? 'Raw materials, packing, semi-finished and finished goods'

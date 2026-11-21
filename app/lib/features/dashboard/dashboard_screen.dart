@@ -218,7 +218,7 @@ class DashboardScreen extends StatelessWidget {
           PageHeader(
             title: 'Namaste, ${store.business?.name ?? ''}',
             subtitle: allDone ? 'Here is your business today.' : 'Let\'s set up Rieki together — one step at a time.',
-            help: Help.home,
+            help: store.uses(Module.making) ? Help.home : Help.homeShop,
           ),
           if (store.syncProblems.isNotEmpty) ...[
             const SizedBox(height: 12),

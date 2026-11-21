@@ -110,7 +110,7 @@ class _StockScreenState extends State<StockScreen> {
       padding: const EdgeInsets.all(24),
       children: [
         PageHeader(
-          help: Help.stock,
+          help: store.uses(Module.making) ? Help.stock : Help.stockShop,
           title: 'Stock',
           subtitle: 'Live quantity, value and expiry — from every purchase and use',
           action: Wrap(
@@ -368,7 +368,7 @@ class StockDetail extends StatelessWidget {
           Text(
             planning == null
                 ? 'No cost known yet'
-                : 'Cost used in recipes: ${inr(planning, scale: 4)}/${item.stockUnit} (${store.costSource(id)})',
+                : '${store.uses(Module.making) ? 'Cost used in recipes' : 'Current cost'}: ${inr(planning, scale: 4)}/${item.stockUnit} (${store.costSource(id)})',
             style: t.textTheme.bodySmall,
           ),
           const SizedBox(height: 14),

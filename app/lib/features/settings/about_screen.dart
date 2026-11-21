@@ -57,7 +57,7 @@ class AboutScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Recipe costing, purchases, stock, production and GST billing for small businesses. '
+                  'Costing, purchases, stock, production and GST billing for small makers, shops and traders. '
                   'Works offline — your data stays on your own devices.',
                   textAlign: TextAlign.center,
                   style: t.textTheme.bodyMedium,

@@ -224,7 +224,7 @@ class _BillingScreenState extends State<BillingScreen> {
       if (mounted) setState(() => error = null);
     } on MissingCost {
       if (mounted) {
-        setState(() => error = '${item.name} has no cost yet. Open Items → ${item.name} and enter its cost (or a recipe), then add stock.');
+        setState(() => error = '${item.name} has no cost yet. Open Items → ${item.name} and enter its cost${store.uses(Module.making) ? ' (or a recipe)' : ''}, then add stock.');
       }
     } catch (e) {
       if (mounted) setState(() => error = '$e');

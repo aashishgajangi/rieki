@@ -7,6 +7,31 @@ class Help {
     ('Today', 'Shows today\'s sales and real profit, money customers owe you, and stock about to expire.'),
   ];
 
+  /// Shops and traders (no Making): no recipes or batches.
+  static const homeShop = [
+    ('Follow the checklist', 'Rieki works best in this order: items → purchase → prices → bill.'),
+    ('Quick buttons', 'The big buttons do the daily work: new bill, purchase, money received.'),
+    ('Today', 'Shows today\'s sales and real profit, money customers owe you, and stock alerts.'),
+  ];
+
+  static const itemsShop = [
+    ('What is an item?', 'Anything you buy and sell: a pen, a shirt, a bag of cement, a pack of biscuits.'),
+    ('Stock unit', 'The unit you count it in: pieces, kg, litre or metre. Rieki converts boxes and dozens for you.'),
+    ('Cost and selling price', 'Cost comes from your purchase bills. Set a selling price to sell it in Billing.'),
+    ('Margin', 'Rieki shows the profit on every sale: selling price (without GST) minus what you paid.'),
+  ];
+
+  static const stockShop = [
+    ('Live stock', 'Every purchase and sale updates stock here. Nothing to type.'),
+    ('Physical count', 'Count what is really on the shelf and enter it — Rieki records the difference.'),
+    ('Write off', 'For damaged, lost or expired stock.'),
+  ];
+
+  static const expensesShop = [
+    ('Expenses', 'Rent, salaries, electricity, transport… anything you pay to run the business.'),
+    ('Investment', 'Money put into the business: shop fittings, setup, deposit. Used for ROI and payback.'),
+  ];
+
   static const items = [
     (
       'What is an item?',

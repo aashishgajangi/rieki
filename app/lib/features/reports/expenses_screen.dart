@@ -27,7 +27,7 @@ class ExpensesScreen extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       children: [
         PageHeader(
-          help: Help.expenses,
+          help: AppScope.of(context).uses(Module.making) ? Help.expenses : Help.expensesShop,
           title: 'Expenses',
           subtitle: 'Running costs and money invested — for net profit and ROI',
           action: FilledButton.icon(
@@ -157,7 +157,9 @@ class _ExpenseDialogState extends State<ExpenseDialog> {
                     ),
                 ],
               ),
-              if (kind == ExpenseKind.expense && (category == 'Salaries & wages' || category == 'Gas & fuel'))
+              if (kind == ExpenseKind.expense &&
+                  AppScope.of(context).uses(Module.making) &&
+                  (category == 'Salaries & wages' || category == 'Gas & fuel'))
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: Banner2(
