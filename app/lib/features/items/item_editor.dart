@@ -477,7 +477,7 @@ class _ItemEditorState extends State<ItemEditor> {
               Expanded(
                 child: Text(
                   'Selling price per $stockUnit (${inclGst ? 'inclusive of GST' : (store.salesSvc.chargesGst ? 'exclusive of GST' : 'no GST')}'
-                  '${_buys ? ', optional)' : ') — or let Recipe costing work it out'}',
+                  '${!_buys ? ') — or let Recipe costing work it out' : (store.uses(Module.making) ? ', optional)' : ') — needed to sell it')}',
                   style: t.textTheme.bodyMedium,
                 ),
               ),

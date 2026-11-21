@@ -688,10 +688,14 @@ class _BillingScreenState extends State<BillingScreen> {
   }
 
   Widget _products(RiekiStore store, {required bool wide}) {
-    // Bought items only once they have a price; semi-finished goods (dough,
-    // batter — used inside other recipes) only with a price or when searched.
+    // Bought items without a price: shown in a shop (without Making every
+    // item is for sale; the tile says "Set price"), else only when searched
+    // (a maker's raw materials stay out of the way). Semi-finished goods
+    // (dough, batter — used inside other recipes) only with a price or when
+    // searched.
+    final making = store.uses(Module.making);
     final sellable = store.activeItems
-        .where((i) => i.kind != ItemKind.purchased || i.salePrice != null)
+        .where((i) => i.kind != ItemKind.purchased || i.salePrice != null || !making || query.isNotEmpty)
         .where((i) => i.salePrice != null || query.isNotEmpty || store.stockClassOfItem(i) != StockClass.semiFinished)
         .toList()
       ..sort((a, b) => a.name.compareTo(b.name));
@@ -752,7 +756,7 @@ class _BillingScreenState extends State<BillingScreen> {
           const SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.all(20),
-              child: Text('No products to sell yet. Set a selling price on items (Items → edit).'),
+              child: Text('No products to sell yet. Add your items (Items → New item) and give them a selling price.'),
             ),
           )
         else if (shown.isEmpty)
