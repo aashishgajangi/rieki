@@ -412,7 +412,7 @@ class _ItemEditorState extends State<ItemEditor> {
             selected: {kind},
             onSelectionChanged: (s) => setState(() => kind = s.first),
           ),
-          const SizedBox(height: 14),
+          if (store.uses(Module.making) || kind != ItemKind.purchased) const SizedBox(height: 14),
           Autocomplete<String>(
             initialValue: TextEditingValue(text: category.text),
             optionsBuilder: (v) => {
