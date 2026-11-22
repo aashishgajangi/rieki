@@ -82,22 +82,29 @@ class ProductTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Padding(
-                    padding: EdgeInsets.only(right: selected ? 26 : 0),
-                    child: Text(
-                      name,
-                      // Large text: one line, so price and stock still fit.
-                      maxLines: MediaQuery.textScalerOf(context).scale(16) / 16 > 1.2 ? 1 : 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: selected ? cs.onPrimaryContainer : null,
+                  // The name takes what price and stock leave: a long name
+                  // on a narrow phone shortens instead of pushing them out.
+                  Expanded(
+                    child: ClipRect(
+                      child: Padding(
+                        padding: EdgeInsets.only(right: selected ? 26 : 0),
+                        child: Text(
+                          name,
+                          // Large text: one line, so price and stock still fit.
+                          maxLines: MediaQuery.textScalerOf(context).scale(16) / 16 > 1.2 ? 1 : 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: selected ? cs.onPrimaryContainer : null,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  const Spacer(),
                   Text(
                     price,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: t.textTheme.titleMedium?.merge(tabular).copyWith(
                       fontWeight: FontWeight.w700,
                       color: noPrice ? cs.error : (selected ? cs.onPrimaryContainer : cs.primary),
@@ -105,6 +112,8 @@ class ProductTile extends StatelessWidget {
                   ),
                   Text(
                     stock,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: t.textTheme.bodySmall?.copyWith(
                       color: outOfStock ? RiekiColors.loss : (selected ? cs.onPrimaryContainer : cs.onSurfaceVariant),
                     ),

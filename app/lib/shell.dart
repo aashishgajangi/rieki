@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'tour/tour_bar.dart';
 import 'package:flutter/services.dart' show SystemNavigator;
 
 import 'package:rieki_core/rieki_core.dart' show Module;
@@ -144,9 +145,17 @@ class _AppShellState extends State<AppShell> {
 
     final body = ShellNav(
       go_: go,
-      child: KeyedSubtree(
-        key: ValueKey(_index),
-        child: Builder(builder: dests[_index].builder),
+      child: Column(
+        children: [
+          Expanded(
+            child: KeyedSubtree(
+              key: ValueKey(_index),
+              child: Builder(builder: dests[_index].builder),
+            ),
+          ),
+          // The guided example's bar (lib/tour), only while it runs.
+          const TourBar(),
+        ],
       ),
     );
     final scheme = Theme.of(context).colorScheme;

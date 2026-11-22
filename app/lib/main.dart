@@ -14,6 +14,7 @@ import 'data/store.dart';
 import 'features/setup/setup_wizard.dart';
 import 'shell.dart';
 import 'theme.dart';
+import 'tour/tour.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -36,6 +37,45 @@ class AppHostState extends State<AppHost> {
 
   /// Wi-Fi sync between this business's devices.
   late final SyncController sync = SyncController(store: () => store, swapBook: takeBook);
+
+  /// The guided example (lib/tour): its own practice book while it runs.
+  /// Sync, Pro and backups stay on the real book ([store]).
+  final tour = TourController();
+  RiekiStore? practice;
+
+  Future<void> startPractice(TourKind kind) async {
+    await endPractice();
+    final path = await AppDatabase.practiceFilePath();
+    _deleteBook(path);
+    final p = RiekiStore(AppDatabase.practice());
+    for (var i = 0; i < 100 && !p.ready; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+    }
+    await seedBusiness(p, kind);
+    for (var i = 0; i < 100 && p.business == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+    }
+    tour.begin(kind);
+    if (mounted) setState(() => practice = p);
+  }
+
+  /// Back to the real book; the practice book is deleted.
+  Future<void> endPractice() async {
+    final p = practice;
+    tour.end();
+    if (p == null) return;
+    setState(() => practice = null);
+    p.dispose();
+    await p.db.close();
+    _deleteBook(await AppDatabase.practiceFilePath());
+  }
+
+  static void _deleteBook(String path) {
+    for (final suffix in ['', '-wal', '-shm', '-journal']) {
+      final f = File('$path$suffix');
+      if (f.existsSync()) f.deleteSync();
+    }
+  }
 
   /// Rieki Pro through Google Play (Android).
   late final PlayBilling play = PlayBilling(() => store);
@@ -96,7 +136,10 @@ class AppHostState extends State<AppHost> {
   }
 
   @override
-  Widget build(BuildContext context) => RiekiApp(key: ObjectKey(store), store: store);
+  Widget build(BuildContext context) => TourScope(
+    tour: tour,
+    child: RiekiApp(key: ObjectKey(practice ?? store), store: practice ?? store),
+  );
 }
 
 class RiekiApp extends StatelessWidget {

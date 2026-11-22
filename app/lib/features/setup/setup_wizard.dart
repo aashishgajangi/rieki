@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' show Value;
+import '../../tour/tour_entry.dart';
 import 'package:flutter/material.dart';
 import 'package:rieki_core/rieki_core.dart';
 
@@ -129,6 +130,7 @@ class _SetupWizardState extends State<SetupWizard> {
                         label: const Text('Already use Rieki on another device? Join that business'),
                       ),
                     ),
+                  if (step == 0) ...[const SizedBox(height: 8), const TourEntry()],
                   const SizedBox(height: 20),
                   Row(
                     children: [

@@ -778,6 +778,13 @@ class Counters extends Table {
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _open());
 
+  /// The guided example's own book (lib/tour): a separate file, deleted
+  /// when the tour ends. The real book is never opened by the tour.
+  static Future<String> practiceFilePath() async => '${File(await databaseFilePath()).parent.path}/rieki-practice.sqlite';
+
+  static AppDatabase practice() =>
+      AppDatabase(driftDatabase(name: 'rieki-practice', native: DriftNativeOptions(databasePath: practiceFilePath)));
+
   static QueryExecutor _open() => driftDatabase(
     name: 'rieki',
     native: DriftNativeOptions(databasePath: databaseFilePath),

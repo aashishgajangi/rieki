@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../tour/tour.dart';
+import '../../tour/tour_entry.dart';
 import 'package:rieki_core/rieki_core.dart';
 
 import '../../data/store.dart';
@@ -47,7 +49,8 @@ class DashboardScreen extends StatelessWidget {
     void push(Widget w) => Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => w));
     void go(String label) => ShellNav.go(context, label);
 
-    final products = store.activeItems.where((i) => i.kind != ItemKind.purchased).toList();
+    // What is sold: made products, or in a shop (no Making) every item.
+    final products = store.activeItems.where((i) => !store.uses(Module.making) || i.kind != ItemKind.purchased).toList();
     final bought = store.activeItems.where((i) => i.kind != ItemKind.manufactured).toList();
     final billing = store.uses(Module.billing), stock = store.uses(Module.stock), making = store.uses(Module.making);
     final costing = store.uses(Module.costing), credit = store.uses(Module.credit);
@@ -354,6 +357,11 @@ class _ChecklistState extends State<_Checklist> {
               borderRadius: BorderRadius.circular(4),
               child: LinearProgressIndicator(value: done / steps.length, minHeight: 6),
             ),
+            // Until the first bill: offer the guided example (not inside it).
+            if (AppScope.of(context).sales.isEmpty && !(TourScope.of(context)?.active ?? false)) ...[
+              const SizedBox(height: 10),
+              const TourEntry(compact: true),
+            ],
             const SizedBox(height: 8),
             for (final (i, s) in steps.indexed)
               if (shown(i))
