@@ -178,8 +178,17 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Your Rieki is ready'), findsOneWidget);
+    // The everyday flow for a maker, in the Home checklist's order.
+    expect(find.text('How you will use Rieki'), findsOneWidget);
+    for (final s in ['Add what you buy', 'Write the recipe', 'Enter your purchase bills', 'Make a batch', 'Sell with a bill', 'See your profit']) {
+      expect(find.text(s), findsOneWidget, reason: s);
+    }
     expect(find.text('Start empty (recommended)'), findsOneWidget);
+    await tester.ensureVisible(find.text('Explore with a sample bakery first'));
+    await tester.pump();
     await tester.tap(find.text('Explore with a sample bakery first'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Start using Rieki'));
     await tester.pump();
     await tester.tap(find.text('Start using Rieki'));
     for (var i = 0; i < 10; i++) {

@@ -1,5 +1,4 @@
 import 'package:drift/drift.dart' show Value;
-import '../../tour/tour_entry.dart';
 import 'package:flutter/material.dart';
 import 'package:rieki_core/rieki_core.dart';
 
@@ -457,8 +456,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
               section('Backup & restore'),
               const BackupPanel(),
-              section('Learn Rieki'),
-              const TourEntry(compact: true),
               section('About'),
               ListTile(
                 contentPadding: EdgeInsets.zero,

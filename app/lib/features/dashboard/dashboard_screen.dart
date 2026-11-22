@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../tour/tour.dart';
-import '../../tour/tour_entry.dart';
 import 'package:rieki_core/rieki_core.dart';
 
 import '../../data/store.dart';
@@ -357,11 +355,6 @@ class _ChecklistState extends State<_Checklist> {
               borderRadius: BorderRadius.circular(4),
               child: LinearProgressIndicator(value: done / steps.length, minHeight: 6),
             ),
-            // Until the first bill: offer the guided example (not inside it).
-            if (AppScope.of(context).sales.isEmpty && !(TourScope.of(context)?.active ?? false)) ...[
-              const SizedBox(height: 10),
-              const TourEntry(compact: true),
-            ],
             const SizedBox(height: 8),
             for (final (i, s) in steps.indexed)
               if (shown(i))

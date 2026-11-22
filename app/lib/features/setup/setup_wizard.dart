@@ -1,10 +1,10 @@
 import 'package:drift/drift.dart' show Value;
-import '../../tour/tour_entry.dart';
 import 'package:flutter/material.dart';
 import 'package:rieki_core/rieki_core.dart';
 
 import '../../data/db.dart';
 import '../../widgets/food_mark.dart';
+import '../../widgets/how_it_works.dart';
 import '../../data/sample_data.dart';
 import '../../data/business_kind.dart';
 import '../settings/devices_screen.dart' show joinBusiness;
@@ -130,7 +130,6 @@ class _SetupWizardState extends State<SetupWizard> {
                         label: const Text('Already use Rieki on another device? Join that business'),
                       ),
                     ),
-                  if (step == 0) ...[const SizedBox(height: 8), const TourEntry()],
                   const SizedBox(height: 20),
                   Row(
                     children: [
@@ -460,6 +459,15 @@ class _SetupWizardState extends State<SetupWizard> {
         'Add more any time: Settings → Features.',
       ),
       const SizedBox(height: 16),
+      HowItWorks(
+        pack: pack,
+        makes: _makes,
+        resells: type == BusinessType.hybrid,
+        stock: _modules.contains(Module.stock),
+        profit: _modules.contains(Module.costing),
+        credit: _modules.contains(Module.credit),
+      ),
+      const SizedBox(height: 16),
       if (pack.id == 'food') ...[
         _choice(
           false,
@@ -477,12 +485,7 @@ class _SetupWizardState extends State<SetupWizard> {
           Icons.auto_awesome_outlined,
           (v) => setState(() => sample = v),
         ),
-      ] else
-        Text(
-          pack.production
-              ? 'You are all set. Add your items first, then your ${pack.formulaTerm.toLowerCase()}s.'
-              : 'You are all set. Add the items you buy and sell, then make your first purchase and bill.',
-        ),
+      ],
     ],
   );
 }

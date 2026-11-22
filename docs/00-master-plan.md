@@ -177,6 +177,7 @@ Status: ✅ done · 🔨 doing · ⏳ next · ○ later
 6. ✅ Items not kept in stock (`items.trackStock`, `sale_lines.stocked`, R11a) and Billing without Stock: onboarding asks "Do you keep stock?" (non-makers); Billing no longer needs Stock. Stock-only (no Billing) also possible via Features.
 7. Licence v2 (plan, device and location limits, offline) — keeps old licences valid.
 8. ✅ (2026-11-19/21, from owner testing) Unit change converts stock (R26: same value, lots kept, refused with guidance when it can't convert); prices typed **inclusive or exclusive of GST** (R26a, Settings → GST with a picture; schema v28); veg/non-veg chips keep the FSSAI mark visible; resellers get **Shop / trading (any goods)** with no food questions (food resellers: Food & grocery shop, FSSAI kept); shop help texts and wording; billing shows a shop's new items at once (priceless = "Set price"); shop journey test on the phone (`integration_test/shop_flow_test.dart`).
+9. ✅ (2026-11-22) Setup's last step shows **How you will use Rieki** (`widgets/how_it_works.dart`): the everyday flow for this business as numbered steps, in the Home checklist's order (maker: add → recipe → purchase → batch → sell → profit; shop: add → purchase → sell → profit; billing only: add → sell). A guided practice tour with example data was tried and removed at the owner's request (git 4e1c7df) — keep guidance static and in the real book.
 
 ### Phase 2 — Counter strength
 Staff PIN + roles + audit log
