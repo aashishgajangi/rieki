@@ -184,6 +184,7 @@ class _RecipeCostingScreenState extends State<RecipeCostingScreen> {
           stockUnit: output.stockUnit,
           salePrice: output.salePrice,
           gstRate: store.salesSvc.chargesGst ? output.gstRate : null,
+          inclusive: store.pricesInclGst,
           fullCostPerStockUnit: cost.unitCost + f.overheadPerUnit,
           batchStockQty: cost.outputStockQty,
           batchLabel:
@@ -225,7 +226,7 @@ class _RecipeCostingScreenState extends State<RecipeCostingScreen> {
                         store.db.items,
                       )..where((i) => i.id.equals(output.id))).write(ItemsCompanion(salePrice: Value(p)));
                       messenger.showSnackBar(
-                        SnackBar(content: Text('${output.name}: selling price ${inr(p)} per ${output.stockUnit} saved — billing uses it')),
+                        SnackBar(content: Text('${output.name}: selling price ${inr(p)} per ${unitWord(output.stockUnit)} saved — billing uses it')),
                       );
                     }
                   : null,
@@ -361,7 +362,7 @@ class _IngredientsCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'Overhead share per ${output.stockUnit}\n(rent, salaries… — full overhead module in M5)',
+                    'Overhead share per ${unitWord(output.stockUnit)}\n(rent, salaries… — full overhead module in M5)',
                     style: t.textTheme.bodyMedium,
                   ),
                 ),
@@ -768,7 +769,7 @@ class _NewFormulaDialogState extends State<NewFormulaDialog> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Selling price per $unit (${store.pricesInclGst ? 'incl.' : 'before'} GST)\nOptional — if you already know it',
+                      'Selling price per ${unitWord(unit)} (${store.pricesInclGst ? 'incl.' : 'before'} GST)\nOptional — if you already know it',
                       style: t.textTheme.bodyMedium,
                     ),
                   ),

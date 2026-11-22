@@ -197,8 +197,9 @@ class _RecipeWizardState extends State<RecipeWizard> {
   }
 
   Future<void> _finish() async {
-    if (productId != null && price != null) {
-      await (store.db.update(store.db.items)..where((i) => i.id.equals(productId!))).write(ItemsCompanion(salePrice: Value(price)));
+    final before = _before(store);
+    if (productId != null && before != null) {
+      await (store.db.update(store.db.items)..where((i) => i.id.equals(productId!))).write(ItemsCompanion(salePrice: Value(before)));
     }
     if (mounted) Navigator.of(context).pop(formulaId);
   }
@@ -469,20 +470,40 @@ class _RecipeWizardState extends State<RecipeWizard> {
     ],
   );
 
+  /// Typed prices include GST when Settings says so (docs R26a), like
+  /// every other price box; stored before GST.
+  bool _incl(RiekiStore s) => s.pricesInclGst && s.salesSvc.chargesGst;
+  Rational? _before(RiekiStore s) {
+    final p = price, item = productId == null ? null : s.item(productId!);
+    if (p == null || item == null) return p;
+    return _incl(s) ? priceBeforeGst(p, item.gstRate) : p;
+  }
+
   Widget _resultStep(ThemeData t, RiekiStore s) {
     final item = productId == null ? null : s.item(productId!);
     final cost = item == null ? null : fullCostOf(s, item);
     if (item == null || cost == null) {
       return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
     }
-    final u = item.stockUnit;
-    final p = price;
-    final profit = p == null ? null : UnitProfit(p, cost);
+    final u = unitWord(item.stockUnit);
+    final incl = _incl(s), gst = s.salesSvc.chargesGst;
+    final p = price, before = _before(s);
+    final profit = before == null ? null : UnitProfit(before, cost);
+    // A margin chip rounds the customer's price up to a whole rupee and
+    // shows the margin that price really gives.
+    Rational chipPrice(int m) {
+      final ex = priceForMargin(cost, di(m));
+      return ceilToStep(incl ? priceWithGst(ex, item.gstRate) : ex, one);
+    }
+    Rational chipBefore(Rational typed) => incl ? priceBeforeGst(typed, item.gstRate) : typed;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _q(t, '${item.name} costs ${inr(cost)} per $u', 'Ingredients, packing, gas and labour for one $run, divided by what it makes.'),
-        Text('What will you sell it for? (per $u, before GST)', style: t.textTheme.titleSmall),
+        Text(
+          'What will you sell it for? (per $u${gst ? ', ${incl ? 'including' : 'before'} GST' : ''})',
+          style: t.textTheme.titleSmall,
+        ),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -490,10 +511,10 @@ class _RecipeWizardState extends State<RecipeWizard> {
           children: [
             for (final m in [20, 30, 40, 50])
               ChoiceChip(
-                label: Text('$m% margin → ${inr(PriceRounding(one).apply(priceForMargin(cost, di(m))))}'),
-                selected: p != null && p == PriceRounding(one).apply(priceForMargin(cost, di(m))),
+                label: Text('${inr(chipPrice(m))} · ${fixed(marginPctOf(chipBefore(chipPrice(m)), cost), 0)}% margin'),
+                selected: p != null && p == chipPrice(m),
                 onSelected: (_) => setState(() {
-                  price = PriceRounding(one).apply(priceForMargin(cost, di(m)));
+                  price = chipPrice(m);
                   gen++;
                 }),
               ),
@@ -527,7 +548,11 @@ class _RecipeWizardState extends State<RecipeWizard> {
                     style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                   ),
                   if (profit.marginPct != null)
-                    Text('That is ${fixed(profit.marginPct!, 1)}% of the price (your margin).'),
+                    Text('That is ${fixed(profit.marginPct!, 1)}% of the price before GST (your margin).'),
+                  if (gst && p != null)
+                    Text(incl
+                        ? '${inr(before!)} + ${qtyText(item.gstRate)}% GST · customer pays ${inr(p)}'
+                        : 'Customer pays ${inr(priceWithGst(p, item.gstRate))} incl. ${qtyText(item.gstRate)}% GST'),
                 ],
               ),
             ),

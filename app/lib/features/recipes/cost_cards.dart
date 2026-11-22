@@ -47,7 +47,7 @@ class CostSummaryCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
-                    '${inr(c)} per $u',
+                    '${inr(c)} per ${unitWord(u)}',
                     style: t.textTheme.titleMedium?.copyWith(
                       color: t.colorScheme.onPrimary,
                       fontWeight: FontWeight.w600,
@@ -189,9 +189,9 @@ class PricingCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 16),
-            kv('Product cost', inr(unitCost, scale: 4)),
+            kv('Product cost', inrCost(unitCost)),
             kv('Overhead share (rent, salaries…)', inr(overhead)),
-            kv('Full cost', inr(fullCost, scale: 4), bold: true),
+            kv('Full cost', inrCost(fullCost), bold: true),
             const Divider(height: 24),
             if (price == null)
               Text('Margin must be below 100%', style: TextStyle(color: t.colorScheme.error))
@@ -279,7 +279,12 @@ class ProfitCard extends StatelessWidget {
   final List<(String, Rational)> units;
   final ValueChanged<Rational?> onPrice;
 
+  /// Prices are typed and shown including GST (Settings → GST, R26a);
+  /// [salePrice] and [onPrice] stay before GST.
+  final bool inclusive;
+
   const ProfitCard({
+    this.inclusive = false,
     super.key,
     required this.productName,
     required this.stockUnit,
@@ -297,6 +302,12 @@ class ProfitCard extends StatelessWidget {
     final t = Theme.of(context);
     final p = salePrice;
     final base = p == null ? null : UnitProfit(p, fullCostPerStockUnit);
+    final incl = inclusive && gstRate != null;
+    final word = unitWord(stockUnit);
+    // What the owner sees and types (with GST when inclusive).
+    Rational shown(Rational before) => incl ? priceWithGst(before, gstRate!) : before;
+    Rational stored(Rational typed) => incl ? priceBeforeGst(typed, gstRate!) : typed;
+    final typed = p == null ? null : shown(p);
     Text num(String s, {Color? c, bool bold = false}) => Text(
       s,
       textAlign: TextAlign.right,
@@ -323,8 +334,8 @@ class ProfitCard extends StatelessWidget {
             Text('Selling price & profit', style: t.textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(
-              'Cost ${inr(fullCostPerStockUnit)} per $stockUnit. Pick a margin, or type your own price — billing uses it.'
-              '${gstRate == null ? '' : ' Prices here are before GST${p == null ? '' : ' (customer pays ${inr(priceWithGst(p, gstRate!))} with ${qtyText(gstRate!)}% GST)'}.'}',
+              'Cost ${inrCost(fullCostPerStockUnit)} per $word. Pick a margin, or type your own price — billing uses it.'
+              '${gstRate == null ? '' : incl ? ' Prices here include ${qtyText(gstRate!)}% GST${p == null ? '' : ' (${inr(p)} + GST)'}; profit is worked out before GST.' : ' Prices here are before GST${p == null ? '' : ' (customer pays ${inr(priceWithGst(p, gstRate!))} with ${qtyText(gstRate!)}% GST)'}.'}',
               style: t.textTheme.bodySmall,
             ),
             if (base != null) ...[
@@ -340,12 +351,12 @@ class ProfitCard extends StatelessWidget {
                   children: [
                     Text(
                       base.profit >= zero
-                          ? 'You earn ${inr(base.profit)} on every $stockUnit'
-                          : 'You lose ${inr(-base.profit)} on every $stockUnit',
+                          ? 'You earn ${inr(base.profit)} on every $word'
+                          : 'You lose ${inr(-base.profit)} on every $word',
                       style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     if (base.marginPct != null && base.profit >= zero)
-                      Text('At ${inr(p!)} — that is ${fixed(base.marginPct!, 1)}% of the price (your margin).'),
+                      Text('At ${inr(typed!)} — that is ${fixed(base.marginPct!, 1)}% of the price before GST (your margin).'),
                     if (base.profit < zero) const Text('This price is below the full cost. Pick a margin below.'),
                   ],
                 ),
@@ -360,8 +371,14 @@ class ProfitCard extends StatelessWidget {
                   if (fullCostPerStockUnit > zero)
                     Builder(
                       builder: (_) {
-                        final mp = PriceRounding(one).apply(priceForMargin(fullCostPerStockUnit, di(m)));
-                        return ChoiceChip(label: Text('$m% margin → ${inr(mp)}'), selected: p == mp, onSelected: (_) => onPrice(mp));
+                        // Rounded up to a whole rupee as the customer sees it;
+                        // the chip shows the margin that price really gives.
+                        final mp = ceilToStep(shown(priceForMargin(fullCostPerStockUnit, di(m))), one);
+                        return ChoiceChip(
+                          label: Text('${inr(mp)} · ${fixed(marginPctOf(stored(mp), fullCostPerStockUnit), 0)}% margin'),
+                          selected: typed == mp,
+                          onSelected: (_) => onPrice(stored(mp)),
+                        );
                       },
                     ),
               ],
@@ -369,14 +386,14 @@ class ProfitCard extends StatelessWidget {
             const SizedBox(height: 12),
             Row(
               children: [
-                Expanded(child: Text('Or type your price per $stockUnit\n(before GST)')),
+                Expanded(child: Text('Or type your price per $word\n(${incl ? 'including' : 'before'} GST)')),
                 DecimalField.optional(
                   key: ValueKey('sp-$productName-$stockUnit-$p'),
-                  value: p,
+                  value: typed,
                   prefix: '₹',
                   hint: 'not set',
                   width: 130,
-                  onOptionalChanged: onPrice,
+                  onOptionalChanged: (v) => onPrice(v == null ? null : stored(v)),
                 ),
               ],
             ),

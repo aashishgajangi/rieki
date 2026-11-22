@@ -368,7 +368,7 @@ class StockDetail extends StatelessWidget {
           Text(
             planning == null
                 ? 'No cost known yet'
-                : '${store.uses(Module.making) ? 'Cost used in recipes' : 'Current cost'}: ${inr(planning, scale: 4)}/${item.stockUnit} (${store.costSource(id)})',
+                : '${store.uses(Module.making) ? 'Cost used in recipes' : 'Current cost'}: ${inrCost(planning)}/${item.stockUnit} (${store.costSource(id)})',
             style: t.textTheme.bodySmall,
           ),
           const SizedBox(height: 14),
@@ -412,7 +412,7 @@ class StockDetail extends StatelessWidget {
                   contentPadding: EdgeInsets.zero,
                   dense: true,
                   title: Text(
-                    '${qtyText(l.remainingQty)} ${item.stockUnit} @ ${inr(l.unitCost, scale: 4)}'
+                    '${qtyText(l.remainingQty)} ${item.stockUnit} @ ${inrCost(l.unitCost)}'
                     '${row != null && row.batchNo.isNotEmpty ? ' · batch ${row.batchNo}' : ''}',
                     style: tabular,
                   ),

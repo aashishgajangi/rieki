@@ -88,8 +88,8 @@ void main() {
     await tapText(t, 'New item');
     await t.enterText(find.widgetWithText(TextField, 'Item name'), name);
     await settle(t, 300);
-    await type(t, fieldBy('Cost per pcs'), cost);
-    if (price != null) await type(t, fieldBy('Selling price per pcs'), price);
+    await type(t, fieldBy('Cost per piece'), cost);
+    if (price != null) await type(t, fieldBy('Selling price per piece'), price);
     // A price typed → the GST question is the one charged to customers.
     if (price != null) {
       FocusManager.instance.primaryFocus?.unfocus();

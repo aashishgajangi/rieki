@@ -161,6 +161,7 @@ class DashboardScreen extends StatelessWidget {
 
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final quick = _QuickActions(
+      highlightFirst: !billing || store.sales.isNotEmpty || products.any((i) => i.salePrice != null),
       actions: [
         if (billing) ('New bill', Icons.point_of_sale, () => go('Billing')),
         if (making)
@@ -254,7 +255,10 @@ class DashboardScreen extends StatelessWidget {
 
 class _QuickActions extends StatelessWidget {
   final List<(String, IconData, VoidCallback)> actions;
-  const _QuickActions({required this.actions});
+  /// The first action (New bill) stands out only once there is something
+  /// to sell; before that, the Getting started step leads.
+  final bool highlightFirst;
+  const _QuickActions({required this.actions, this.highlightFirst = true});
 
   @override
   Widget build(BuildContext context) {
@@ -274,7 +278,7 @@ class _QuickActions extends StatelessWidget {
                 width: w,
                 height: 92 * (k < 1 ? 1 : k) + 4,
                 child: Material(
-                  color: i == 0 ? t.colorScheme.primary : t.colorScheme.primaryContainer,
+                  color: i == 0 && highlightFirst ? t.colorScheme.primary : t.colorScheme.primaryContainer,
                   borderRadius: BorderRadius.circular(18),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(18),
@@ -285,11 +289,11 @@ class _QuickActions extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Icon(icon, color: i == 0 ? t.colorScheme.onPrimary : t.colorScheme.onPrimaryContainer),
+                          Icon(icon, color: i == 0 && highlightFirst ? t.colorScheme.onPrimary : t.colorScheme.onPrimaryContainer),
                           Text(
                             label,
                             style: t.textTheme.titleSmall?.copyWith(
-                              color: i == 0 ? t.colorScheme.onPrimary : t.colorScheme.onPrimaryContainer,
+                              color: i == 0 && highlightFirst ? t.colorScheme.onPrimary : t.colorScheme.onPrimaryContainer,
                               fontWeight: FontWeight.w600,
                             ),
                           ),

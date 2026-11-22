@@ -49,7 +49,7 @@ class _SetPriceDialogState extends State<_SetPriceDialog> {
     final item = widget.item;
     final cost = fullCostOf(widget.store, item);
     final gst = widget.store.salesSvc.chargesGst;
-    final u = item.stockUnit;
+    final u = unitWord(item.stockUnit);
     return AlertDialog(
       title: Text('Selling price · ${item.name}'),
       content: SizedBox(
@@ -77,7 +77,7 @@ class _SetPriceDialogState extends State<_SetPriceDialog> {
                         final ex = priceForMargin(cost, di(m));
                         final p = ceilToStep(incl ? priceWithGst(ex, item.gstRate) : ex, one);
                         return ActionChip(
-                          label: Text('$m% → ${inr(p)}'),
+                          label: Text('${inr(p)} · ${fixed(marginPctOf(incl ? priceBeforeGst(p, item.gstRate) : p, cost), 0)}% margin'),
                           onPressed: () => setState(() {
                             price = p;
                             gen++;

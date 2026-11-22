@@ -72,7 +72,7 @@ void main() {
     await flush(12);
 
     // (400 kaju + 40 boxes × 5 + 50 + 200) / 40 pieces = ₹21.25 a piece.
-    expect(find.text('Kaju katli costs ₹21.25 per pcs'), findsOneWidget);
+    expect(find.text('Kaju katli costs ₹21.25 per piece'), findsOneWidget);
     final f = store.formulas.single;
     expect(f.outputQty, di(40));
     final lines = store.linesOf(f.id);
@@ -80,13 +80,17 @@ void main() {
     expect(store.items.firstWhere((i) => i.name == 'Box').stockClass, StockClass.packing);
     expect(store.directCostsOf(f.id).map((c) => c.name), ['Gas', 'Labour']);
 
-    // 5. 40% margin → ₹36 (rounded up to the rupee); profit shown; Done saves it.
-    await tester.tap(find.textContaining('40% margin'));
+    // 5. Prices are typed including GST (the default setting, R26a): the
+    // 40% chip is 21.25 ÷ 0.6 = 35.42 + 5% = 37.19 → ₹38 the customer pays,
+    // which really is a 41% margin. Done saves it before GST (38 ÷ 1.05).
+    expect(find.text('What will you sell it for? (per piece, including GST)'), findsOneWidget);
+    await tester.tap(find.text('₹38.00 · 41% margin'));
     await tester.pump();
-    expect(find.text('You earn ₹14.75 on every pcs'), findsOneWidget);
+    expect(find.text('You earn ₹14.94 on every piece'), findsOneWidget);
+    expect(find.text('₹36.19 + 5% GST · customer pays ₹38.00'), findsOneWidget);
     await tester.tap(find.text('Done'));
     await flush();
-    expect(store.items.firstWhere((i) => i.name == 'Kaju katli').salePrice, di(36));
+    expect(store.items.firstWhere((i) => i.name == 'Kaju katli').salePrice, priceBeforeGst(di(38), di(5)));
     expect(store.items.firstWhere((i) => i.name == 'Kaju katli').gstRate, di(5));
     expect(store.items.firstWhere((i) => i.name == 'Kaju').gstRate, Rational.zero); // bought: rate comes from each bill
 

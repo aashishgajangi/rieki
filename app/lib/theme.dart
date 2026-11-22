@@ -45,6 +45,9 @@ ThemeData buildTheme(Brightness brightness) {
     ),
     inputDecorationTheme: InputDecorationTheme(
       isDense: true,
+      // Help and error texts wrap instead of being cut off ("…").
+      helperMaxLines: 3,
+      errorMaxLines: 3,
       filled: true,
       fillColor: isDark ? const Color(0xFF1E2120) : const Color(0xFFF0EEE9),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),

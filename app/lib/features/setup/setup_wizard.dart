@@ -54,6 +54,16 @@ class _SetupWizardState extends State<SetupWizard> {
     super.dispose();
   }
 
+  /// Shown under a grey Continue: what is still missing on this step.
+  String? get _missing => _canNext
+      ? null
+      : switch (step) {
+          0 => 'Enter your business name to continue',
+          1 => diet == null ? 'Choose veg, non-veg or both to continue' : 'Check the ${pack.labelRules.licenceName}',
+          3 => stateCode == null ? 'Choose your state to continue' : 'Check the GSTIN',
+          _ => null,
+        };
+
   bool get _canNext => switch (step) {
     0 => name.text.trim().isNotEmpty,
     1 => !pack.foodLabels || (diet != null && (fssai.text.trim().isEmpty || cleanLicenceNo(fssai.text, pack.labelRules.licenceDigits) != null)),
@@ -186,6 +196,15 @@ class _SetupWizardState extends State<SetupWizard> {
                       ),
                     ],
                   ),
+                  if (_missing != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        _missing!,
+                        textAlign: TextAlign.end,
+                        style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -336,8 +355,8 @@ class _SetupWizardState extends State<SetupWizard> {
             controller: fssai,
             keyboardType: TextInputType.number,
             decoration: InputDecoration(
-              labelText: '${pack.labelRules.licenceName} (optional)',
-              helperText: 'Printed on your bills and labels. You can add it later in Settings.',
+              labelText: pack.labelRules.licenceName,
+              helperText: 'Optional. Printed on your bills and labels. You can add it later in Settings.',
               errorText: fssai.text.trim().isEmpty || cleanLicenceNo(fssai.text, pack.labelRules.licenceDigits) != null
                   ? null
                   : 'Should be ${pack.labelRules.licenceDigits} digits',
@@ -437,14 +456,21 @@ class _SetupWizardState extends State<SetupWizard> {
         ),
         const SizedBox(height: 8),
       ],
-      DropdownButtonFormField<String>(
+      // Type to find it: 38 states and UTs are a long list to scroll.
+      DropdownMenu<String>(
         key: ValueKey(stateCode), // a GSTIN fills it in
-        initialValue: stateCode,
-        isExpanded: true,
-        hint: const Text('Choose your state'),
-        decoration: const InputDecoration(labelText: 'Your state (decides CGST+SGST or IGST)'),
-        items: [for (final s in gstStates) DropdownMenuItem(value: s.code, child: Text(s.toString()))],
-        onChanged: (v) => setState(() => stateCode = v!),
+        initialSelection: stateCode,
+        expandedInsets: EdgeInsets.zero,
+        enableFilter: true,
+        requestFocusOnTap: true,
+        menuHeight: 300,
+        label: const Text('Your state'),
+        hintText: 'Type to search, e.g. Maha',
+        helperText: 'Decides CGST+SGST or IGST on your bills',
+        dropdownMenuEntries: [for (final s in gstStates) DropdownMenuEntry(value: s.code, label: s.toString())],
+        onSelected: (v) {
+          if (v != null) setState(() => stateCode = v);
+        },
       ),
     ],
   );

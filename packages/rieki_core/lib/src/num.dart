@@ -90,6 +90,18 @@ String inr(Rational value, {int scale = 2, bool symbol = true}) {
   return '${negative ? '-' : ''}${symbol ? '₹' : ''}$grouped$frac';
 }
 
+/// A cost per unit for display: paise (2 decimals) from ₹1 up; below ₹1
+/// (a cost per gram, per ml…) up to 4 decimals so it doesn't read ₹0.00.
+/// 90 -> "₹90.00", 12.03333 -> "₹12.03", 0.042 -> "₹0.042", 0.00045 -> "₹0.0005".
+String inrCost(Rational value) {
+  if (value.abs() >= one) return inr(value);
+  var s = inr(value, scale: 4);
+  while (s.endsWith('0') && s.length - s.indexOf('.') > 3) {
+    s = s.substring(0, s.length - 1);
+  }
+  return s;
+}
+
 Rational sumOf(Iterable<Rational> values) =>
     values.fold(zero, (a, b) => a + b);
 

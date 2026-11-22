@@ -285,7 +285,7 @@ class _RunEditorState extends State<RunEditor> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, 40 + MediaQuery.paddingOf(context).bottom),
         children: [
           Text('What did you make?', style: t.textTheme.titleSmall),
           const SizedBox(height: 8),
@@ -487,7 +487,7 @@ class _RunEditorState extends State<RunEditor> {
                           Pill('will make ${qtyText(actualQ - maxR(stockQ, zero))} ${l.unit} now', color: Colors.indigo)
                         else
                           Pill(
-                            'stock ${qtyText(stockQ)} ${l.unit}',
+                            'stock ${qtyInUnit(stockQ, l.unit)}',
                             color: short ? RiekiColors.loss : t.colorScheme.outline,
                           ),
                         if (rl != null) ...[
@@ -629,7 +629,7 @@ class _RunEditorState extends State<RunEditor> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'This batch costs per ${item.stockUnit}',
+              'This batch costs per ${unitWord(item.stockUnit)}',
               style: TextStyle(color: t.colorScheme.onPrimary.withValues(alpha: 0.8)),
             ),
             Text(
@@ -642,7 +642,7 @@ class _RunEditorState extends State<RunEditor> {
             ),
             for (final u in alt)
               Text(
-                '${inr(costPerUnit(s.unitCost, Units.parse(u), conv))} per $u',
+                '${inr(costPerUnit(s.unitCost, Units.parse(u), conv))} per ${unitWord(u)}',
                 style: TextStyle(color: t.colorScheme.onPrimary),
               ),
             const SizedBox(height: 12),
@@ -650,7 +650,7 @@ class _RunEditorState extends State<RunEditor> {
             kv('Direct costs', inr(s.actualDirectCost)),
             kv('Batch total', inr(s.totalCost), bold: true),
             Divider(color: t.colorScheme.onPrimary.withValues(alpha: 0.3)),
-            kv('Recipe says per ${item.stockUnit}', inr(s.standardUnitCost)),
+            kv('Recipe says per ${unitWord(item.stockUnit)}', inr(s.standardUnitCost)),
             kv(
               variance > zero
                   ? 'Costlier than recipe'

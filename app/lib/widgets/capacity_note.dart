@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:rieki_core/rieki_core.dart';
 
 import '../data/db.dart';
 import '../data/store.dart';
-import '../theme.dart';
 
 /// "With current stock you can make N batches — X runs out first."
 class CapacityNote extends StatelessWidget {
@@ -43,11 +41,6 @@ class CapacityNote extends StatelessWidget {
               style: TextStyle(color: ok ? t.colorScheme.onPrimaryContainer : t.colorScheme.onErrorContainer),
             ),
           ),
-          if (ok && cap.perLine.isNotEmpty)
-            Text(
-              '${qtyText(cap.perLine[cap.limitingLine!], maxScale: 1)}×',
-              style: tabular.copyWith(color: RiekiColors.profit, fontWeight: FontWeight.w600),
-            ),
         ],
       ),
     );

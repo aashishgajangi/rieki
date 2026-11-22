@@ -184,3 +184,16 @@ class UnitChange {
   /// A price or cost per old unit, per new unit.
   Rational perUnit(Rational perOld) => roundTo(perOld / factor, unitCostScale);
 }
+
+/// Quantity with its unit for display; 1000 g or more reads in kg (ml → l,
+/// mg → g), so stock shows "20 kg", not "20000 g".
+String qtyInUnit(Rational qty, String unit) {
+  const bigger = {'g': 'kg', 'ml': 'l', 'mg': 'g'};
+  final to = bigger[unit];
+  if (to != null && qty.abs() >= di(1000)) return '${qtyText(qty / di(1000))} $to';
+  return '${qtyText(qty)} $unit';
+}
+
+/// The unit as a word after "per" / "every": pcs → piece, so text reads
+/// "₹12.03 per piece". Other units stay as they are (kg, l, box…).
+String unitWord(String unit) => const {'pcs': 'piece', 'pc': 'piece', 'nos': 'piece', 'pkt': 'packet'}[unit] ?? unit;

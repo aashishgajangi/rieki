@@ -180,6 +180,29 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
 
   int _key(PurchaseLineDraft l) => _lineKeys.putIfAbsent(l, () => _keySeed++);
 
+  /// Something typed that Back would lose.
+  bool get _dirty =>
+      editing ||
+      billNo.text.trim().isNotEmpty ||
+      draft.readBill != null ||
+      draft.eInvoice != null ||
+      draft.lines.any((l) => l.itemId != null || l.billText.isNotEmpty) ||
+      draft.charges.isNotEmpty;
+
+  Future<bool> _confirmDiscard() async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(editing ? 'Leave without saving?' : 'Discard this bill?'),
+          content: Text(editing ? 'Your changes to this bill are not saved.' : 'What you entered on this purchase bill is not saved.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep editing')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(editing ? 'Leave' : 'Discard')),
+          ],
+        ),
+      ) ==
+      true;
+
   @override
   void dispose() {
     billNo.dispose();
@@ -706,21 +729,42 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
       }
     }
     final buyable = store.activeItems.where((i) => i.kind != ItemKind.manufactured).toList();
+    // The big Read / Scan buttons show on an empty bill; after that (or on
+    // a wide screen) they live in the app bar — once, never twice.
+    final bigButtons = draft.eInvoice == null && draft.readBill == null && _linesEmpty;
+    final wide = MediaQuery.sizeOf(context).width >= 600;
 
-    return Scaffold(
+    return PopScope(
+      canPop: posting || !_dirty,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop || !await _confirmDiscard()) return;
+        if (context.mounted) Navigator.of(context).pop();
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: Text(editing ? 'Edit purchase bill' : 'New purchase'),
         actions: [
-          IconButton(
-            tooltip: 'Read bill PDF or photo',
-            onPressed: posting || reading ? null : () => _readFile(store),
-            icon: const Icon(Icons.document_scanner_outlined),
-          ),
-          IconButton(
-            tooltip: 'Scan e-invoice QR',
-            onPressed: posting ? null : () => _scan(store),
-            icon: const Icon(Icons.qr_code_scanner),
-          ),
+          if (!bigButtons && wide) ...[
+            IconButton(
+              tooltip: 'Read bill PDF or photo',
+              onPressed: posting || reading ? null : () => _readFile(store),
+              icon: const Icon(Icons.document_scanner_outlined),
+            ),
+            IconButton(
+              tooltip: 'Scan e-invoice QR',
+              onPressed: posting ? null : () => _scan(store),
+              icon: const Icon(Icons.qr_code_scanner),
+            ),
+          ] else if (!bigButtons)
+            PopupMenuButton<String>(
+              tooltip: 'More',
+              enabled: !posting && !reading,
+              onSelected: (v) => v == 'read' ? _readFile(store) : _scan(store),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'read', child: Text('Read bill PDF or photo')),
+                PopupMenuItem(value: 'scan', child: Text('Scan e-invoice QR')),
+              ],
+            ),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: FilledButton.icon(
@@ -732,7 +776,8 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+        // Clear of the phone's back/home bar.
+        padding: EdgeInsets.fromLTRB(16, 8, 16, 40 + MediaQuery.paddingOf(context).bottom),
         children: [
           if (error != null) ...[Banner2(error!), const SizedBox(height: 12)],
           if (draft.eInvoice != null) ...[
@@ -749,7 +794,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
             ),
             const SizedBox(height: 12),
           ],
-          if (draft.eInvoice == null && draft.readBill == null && _linesEmpty)
+          if (bigButtons)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Wrap(
@@ -936,6 +981,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
           if (preview != null) ...[const SizedBox(height: 12), _paidNow(store, preview)],
         ],
       ),
+    ),
     );
   }
 }
@@ -999,7 +1045,18 @@ class _LineCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: DropdownMenu<int>(
+                  child: Focus(
+                    // Typing a name: lift the line to the top so the matches
+                    // open below it, above the keyboard.
+                    onFocusChange: (f) {
+                      if (!f) return;
+                      Future<void>.delayed(const Duration(milliseconds: 350), () {
+                        if (context.mounted) {
+                          Scrollable.ensureVisible(context, alignment: 0.05, duration: const Duration(milliseconds: 200));
+                        }
+                      });
+                    },
+                    child: DropdownMenu<int>(
                     key: ValueKey('item-${l.itemId}'),
                     initialSelection: l.itemId,
                     expandedInsets: EdgeInsets.zero,
@@ -1009,6 +1066,9 @@ class _LineCard extends StatelessWidget {
                     dropdownMenuEntries: [for (final i in items) DropdownMenuEntry(value: i.id, label: i.name)],
                     onSelected: (id) {
                       if (id == null) return;
+                      // The picker is rebuilt for the new item; without this the
+                      // cursor lands in another line's field.
+                      FocusManager.instance.primaryFocus?.unfocus();
                       final it = store.item(id)!;
                       if (l.billText.isNotEmpty) {
                         applyItemToBillLine(store, l, it, billDate, gstBill: gstBill);
@@ -1019,12 +1079,23 @@ class _LineCard extends StatelessWidget {
                       l.itemId = id;
                       l.unit = it.stockUnit;
                       l.gstRate = gstBill ? it.gstRate : zero;
+                      // Start from what was paid last time (or the item's cost);
+                      // the owner changes it if the bill says otherwise.
+                      final last = store.lastPurchaseLine(id);
+                      if (last != null) {
+                        l.unit = last.unit;
+                        l.rate = last.rate;
+                        l.rateIncludesTax = last.rateIncludesTax;
+                      } else {
+                        l.rate = it.standardCost;
+                      }
                       if (it.expiryTracked && it.shelfLifeDays != null && l.expiry == null) {
                         l.expiry = billDate.add(Duration(days: it.shelfLifeDays!));
                       }
                       onChanged();
                     },
                   ),
+                ),
                 ),
                 if (onRemove != null)
                   IconButton(onPressed: onRemove, icon: const Icon(Icons.close), tooltip: 'Remove line'),
@@ -1166,7 +1237,7 @@ class _LineCard extends StatelessWidget {
                   children: [
                     Text('Landed cost ', style: t.textTheme.bodyMedium),
                     Text(
-                      '${inr(landed!.landedUnitCost, scale: 4)}/${item.stockUnit}',
+                      '${inrCost(landed!.landedUnitCost)}/${item.stockUnit}',
                       style: t.textTheme.titleSmall?.merge(tabular).copyWith(color: t.colorScheme.primary),
                     ),
                     Text(
@@ -1350,7 +1421,7 @@ class BillDetail extends StatelessWidget {
                     children: [
                       Text(inr(l.landedValue), style: tabular),
                       Text(
-                        '${inr(l.landedValue / l.stockQty, scale: 4)}/${it?.stockUnit ?? ''}',
+                        '${inrCost(l.landedValue / l.stockQty)}/${it?.stockUnit ?? ''}',
                         style: t.textTheme.bodySmall,
                       ),
                     ],

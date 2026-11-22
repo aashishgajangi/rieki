@@ -205,7 +205,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('₹20.69'), findsOneWidget); // golden F2
     expect(find.text('exact: ₹20.693061'), findsOneWidget);
-    expect(find.text('30% margin → ₹41.00'), findsOneWidget); // 30% margin on full cost, rounded up
+    // 30% margin on full cost (₹41 before GST, as before) + 5% GST, rounded up
+    // to the rupee the customer pays — a real margin of 32%.
+    expect(find.text('₹44.00 · 32% margin'), findsOneWidget);
 
     await tester.tap(find.descendant(of: find.byType(NavigationRail), matching: find.text('Items')));
     await tester.pump(const Duration(milliseconds: 400));

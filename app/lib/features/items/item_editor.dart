@@ -54,6 +54,7 @@ class _ItemEditorState extends State<ItemEditor> {
   late final bool inclGst = store.pricesInclGst;
   late final Rational? _typed0 = salePrice == null ? null : (inclGst ? priceWithGst(salePrice!, widget.item!.gstRate) : salePrice);
   late Rational? priceTyped = _typed0;
+  bool showSellPrice = false;
   late Rational? minStock = widget.item?.minStock;
   late StockClass? stockClass = widget.item?.stockClass;
   late FoodMark? foodMark = widget.item?.foodMark;
@@ -149,7 +150,7 @@ class _ItemEditorState extends State<ItemEditor> {
     }
     final opening = widget.item == null && _buys && _tracks && stockNow != null && stockNow! > zero ? stockNow : null;
     if (opening != null && stdCost == null) {
-      setState(() => error = 'Enter the cost per $stockUnit so the stock you have now has a value');
+      setState(() => error = 'Enter the cost per ${unitWord(stockUnit)} so the stock you have now has a value');
       return;
     }
     final old = widget.item;
@@ -350,7 +351,7 @@ class _ItemEditorState extends State<ItemEditor> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        padding: EdgeInsets.fromLTRB(20, 8, 20, 32 + MediaQuery.paddingOf(context).bottom),
         children: [
           // Always one slot: inserting the message would shift the form and
           // close "More options" (where the field to fix may be).
@@ -437,7 +438,7 @@ class _ItemEditorState extends State<ItemEditor> {
             Row(
               children: [
                 Expanded(
-                  child: Text('Cost per $stockUnit\n(until you enter a purchase bill)', style: t.textTheme.bodyMedium),
+                  child: Text('Cost per ${unitWord(stockUnit)}\n(until you enter a purchase bill)', style: t.textTheme.bodyMedium),
                 ),
                 DecimalField.optional(value: stdCost, prefix: '₹', width: 130, onOptionalChanged: (v) => stdCost = v),
               ],
@@ -472,11 +473,23 @@ class _ItemEditorState extends State<ItemEditor> {
             ),
           ],
           const SizedBox(height: 12),
+          // A maker's raw material is bought, not sold: the price box waits
+          // behind a link so the form stays short (owner testing 2026-11-22).
+          if (kind == ItemKind.purchased && store.uses(Module.making) && priceTyped == null && !showSellPrice)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => setState(() => showSellPrice = true),
+                icon: const Icon(Icons.sell_outlined, size: 18),
+                label: const Text('I also sell this as it is (set a selling price)'),
+              ),
+            )
+          else
           Row(
             children: [
               Expanded(
                 child: Text(
-                  'Selling price per $stockUnit (${inclGst ? 'inclusive of GST' : (store.salesSvc.chargesGst ? 'exclusive of GST' : 'no GST')}'
+                  'Selling price per ${unitWord(stockUnit)} (${inclGst ? 'inclusive of GST' : (store.salesSvc.chargesGst ? 'exclusive of GST' : 'no GST')}'
                   '${!_buys ? ') — or let Recipe costing work it out' : (store.uses(Module.making) ? ', optional)' : ') — needed to sell it')}',
                   style: t.textTheme.bodyMedium,
                 ),

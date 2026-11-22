@@ -106,7 +106,7 @@ class HowItWorks extends StatelessWidget {
             ),
           ),
         Text(
-          'Home shows these steps as a checklist, one at a time.',
+          'Home then walks you through it, one step at a time.',
           style: t.textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic),
         ),
       ],
