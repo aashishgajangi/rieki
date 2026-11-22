@@ -38,7 +38,7 @@ class HowItWorks extends StatelessWidget {
       if (makes)
         (
           Icons.inventory_2_outlined,
-          'Add what you buy',
+          'Add your raw materials',
           'Your ${pack.inputTerm} and packing${resells ? ', and the goods you resell' : ''}, with the unit you buy in.',
         )
       else

@@ -8,7 +8,7 @@ List<String> titles({required IndustryPack pack, required bool makes, bool stock
 void main() {
   test('a maker: add, recipe, purchase, make, sell, profit', () {
     expect(titles(pack: foodPack, makes: true), [
-      'Add what you buy',
+      'Add your raw materials',
       'Write the recipe',
       'Enter your purchase bills',
       'Make a batch',

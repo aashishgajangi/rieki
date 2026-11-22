@@ -9,6 +9,8 @@ import '../../widgets/gst_split.dart';
 import '../../data/store.dart';
 import '../../widgets/decimal_field.dart';
 import '../../widgets/gst_choice.dart';
+import '../../theme.dart' show RiekiColors;
+import 'set_price_dialog.dart' show fullCostOf;
 
 /// GST rate quick picks (current slabs after the Sept 2025 rationalisation,
 /// plus special rates). Any other rate can be typed.
@@ -90,7 +92,34 @@ class _ItemEditorState extends State<ItemEditor> {
 
   /// Items you sell must have the GST you charge chosen; bought-only items
   /// may skip it (0 %, each purchase takes the rate from its bill).
-  bool get _sells => kind != ItemKind.purchased || priceTyped != null;
+  /// In a shop (no Making) every item is for sale.
+  bool get _sells => kind != ItemKind.purchased || priceTyped != null || !store.uses(Module.making);
+
+  /// "Profit ₹2.47 a piece (29% margin)" once cost and price are both known.
+  List<Widget> _profitLine(ThemeData t) {
+    final typed = priceTyped;
+    if (typed == null || typed <= zero || !store.uses(Module.costing)) return const [];
+    final it = widget.item;
+    final known = it == null ? null : fullCostOf(store, it);
+    final cost = known ?? stdCost;
+    if (cost == null || cost <= zero) return const [];
+    final before = inclGst && gst != null ? priceBeforeGst(typed, gst!) : typed;
+    final profit = before - cost;
+    return [
+      Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(
+          profit >= zero
+              ? 'Profit ${inr(profit)} a ${unitWord(stockUnit)} (${fixed(marginPctOf(before, cost), 0)}% margin) at cost ${inrCost(cost)}'
+              : 'Loss ${inr(-profit)} a ${unitWord(stockUnit)}: the price is below the cost ${inrCost(cost)}',
+          style: t.textTheme.bodyMedium?.copyWith(
+            color: profit >= zero ? RiekiColors.profit : RiekiColors.loss,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    ];
+  }
 
   /// The price as stored (before GST) from what was typed.
   Rational? _storedPrice() {
@@ -370,6 +399,8 @@ class _ItemEditorState extends State<ItemEditor> {
             decoration: const InputDecoration(labelText: 'Item name'),
           ),
           const SizedBox(height: 14),
+          // A shop only buys and sells: one choice is no choice, so hide it.
+          if (store.uses(Module.making) || kind != ItemKind.purchased)
           SegmentedButton<ItemKind>(
             segments: [
               const ButtonSegment(value: ItemKind.purchased, label: Text('Purchased')),
@@ -440,7 +471,7 @@ class _ItemEditorState extends State<ItemEditor> {
                 Expanded(
                   child: Text('Cost per ${unitWord(stockUnit)}\n(until you enter a purchase bill)', style: t.textTheme.bodyMedium),
                 ),
-                DecimalField.optional(value: stdCost, prefix: '₹', width: 130, onOptionalChanged: (v) => stdCost = v),
+                DecimalField.optional(value: stdCost, prefix: '₹', width: 130, onOptionalChanged: (v) => setState(() => stdCost = v)),
               ],
             ),
           if (kind == ItemKind.purchased && store.uses(Module.stock))
@@ -507,6 +538,7 @@ class _ItemEditorState extends State<ItemEditor> {
               padding: const EdgeInsets.only(top: 8),
               child: GstSplit(price: priceTyped!, rate: gst!, inclusive: inclGst),
             ),
+          ..._profitLine(t),
           const SizedBox(height: 12),
           Row(
             children: [

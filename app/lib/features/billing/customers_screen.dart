@@ -189,7 +189,7 @@ class _CustomerEditorState extends State<CustomerEditor> {
                 }
               });
             },
-            decoration: InputDecoration(labelText: 'GSTIN (for B2B tax invoice)', errorText: gstinError),
+            decoration: InputDecoration(labelText: 'GSTIN (for B2B tax invoice)', errorText: gstinError, counterText: ''),
           ),
           DropdownButtonFormField<String?>(
             key: ValueKey(stateCode),

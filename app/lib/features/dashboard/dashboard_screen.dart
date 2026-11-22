@@ -57,9 +57,10 @@ class DashboardScreen extends StatelessWidget {
         _Step(
         // Words from the industry pack: "ingredients", "components", "items".
         // (Makers keep the old title: skipped steps are remembered by title.)
-        '${making ? 'Add your raw materials' : 'Add what you buy'}${bought.isEmpty ? '' : ' (${bought.length} added)'}',
-        'Everything you buy: ${making ? '${pack.inputTerm} and packing' : 'goods for sale and packing'}, with cost per kg or piece. '
-            'Add at least 3 to continue.',
+        '${making ? 'Add your raw materials' : 'Add your items'}${bought.isEmpty ? '' : ' (${bought.length} added)'}',
+        making
+            ? 'Everything you buy: ${pack.inputTerm} and packing, with cost per kg or piece. Add at least 3 to continue.'
+            : 'Each product you sell, with its selling price (and what it costs you, if you know). Add at least 3 to continue.',
         bought.length >= 3,
         'Add item',
         () => showEditor(context, const ItemEditor()),

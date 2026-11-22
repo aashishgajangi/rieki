@@ -180,7 +180,7 @@ void main() {
     expect(find.text('Your Rieki is ready'), findsOneWidget);
     // The everyday flow for a maker, in the Home checklist's order.
     expect(find.text('How you will use Rieki'), findsOneWidget);
-    for (final s in ['Add what you buy', 'Write the recipe', 'Enter your purchase bills', 'Make a batch', 'Sell with a bill', 'See your profit']) {
+    for (final s in ['Add your raw materials', 'Write the recipe', 'Enter your purchase bills', 'Make a batch', 'Sell with a bill', 'See your profit']) {
       expect(find.text(s), findsOneWidget, reason: s);
     }
     expect(find.text('Start empty (recommended)'), findsOneWidget);

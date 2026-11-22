@@ -108,7 +108,8 @@ class _SetupWizardState extends State<SetupWizard> {
     final titles = ['Your business', 'Industry', 'You need', 'GST', 'Start'];
     return Scaffold(
       body: SafeArea(
-        child: Center(
+        child: Align(
+          alignment: Alignment.topCenter,
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: ConstrainedBox(
