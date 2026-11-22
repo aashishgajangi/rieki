@@ -134,7 +134,12 @@ void main() {
     await t.enterText(find.widgetWithText(TextField, 'GSTIN (optional)'), '27AAPFU0939F1ZV');
     await settle(t);
     await tapText(t, 'Continue'); // GST
-    expect(find.textContaining('Add the items you buy and sell'), findsOneWidget);
+    // How a shop uses Rieki: no recipe or production steps.
+    expect(find.text('How you will use Rieki'), findsOneWidget);
+    for (final s in ['Add your items', 'Enter your purchase bills', 'Sell with a bill', 'See your profit']) {
+      expect(find.text(s), findsOneWidget, reason: s);
+    }
+    expect(find.text('Write the recipe'), findsNothing);
     await tapText(t, 'Start using Rieki');
     await settle(t, 2000);
     expect(find.text('Namaste, Shree Traders'), findsOneWidget);

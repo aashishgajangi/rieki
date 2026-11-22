@@ -119,6 +119,7 @@ void main() {
     await t.enterText(find.widgetWithText(TextField, 'GSTIN (optional)'), '27AAPFU0939F1ZV'); // sets the state
     await settle(t);
     await tapText(t, 'Continue'); // GST
+    expect(find.text('Make a batch'), findsOneWidget); // How you will use Rieki (maker)
     expect(find.text('Start empty (recommended)'), findsOneWidget);
     await tapText(t, 'Explore with a sample bakery first');
     await tapText(t, 'Start using Rieki');
