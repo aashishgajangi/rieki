@@ -88,7 +88,7 @@ void main() {
     expect(find.text('Electronics assembly'), findsNothing); // food first
     await tapText(t, 'Pure veg');
     await tapText(t, 'Both');
-    await t.enterText(find.widgetWithText(TextField, 'FSSAI licence / registration no. (optional)'), '11521999000123');
+    await t.enterText(find.widgetWithText(TextField, 'FSSAI licence / registration no.'), '11521999000123');
     await settle(t);
     await tapText(t, 'Continue');
     await tapText(t, 'Continue');

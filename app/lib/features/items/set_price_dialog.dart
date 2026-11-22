@@ -52,9 +52,11 @@ class _SetPriceDialogState extends State<_SetPriceDialog> {
     final u = unitWord(item.stockUnit);
     return AlertDialog(
       title: Text('Selling price · ${item.name}'),
+      // Scrolls on a small phone with the keyboard open (6a, 2026-11-22).
       content: SizedBox(
         width: 400,
-        child: Column(
+        child: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -114,6 +116,7 @@ class _SetPriceDialogState extends State<_SetPriceDialog> {
                 ),
             ],
           ],
+        ),
         ),
       ),
       actions: [

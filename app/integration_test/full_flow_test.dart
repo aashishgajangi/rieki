@@ -195,7 +195,7 @@ void main() {
     await goTo(t, 'Billing');
     await tapFinder(t, find.widgetWithText(ProductTile, 'Bread loaf 400 g').first);
     expect(find.textContaining('Your cost'), findsOneWidget);
-    await tapFinder(t, find.textContaining('30% →'));
+    await tapFinder(t, find.textContaining('% margin').at(1)); // the 30% chip
     await tapText(t, 'Save price');
     await settle(t, 1000);
     // product added after pricing; add 2 more
