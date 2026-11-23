@@ -166,7 +166,7 @@ Status: ✅ done · 🔨 doing · ⏳ next · ○ later
 5. ✅ Sync stress test (`test/sync_stress_test.dart`, main + 2 helpers, 2 seeds): random bills/returns/counts/edits on 2–3 devices with dropped replies at every step; invariants after each round.
 6. ✅ Stock Proof (R23a): item screen shows In − Out = closing with a ✓ check, every entry with its document and the balance after it.
 7. ✅ Privacy page + Play Data safety note + 06-strategy now say the network is used only for Wi-Fi sync between own devices (owner approved 2026-11-18). Website not deployed yet — goes with the release.
-8. Release 1.1.5 (Play only after "yes, push it").
+8. ✅ Release 1.1.5 (vc 7) — 2026-11-22: Play production (in review), Linux packages on rieki.app/downloads, website (makers, shops and traders).
 
 ### Phase 1 — Modules and onboarding (🔨 doing)
 1. ✅ Food cleanup (rule 5): `LabelRules` pack data (food = FSSAI: licence 14 digits, veg mark, ingredients, allergens, use-by; others = basic label); `cleanLicenceNo(s, digits)` replaces cleanFssai; Labels module for every industry; bills/labels print the pack's licence name; setup asks the state (no 27 default; a GSTIN fills it); Home/Items words from the pack. DB column `businesses.fssai_no` kept as the licence number (name only).
