@@ -40,8 +40,9 @@ an arm64-only APK ≈ 55 MB was offered, not built).
 industry list) in setup, item form, items list and Settings → Features;
 schema v29; items list "Buy · Sell"; pairing a computer without a camera;
 sync within seconds (`/wait`). Next: phone tests on the 6a
-(`tool/phone_test.sh`), owner walk-through, website "Android first",
-Play shop screenshots, Windows download, then release 1.2 (owner's "yes").
+(`tool/phone_test.sh`, 4/4 pass), owner walk-through, website (✅ live
+2026-11-26), Play shop screenshots, Windows download, then release 1.2
+(owner's "yes"). 10 Pro = main, PC + 6a helpers (6a needs today's build).
 Decided 2026-11-26: staff logins Pro only; charts later (1.7). Still open:
 the exact role list (proposed in 1.5).
 Deferred by owner: desktop photo / scanned-PDF bill reading (2026-11-26:
@@ -232,7 +233,7 @@ below keep the detail; this list is the order.
   false "changed while syncing", unchanged book not resent; devices renamed
   on the main (tap the name).
 - Besan Ladoo repair on the desktop book (owner's yes, app closed, backup first).
-- Website: "Android first" (phone is the main app, PC is the companion via
+- ✅ (2026-11-26, deployed) Website: "Android first" (phone is the main app, PC is the companion via
   Wi-Fi sync) on home + download; Windows download with SHA256 (owner brings
   the zip); pricing page confirms ₹1,999 and how desktop buyers get a licence.
 - Play: new screenshots that show a shop; listing says Android first.
