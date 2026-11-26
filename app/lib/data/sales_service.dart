@@ -106,12 +106,17 @@ class SalesService {
 
   /// Default price for an item in [unit] (ex-GST salePrice per stock unit,
   /// converted; GST added when the sale shows tax-inclusive prices).
+  /// Another unit: the shelf price per stock unit (in paise, as the owner set
+  /// it) converted exactly and kept at 6 decimals — ₹475/kg sells 250 g for
+  /// ₹118.75. Rounding a per-gram price to paise first (₹0.48) would charge
+  /// ₹120 (bug found 2026-11-26); R9 rounds only the line amount.
   Rational? defaultPrice(ItemRow item, String unit, {required bool includeTax}) {
     final p = item.salePrice;
     if (p == null) return null;
-    final perUnit = p * store.converter(item.id).factor(Units.parse(unit), Units.parse(item.stockUnit));
-    final withTax = includeTax && chargesGst ? perUnit * (one + pct(item.gstRate)) : perUnit;
-    return roundMoney(withTax);
+    final shelf = roundMoney(includeTax && chargesGst ? p * (one + pct(item.gstRate)) : p);
+    if (unit == item.stockUnit) return shelf;
+    final factor = store.converter(item.id).factor(Units.parse(unit), Units.parse(item.stockUnit));
+    return roundTo(shelf * factor, unitCostScale);
   }
 
   Inventory _memoryInventory() => Inventory.replay(store.lots.map(toLotInfo), store.movements.map(toMovement));

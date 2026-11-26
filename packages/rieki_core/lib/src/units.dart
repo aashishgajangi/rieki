@@ -17,12 +17,16 @@ class Unit {
   /// item conversion.
   factory Unit.pack(String code) => Unit(code, Dimension.pack, one);
 
-  @override
-  bool operator ==(Object other) =>
-      other is Unit && other.code == code && other.dimension == dimension;
+  /// Packaging units match whatever their capitals: "Box" on the item and
+  /// "box" on a supplier's bill are the same box (2026-11-26).
+  String get _key => dimension == Dimension.pack ? code.trim().toLowerCase() : code;
 
   @override
-  int get hashCode => Object.hash(code, dimension);
+  bool operator ==(Object other) =>
+      other is Unit && other._key == _key && other.dimension == dimension;
+
+  @override
+  int get hashCode => Object.hash(_key, dimension);
 
   @override
   String toString() => code;
@@ -65,7 +69,7 @@ class Units {
   /// A standard unit from the way people write it on bills and sheets
   /// ("Kgs", "Ltr.", "Nos", "dz"); null if it is not a standard unit.
   static Unit? fromText(String text) {
-    final k = text.trim().toLowerCase().replaceAll('.', '');
+    final k = text.trim().toLowerCase().replaceAll('.', '').replaceAll(' ', '');
     return byCode(_unitAliases[k] ?? k);
   }
 
@@ -171,6 +175,10 @@ const _unitAliases = {
   'dz': 'dozen', 'doz': 'dozen', 'dzn': 'dozen',
   'qtl': 'quintal', 'ton': 'tonne', 'tons': 'tonne', 'mt': 'tonne',
   'mtr': 'm', 'meter': 'm', 'metre': 'm', 'feet': 'ft', 'foot': 'ft',
+  // Plurals and the way they are printed (2026-11-26).
+  'mtrs': 'm', 'meters': 'm', 'metres': 'm', 'cms': 'cm', 'mms': 'mm', 'mgs': 'mg',
+  'inches': 'inch', 'ins': 'inch', 'ft2': 'sqft', 'sqfeet': 'sqft', 'sqmt': 'sqm', 'sqmtr': 'sqm', 'sqmeter': 'sqm',
+  'sqmetre': 'sqm', 'm2': 'sqm', 'tonnes': 'tonne', 'quintals': 'quintal', 'dozens': 'dozen',
 };
 
 /// docs R26 — an item's stock unit changes: 1 old unit = [factor] new units.

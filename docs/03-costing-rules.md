@@ -16,6 +16,11 @@ If code and this file disagree, this file wins (or is updated after the owner ag
   `1 l = 0.92 kg`). A conversion defined for one unit applies to all units of
   that unit's dimension (define `1 l = 0.92 kg`, then `500 ml` works too).
 - Missing conversion = error. The engine never guesses.
+- Packaging unit names match whatever their capitals ("Box" = "box").
+- Selling in another unit (2026-11-26): the shelf price per stock unit, in
+  paise as set (incl. GST when prices are typed with GST), is converted
+  exactly and kept at 6 decimals — never rounded to paise per gram. ₹475/kg →
+  ₹0.475/g → 250 g = **₹118.75** (R9 rounds only the line amount).
 
 ## R2. Purchase landed cost
 For each line:

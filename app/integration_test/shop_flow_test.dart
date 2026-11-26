@@ -142,7 +142,9 @@ void main() {
     await tapText(t, 'Start using Rieki');
     await settle(t, 2000);
     expect(find.text('Namaste, Shree Traders'), findsOneWidget);
-    expect(store.pack.id, 'shop');
+    expect(store.business!.packId, 'shop'); // closest old industry, for older devices
+    expect(store.switches.sellsFood, isFalse); // no industry list now (docs/04)
+    expect(store.pack.foodLabels, isFalse);
     expect(store.uses(Module.making), isFalse);
     expect(store.pricesInclGst, isTrue);
     expect(find.text('Record batch'), findsNothing);
