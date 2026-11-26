@@ -122,16 +122,42 @@ class _ItemTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final hasFormula = store.formulaForItem(item.id) != null;
-    String costText;
+    final sold =
+        !store.uses(Module.making) || item.salePrice != null || store.saleLines.any((l) => l.itemId == item.id);
+    final type = itemTypeOf(
+      kind: item.kind,
+      trackStock: item.trackStock,
+      usedInRecipe: store.formulaLines.any((l) => l.itemId == item.id),
+      sold: sold,
+      category: item.category,
+      override: item.stockClass,
+    );
+    final unit = unitWord(item.stockUnit);
+
+    // What it costs: a made item from its recipe, a bought one from its cost.
+    String? costText;
     if (item.kind == ItemKind.manufactured || (item.kind == ItemKind.both && hasFormula)) {
       try {
-        costText = '${inr(FormulaCoster(store).unitCostOf('${item.id}'))}/${item.stockUnit}';
+        costText = 'Cost ${inr(FormulaCoster(store).unitCostOf('${item.id}'))}';
       } catch (_) {
-        costText = hasFormula ? 'check recipe' : 'no recipe';
+        costText = hasFormula ? 'check ${store.pack.formulaTerm.toLowerCase()}' : 'no ${store.pack.formulaTerm.toLowerCase()}';
       }
-    } else {
-      costText = item.standardCost == null ? 'no cost' : '${inr(item.standardCost!)}/${item.stockUnit}';
+    } else if (item.standardCost != null) {
+      costText = 'Buy ${inr(item.standardCost!)}';
+    } else if (type != ItemType.service) {
+      costText = 'no cost';
     }
+
+    // What it sells for, as prices are typed (incl. GST when Settings says so,
+    // R26a). Raw and packing material are not sold: no price asked.
+    final forSale = type != ItemType.rawMaterial && type != ItemType.packing;
+    final price = item.salePrice;
+    final sellText = price == null
+        ? (forSale ? 'Set price' : null)
+        : 'Sell ${inr(store.pricesInclGst ? priceWithGst(price, item.gstRate) : price)}';
+
+    final muted = t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant).merge(tabular);
+    final strong = t.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600).merge(tabular);
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
       onTap: () => showEditor(context, ItemEditor(item: item)),
@@ -145,19 +171,40 @@ class _ItemTile extends StatelessWidget {
       title: Text(item.name),
       subtitle: Padding(
         padding: const EdgeInsets.only(top: 4),
-        child: Wrap(
-          spacing: 6,
-          runSpacing: 4,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Pill(kindLabel(item.kind)),
-            if (item.category.isNotEmpty) Pill(item.category, color: t.colorScheme.tertiary),
-            if (item.expiryTracked) const Pill('Expiry', color: Colors.deepOrange),
-            if (item.warrantyTracked) const Pill('Warranty', color: Colors.indigo),
-            Pill('GST ${fixed(item.gstRate, item.gstRate.isInteger ? 0 : 2)}%', color: t.colorScheme.outline),
+            if (costText != null || sellText != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (costText != null) Text(costText, style: muted),
+                    if (costText != null && sellText != null) Text(' · ', style: muted),
+                    if (sellText != null)
+                      Text(
+                        sellText,
+                        style: price == null ? strong?.copyWith(color: t.colorScheme.error) : strong,
+                      ),
+                    Text(' per $unit', style: muted),
+                  ],
+                ),
+              ),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                Pill(itemTypeInfo[type]!.label),
+                if (item.category.isNotEmpty) Pill(item.category, color: t.colorScheme.tertiary),
+                if (item.expiryTracked) const Pill('Expiry', color: Colors.deepOrange),
+                if (item.warrantyTracked) const Pill('Warranty', color: Colors.indigo),
+                Pill('GST ${fixed(item.gstRate, item.gstRate.isInteger ? 0 : 2)}%', color: t.colorScheme.outline),
+              ],
+            ),
           ],
         ),
       ),
-      trailing: Text(costText, style: t.textTheme.titleSmall?.merge(tabular)),
     );
   }
 }

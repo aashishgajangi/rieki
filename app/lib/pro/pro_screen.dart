@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:rieki_core/rieki_core.dart';
@@ -52,9 +54,14 @@ class _ProScreenState extends State<ProScreen> {
 
   Future<void> _openLicence() async {
     final store = AppScope.read(context);
+    // Android filters by file type, and ".rieki-licence" has none: the file
+    // showed greyed out (2026-11-26). Accept any file there; the signature
+    // check below refuses anything that is not a licence.
     final f = await openFile(
-      acceptedTypeGroups: const [
-        XTypeGroup(label: 'Rieki licence', extensions: ['rieki-licence', 'json', 'txt']),
+      acceptedTypeGroups: [
+        Platform.isAndroid
+            ? const XTypeGroup(label: 'Rieki licence')
+            : const XTypeGroup(label: 'Rieki licence', extensions: ['rieki-licence', 'json', 'txt']),
       ],
     );
     if (f == null) return;

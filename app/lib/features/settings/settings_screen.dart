@@ -8,7 +8,6 @@ import '../../widgets/food_mark.dart';
 import '../../widgets/gst_split.dart';
 import '../../widgets/common.dart';
 import 'backup_panel.dart';
-import '../../data/business_kind.dart';
 import '../../data/sample_data.dart';
 import 'devices_screen.dart';
 import 'features_screen.dart';
@@ -40,7 +39,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late SoldAs soldAs = b.soldAs;
   String? fssaiError;
   late BusinessType type = b.type;
-  late String packId = b.packId;
   late GstScheme scheme = b.gstScheme;
   late bool inclGst = b.pricesInclGst;
   late String stateCode = b.stateCode;
@@ -70,7 +68,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final g = gstin.text.trim().toUpperCase();
     final err = g.isEmpty ? null : validateGstin(g);
     final f = fssai.text.trim();
-    final rules = packById(packId).labelRules;
+    final rules = store.pack.labelRules;
     final fErr = f.isEmpty || cleanLicenceNo(f, rules.licenceDigits) != null ? null : 'Should be ${rules.licenceDigits} digits';
     if (name.text.trim().isEmpty || err != null || fErr != null) {
       setState(() {
@@ -93,7 +91,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         pricesInclGst: Value(inclGst),
         stateCode: Value(stateCode),
         gstin: Value(scheme == GstScheme.unregistered || g.isEmpty ? null : g),
-        packId: Value(packId),
+        // Switches are changed in Features; saved here as they are now, so an
+        // old book's are kept when how it works changes.
+        switches: Value(store.switches.toText()),
+        packId: Value(legacyPackId(type, store.switches)),
         fssaiNo: Value(cleanLicenceNo(f, rules.licenceDigits) ?? ''),
         diet: Value(diet),
         soldAs: Value(soldAs),
@@ -185,13 +186,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              if (packById(packId).foodLabels) ...[
+              if (store.switches.sellsFood) ...[
                 TextField(
                   controller: fssai,
                   keyboardType: TextInputType.number,
                   onChanged: (_) => setState(() => saved = false),
                   decoration: InputDecoration(
-                    labelText: packById(packId).labelRules.licenceName,
+                    labelText: store.pack.labelRules.licenceName,
                     helperText: 'Printed on your bills and labels',
                     errorText: fssaiError,
                   ),
@@ -272,26 +273,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 selected: {type},
                 onSelectionChanged: (s) => setState(() {
                   type = s.first;
-                  packId = packAfterTypeChange(type, packId).id;
                   saved = false;
                 }),
               ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                key: ValueKey('pack-$type'),
-                initialValue: packId,
-                isExpanded: true, // long names wrap instead of overflowing
-                decoration: InputDecoration(
-                  labelText: 'Industry',
-                  helperText: type == BusinessType.reseller
-                      ? 'Reselling has no recipes or production'
-                      : 'Recipes and production are switched on',
-                ),
-                items: [for (final p in packsFor(type, keep: store.business?.packId)) DropdownMenuItem(value: p.id, child: Text(p.name))],
-                onChanged: (v) => setState(() {
-                  packId = v!;
-                  saved = false;
-                }),
+              const SizedBox(height: 8),
+              Text(
+                'Food rules, expiry, serial numbers, warranty and the words for what you make: Settings → Features.',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
               section('GST'),
               SegmentedButton<GstScheme>(

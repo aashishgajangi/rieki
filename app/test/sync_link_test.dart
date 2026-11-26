@@ -269,4 +269,51 @@ void main() {
     await phone.close();
     dir.deleteSync(recursive: true);
   });
+
+  test('a computer without a camera: it shows its code, the main phone scans it and sends its offer', () async {
+    final dir = Directory.systemTemp.createTempSync('rieki_link_reverse');
+    final phone = Device('${dir.path}/phone.sqlite'); // main, has the camera
+    final pc = Device('${dir.path}/pc.sqlite'); // new, no camera
+    await phone.start();
+    await phone.db.saveBusiness(
+      BusinessesCompanion.insert(name: 'Om Mobiles', type: BusinessType.reseller, gstScheme: GstScheme.regular, stateCode: '27', packId: 'shop'),
+    );
+    await phone.db.into(phone.db.proLicence).insert(
+      ProLicenceCompanion.insert(id: const Value(1), source: 'licence', proUntil: DateTime(2099), devices: 3),
+    );
+    await settle();
+    await pc.start();
+
+    // The PC shows its join code and waits.
+    final listener = JoinListener();
+    final shown = await listener.start('Computer (counter)');
+    final scanned = JoinRequest.decode(shown.encode())!;
+    expect(scanned.name, 'Computer (counter)');
+    expect(PairingOffer.decode(shown.encode()), isNull); // never mistaken for a main's code
+    expect(JoinRequest.decode('{"rieki":1,"j":"8.8.8.8:80","s":"AA=="}'), isNull); // local network only
+
+    // The phone scans it and sends its one-time offer (addresses made loopback for the test).
+    final port = int.parse(scanned.address.split(':').last);
+    final offer = await phone.ctl.newOffer();
+    // A wrong secret is refused; the PC keeps waiting.
+    await expectLater(
+      SyncClient.sendOffer(JoinRequest('127.0.0.1:$port', randomBytes(32), ''), offer),
+      throwsA(isA<SyncLinkError>()),
+    );
+    await SyncClient.sendOffer(JoinRequest('127.0.0.1:$port', scanned.secret, scanned.name), offer);
+    final got = await listener.offer.timeout(const Duration(seconds: 5));
+    await listener.stop();
+    expect(got.id, offer.id);
+
+    // Then the PC pairs exactly as after scanning the phone's QR.
+    await pc.ctl.join(PairingOffer('127.0.0.1:${phone.ctl.server.port}', got.id, got.secret, got.business), name: 'Computer (counter)', safetyCopy: false);
+    await settle();
+    expect(pc.store.business?.name, 'Om Mobiles');
+    expect(pc.store.device!.role, DeviceRole.helper);
+    expect(phone.store.pairedDevices.any((d) => d.name == 'Computer (counter)'), isTrue);
+
+    await phone.close();
+    await pc.close();
+    dir.deleteSync(recursive: true);
+  });
 }

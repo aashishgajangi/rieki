@@ -276,7 +276,8 @@ void main() {
     await tester.tap(find.descendant(of: find.byType(NavigationRail), matching: find.text('Items')));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Maida'), findsOneWidget);
-    expect(find.text('₹20.69/pcs'), findsOneWidget);
+    // Items list (1.2): the same golden cost, shown as "Cost ₹20.69 per piece".
+    expect(find.text('Cost ₹20.69'), findsOneWidget);
 
     // Tear down: remove the UI, stop listening, flush the database's
     // zero-length stream timers. The in-memory database is then discarded.

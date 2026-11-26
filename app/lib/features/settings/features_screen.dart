@@ -14,17 +14,36 @@ const moduleIcons = {
   Module.credit: Icons.account_balance_wallet_outlined,
 };
 
-/// Settings → Features (master plan §4.3): switch modules on and off.
-/// Off only hides screens; nothing is ever deleted.
+/// Settings → Features (master plan §4.3, docs/04): modules, business
+/// switches and the words for making. Off only hides; nothing is deleted.
 class FeaturesScreen extends StatelessWidget {
   const FeaturesScreen({super.key});
 
   static Future<void> save(RiekiStore store, Set<Module> on) =>
       (store.db.update(store.db.businesses)..where((b) => b.id.equals(1))).write(BusinessesCompanion(modules: Value(modulesToText(on))));
 
+  /// Saves the switches, and the closest old industry for devices still on
+  /// an older Rieki (they read only `packId`).
+  static Future<void> saveSwitches(RiekiStore store, BusinessSwitches s) =>
+      (store.db.update(store.db.businesses)..where((b) => b.id.equals(1))).write(
+        BusinessesCompanion(switches: Value(s.toText()), packId: Value(legacyPackId(store.business!.type, s))),
+      );
+
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
+    final sw = store.switches;
+    final makes = store.business?.type != BusinessType.reseller || store.uses(Module.making);
+    Widget flag(IconData icon, String title, String detail, bool value, BusinessSwitches Function(bool) next) => Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: SwitchListTile(
+        secondary: Icon(icon),
+        title: Text(title),
+        subtitle: Text(detail),
+        value: value,
+        onChanged: (v) => saveSwitches(store, next(v)),
+      ),
+    );
     final t = Theme.of(context);
     final on = store.modules.where(store.canUse).toSet();
     String names(Iterable<Module> ms) => ms.map((m) => moduleInfo[m]!.name).join(', ');
@@ -93,7 +112,52 @@ class FeaturesScreen extends StatelessWidget {
                   onChanged: (v) => toggle(m, v),
                 ),
               ),
+          const SizedBox(height: 16),
+          Text('Your business', style: t.textTheme.titleSmall),
           const SizedBox(height: 8),
+          flag(
+            Icons.restaurant_outlined,
+            'I sell food',
+            'FSSAI number on bills, veg / non-veg mark, ingredients and allergens on labels',
+            sw.sellsFood,
+            (v) => sw.copyWith(sellsFood: v),
+          ),
+          flag(
+            Icons.event_outlined,
+            'Expiry dates',
+            'New items track batches with expiry; alerts before goods expire',
+            sw.expiry,
+            (v) => sw.copyWith(expiry: v),
+          ),
+          flag(
+            Icons.qr_code_2_outlined,
+            'Serial / IMEI numbers',
+            'A number for each piece: mobiles, appliances, machines',
+            sw.serials,
+            (v) => sw.copyWith(serials: v),
+          ),
+          flag(Icons.verified_user_outlined, 'Warranty', 'Warranty months on items and bills', sw.warranty,
+              (v) => sw.copyWith(warranty: v)),
+          if (makes) ...[
+            const SizedBox(height: 16),
+            Text('What do you call it?', style: t.textTheme.titleSmall),
+            const SizedBox(height: 4),
+            Text('The words every screen, bill and report uses for what you make.', style: t.textTheme.bodySmall),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final w in Words.values)
+                  ChoiceChip(
+                    label: Text(wordSets[w]!.label),
+                    selected: sw.words == w,
+                    onSelected: (_) => saveSwitches(store, sw.copyWith(words: w)),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 16),
           Text('Coming later: Team (staff PIN and permissions), Locations (branches and godowns).', style: t.textTheme.bodySmall),
         ],
       ),

@@ -7,7 +7,7 @@ import 'package:image/image.dart' as img;
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:zxing2/qrcode.dart' hide BarcodeFormat;
 
-bool get _hasCamera => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+bool get hasCamera => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
 /// Decodes the first QR code found in an image file (fully offline).
 String? decodeQrFromBytes(Uint8List bytes) {
@@ -53,7 +53,7 @@ Future<String?> pickQrImage(BuildContext context) async {
 /// Returns the text inside a QR: camera on phones, image file or paste on
 /// desktop. Null if cancelled.
 Future<String?> scanQr(BuildContext context) async {
-  if (_hasCamera) {
+  if (hasCamera) {
     return Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => const _CameraScanPage()));
   }
   return showDialog<String>(context: context, builder: (_) => const _DesktopQrDialog());

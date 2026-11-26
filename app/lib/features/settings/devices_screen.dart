@@ -55,13 +55,23 @@ Future<void> joinBusiness(BuildContext context, {bool hasData = false}) async {
     );
     if (ok != true || !context.mounted) return;
   }
-  final text = await scanQr(context);
-  if (text == null || !context.mounted) return;
-  final offer = PairingOffer.decode(text);
+  PairingOffer? offer;
+  if (hasCamera) {
+    final text = await scanQr(context);
+    if (text == null || !context.mounted) return;
+    offer = PairingOffer.decode(text);
+  } else {
+    // No camera (a computer): show this device's code; the main phone scans
+    // it and sends its offer here (2026-11-26).
+    offer = await showDialog<PairingOffer>(context: context, builder: (_) => const _ShowJoinCodeDialog());
+    if (!context.mounted) return;
+    if (offer == null) return;
+  }
   if (offer == null) {
     messenger.showSnackBar(const SnackBar(content: Text('That is not a Rieki pairing code. On the main device: Settings → Devices → Add a device.')));
     return;
   }
+  final o = offer;
   final done = showDialog<void>(
     context: context,
     barrierDismissible: false,
@@ -70,17 +80,17 @@ Future<void> joinBusiness(BuildContext context, {bool hasData = false}) async {
         children: [
           const CircularProgressIndicator(),
           const SizedBox(width: 20),
-          Expanded(child: Text('Joining ${offer.business}…')),
+          Expanded(child: Text('Joining ${o.business}…')),
         ],
       ),
     ),
   );
   final nav = Navigator.of(context, rootNavigator: true);
   try {
-    await host.sync.join(offer, name: defaultDeviceName());
+    await host.sync.join(o, name: defaultDeviceName());
     nav.pop();
     await done;
-    messenger.showSnackBar(SnackBar(content: Text('Joined ${offer.business}. This device syncs over Wi-Fi.')));
+    messenger.showSnackBar(SnackBar(content: Text('Joined ${o.business}. This device syncs over Wi-Fi.')));
   } catch (e) {
     nav.pop();
     await done;
@@ -193,7 +203,8 @@ class _MainPanel extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          'Open Rieki on the other phone or computer, choose "Join a business" and scan the code. '
+          'On the other phone or computer open Rieki and choose "Join a business". A phone scans this '
+          'device\'s code; a computer without a camera shows its own code for this phone to scan. '
           'Both must be on the same Wi-Fi.',
           style: t.textTheme.bodySmall,
         ),
@@ -447,6 +458,31 @@ class _OfferDialog extends StatefulWidget {
 class _OfferDialogState extends State<_OfferDialog> {
   PairingOffer? offer;
   String? error;
+  bool sending = false;
+  String? sent;
+
+  /// The other device shows a [JoinRequest] QR: send it this offer.
+  Future<void> _scanComputer() async {
+    final text = await scanQr(context);
+    if (text == null || !mounted) return;
+    final r = JoinRequest.decode(text);
+    if (r == null) {
+      setState(() => sent = 'That is not a Rieki join code. On the computer: Join a business.');
+      return;
+    }
+    setState(() {
+      sending = true;
+      sent = 'Sending to ${r.name.isEmpty ? 'the computer' : r.name}…';
+    });
+    try {
+      await SyncClient.sendOffer(r, offer!);
+      if (mounted) setState(() => sent = '${r.name.isEmpty ? 'The computer' : r.name} is joining…');
+    } catch (e) {
+      if (mounted) setState(() => sent = '$e');
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+  }
   late final int before = AppScope.read(context).pairedDevices.length;
 
   @override
@@ -482,6 +518,15 @@ class _OfferDialogState extends State<_OfferDialog> {
                   ),
                   const SizedBox(height: 10),
                   Text('Main device at ${offer!.address}', style: Theme.of(context).textTheme.bodySmall),
+                  if (hasCamera) ...[
+                    const SizedBox(height: 8),
+                    FilledButton.tonalIcon(
+                      onPressed: sending ? null : _scanComputer,
+                      icon: const Icon(Icons.qr_code_scanner),
+                      label: const Text('Computer without camera? Scan its code'),
+                    ),
+                    if (sent != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(sent!)),
+                  ],
                   TextButton.icon(
                     onPressed: () => Clipboard.setData(ClipboardData(text: code)),
                     icon: const Icon(Icons.copy, size: 16),
@@ -511,4 +556,97 @@ class _QrPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_QrPainter old) => old.data != data;
+}
+
+/// On a computer without a camera: shows this device's join code and waits
+/// for the main phone to scan it and send its offer. Pops with the offer.
+class _ShowJoinCodeDialog extends StatefulWidget {
+  const _ShowJoinCodeDialog();
+  @override
+  State<_ShowJoinCodeDialog> createState() => _ShowJoinCodeDialogState();
+}
+
+class _ShowJoinCodeDialogState extends State<_ShowJoinCodeDialog> {
+  final listener = JoinListener();
+  JoinRequest? request;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    listener.start(defaultDeviceName()).then(
+      (r) {
+        if (mounted) setState(() => request = r);
+        listener.offer.then((o) {
+          if (mounted) Navigator.pop(context, o);
+        });
+      },
+      onError: (Object e) {
+        if (mounted) setState(() => error = '$e');
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    listener.stop();
+    super.dispose();
+  }
+
+  /// The old way: a picture or the pasted code of the main device's QR.
+  Future<void> _readMainCode() async {
+    final text = await scanQr(context);
+    if (text == null || !mounted) return;
+    final o = PairingOffer.decode(text);
+    if (o == null) {
+      setState(() => error = 'That is not a Rieki pairing code. On the main device: Settings → Devices → Add a device.');
+      return;
+    }
+    Navigator.pop(context, o);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final code = request?.encode();
+    return AlertDialog(
+      title: const Text('Join a business'),
+      content: SizedBox(
+        width: 320,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (error != null) ...[Banner2(error!), const SizedBox(height: 12)],
+            if (code == null && error == null)
+              const SizedBox(height: 260, child: Center(child: CircularProgressIndicator()))
+            else if (code != null) ...[
+              Text('On the main phone: Settings → Devices → Add a device → "Computer without camera? Scan its code".',
+                  style: t.textTheme.bodyMedium),
+              const SizedBox(height: 12),
+              Center(
+                child: Container(
+                  color: Colors.white,
+                  padding: const EdgeInsets.all(12),
+                  child: SizedBox(width: 240, height: 240, child: CustomPaint(painter: _QrPainter(code))),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text('Waiting for the main phone… Both must be on the same Wi-Fi.', style: t.textTheme.bodySmall)),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: _readMainCode, child: const Text('Use the main device\'s code instead')),
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      ],
+    );
+  }
 }

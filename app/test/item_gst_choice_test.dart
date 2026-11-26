@@ -51,12 +51,15 @@ void main() {
     await flush();
     expect(store.items.singleWhere((i) => i.name == 'Maida').gstRate, Rational.zero);
 
-    // Made here: refuses to save until a rate is chosen.
+    // A product you make: refuses to save until a rate is chosen.
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Item name'), 'Bread');
-    await tester.tap(find.text('Made here'));
-    await tester.pump();
+    // "What is this item?" → Product I make (docs/04 §4).
+    await tester.tap(find.text('Raw material'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Product I make').last);
+    await tester.pumpAndSettle();
     expect(find.text('GST you charge customers'), findsOneWidget);
     await tester.tap(find.text('Save'));
     await flush();

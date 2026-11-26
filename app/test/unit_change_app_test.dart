@@ -141,8 +141,11 @@ void main() {
     final (store, flush) = await setUp(tester);
     await open(tester, store, null);
     await tester.enterText(find.widgetWithText(TextField, 'Item name'), 'Kaju Katli');
-    await tester.tap(find.text('Made here'));
-    await tester.pump();
+    // "What is this item?" → Product I make (docs/04 §4).
+    await tester.tap(find.text('Raw material'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Product I make').last);
+    await tester.pumpAndSettle();
     final price = find.ancestor(of: find.text('₹'), matching: find.byType(TextField)).last;
     await tester.ensureVisible(find.text('5%'));
     await tester.pumpAndSettle();
@@ -163,8 +166,11 @@ void main() {
     final (store, flush) = await setUp(tester, incl: false);
     await open(tester, store, null);
     await tester.enterText(find.widgetWithText(TextField, 'Item name'), 'Kaju Katli');
-    await tester.tap(find.text('Made here'));
-    await tester.pump();
+    // "What is this item?" → Product I make (docs/04 §4).
+    await tester.tap(find.text('Raw material'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Product I make').last);
+    await tester.pumpAndSettle();
     expect(find.textContaining('(exclusive of GST'), findsOneWidget);
     final price = find.ancestor(of: find.text('₹'), matching: find.byType(TextField)).last;
     await tester.ensureVisible(find.text('5%'));

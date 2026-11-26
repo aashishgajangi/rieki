@@ -60,6 +60,80 @@ class PairingOffer {
   }
 }
 
+/// What the QR on a joining device without a camera carries (2026-11-26):
+/// the main device scans it and sends its [PairingOffer] there, sealed with
+/// [secret]. Then pairing goes on exactly as after scanning the main's QR.
+class JoinRequest {
+  final String address; // "192.168.1.7:40123" — this device, waiting
+  final Uint8List secret; // one-time
+  final String name; // shown on the main device
+  JoinRequest(this.address, this.secret, this.name);
+
+  String encode() => jsonEncode({'rieki': 1, 'j': address, 's': _b64(secret), 'd': name});
+
+  static JoinRequest? decode(String text) {
+    try {
+      final j = jsonDecode(text.trim()) as Map<String, Object?>;
+      if (j['rieki'] != 1) return null;
+      final a = j['j'] as String;
+      if (parseLocal(a) == null) return null;
+      return JoinRequest(a, _unb64(j['s'] as String), j['d'] as String? ?? '');
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+/// Runs on a joining device while it shows its [JoinRequest] QR: waits for
+/// the main device's offer. Local network only; one offer, then done.
+class JoinListener {
+  HttpServer? _http;
+  final _offer = Completer<PairingOffer>();
+  late final JoinRequest request;
+
+  Future<PairingOffer> get offer => _offer.future;
+
+  Future<JoinRequest> start(String name) async {
+    final ips = await localAddresses();
+    if (ips.isEmpty) throw SyncLinkError('This device is not on a Wi-Fi network.');
+    _http = await HttpServer.bind(InternetAddress.anyIPv4, 0);
+    request = JoinRequest('${ips.first.address}:${_http!.port}', randomBytes(32), name);
+    _http!.listen(_handle);
+    return request;
+  }
+
+  Future<void> _handle(HttpRequest req) async {
+    final res = req.response;
+    try {
+      final from = req.connectionInfo?.remoteAddress;
+      if (from == null || !isLocalAddress(from) || req.method != 'POST' || req.uri.path != '/offer' || _offer.isCompleted) {
+        res.statusCode = HttpStatus.forbidden;
+        return;
+      }
+      final body = await req.fold<List<int>>(<int>[], (a, b) => a..addAll(b));
+      final o = PairingOffer.decode(utf8.decode(unseal(request.secret, body, 'offer')));
+      if (o == null) {
+        res.statusCode = HttpStatus.badRequest;
+        return;
+      }
+      res.headers.contentType = ContentType.binary;
+      res.add(seal(request.secret, utf8.encode('ok'), 'offer:reply'));
+      _offer.complete(o);
+    } on SealError {
+      res.statusCode = HttpStatus.unauthorized;
+    } catch (e) {
+      res.statusCode = HttpStatus.internalServerError;
+    } finally {
+      await res.close();
+    }
+  }
+
+  Future<void> stop() async {
+    await _http?.close(force: true);
+    _http = null;
+  }
+}
+
 String _hex(List<int> b) => b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
 
 // ======================================================================
@@ -370,6 +444,21 @@ class SyncClient {
     final bytes = await _post(o.address, '/pair', {'x-pair': o.id}, body);
     final j = jsonDecode(utf8.decode(unseal(o.secret, bytes, 'pair:reply'))) as Map<String, Object?>;
     return PairReply(j['series'] as String, j['key'] as String, j['pairingId'] as String, j['business'] as String? ?? '');
+  }
+
+  /// Main device: sends its one-time offer to a device showing a
+  /// [JoinRequest] QR (a computer without a camera).
+  static Future<void> sendOffer(JoinRequest r, PairingOffer o) async {
+    try {
+      final bytes = await _post(r.address, '/offer', const {}, seal(r.secret, utf8.encode(o.encode()), 'offer'));
+      unseal(r.secret, bytes, 'offer:reply');
+    } on SyncLinkError {
+      throw SyncLinkError(
+        'Could not reach ${r.name.isEmpty ? 'that device' : r.name}. Is its code still showing, on the same Wi-Fi?',
+      );
+    } on SealError {
+      throw SyncLinkError('That device did not answer correctly. Show a new code on it and scan again.');
+    }
   }
 
   static Future<Map<String, Object?>> call(

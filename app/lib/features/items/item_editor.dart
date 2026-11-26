@@ -59,6 +59,35 @@ class _ItemEditorState extends State<ItemEditor> {
   bool showSellPrice = false;
   late Rational? minStock = widget.item?.minStock;
   late StockClass? stockClass = widget.item?.stockClass;
+
+  /// "What is this item?" (docs/04 §4): one plain choice that sets kind,
+  /// stock class and stock tracking. Existing items show what they are now.
+  late ItemType type = widget.item == null ? _defaultType : _typeNow();
+  ItemType get _defaultType =>
+      store.uses(Module.making) && store.uses(Module.stock) ? ItemType.rawMaterial : ItemType.resale;
+  bool get _usedInRecipe => widget.item != null && store.formulaLines.any((l) => l.itemId == widget.item!.id);
+  bool get _soldAuto =>
+      !store.uses(Module.making) ||
+      priceTyped != null ||
+      (widget.item != null && store.saleLines.any((l) => l.itemId == widget.item!.id));
+  ItemType _typeNow() => itemTypeOf(
+    kind: kind,
+    trackStock: _tracks,
+    usedInRecipe: _usedInRecipe,
+    sold: _soldAuto,
+    category: category.text,
+    override: stockClass,
+  );
+
+  /// The owner's choice wins: it is saved as the stock class (R22 override).
+  void _setType(ItemType t) => setState(() {
+    final i = itemTypeInfo[t]!;
+    type = t;
+    // "Made and also bought" (More options) survives a switch between made types.
+    kind = i.kind == ItemKind.manufactured && kind == ItemKind.both ? ItemKind.both : i.kind;
+    trackStock = i.trackStock;
+    stockClass = i.stockClass;
+  });
   late FoodMark? foodMark = widget.item?.foodMark;
   late SoldAs? soldAs = widget.item?.soldAs;
   late final gtin = TextEditingController(text: widget.item?.gtin ?? '');
@@ -93,7 +122,12 @@ class _ItemEditorState extends State<ItemEditor> {
   /// Items you sell must have the GST you charge chosen; bought-only items
   /// may skip it (0 %, each purchase takes the rate from its bill).
   /// In a shop (no Making) every item is for sale.
-  bool get _sells => kind != ItemKind.purchased || priceTyped != null || !store.uses(Module.making);
+  bool get _sells =>
+      kind != ItemKind.purchased ||
+      priceTyped != null ||
+      !store.uses(Module.making) ||
+      type == ItemType.resale ||
+      type == ItemType.service;
 
   /// "Profit ₹2.47 a piece (29% margin)" once cost and price are both known.
   List<Widget> _profitLine(ThemeData t) {
@@ -399,20 +433,17 @@ class _ItemEditorState extends State<ItemEditor> {
             decoration: const InputDecoration(labelText: 'Item name'),
           ),
           const SizedBox(height: 14),
-          // A shop only buys and sells: one choice is no choice, so hide it.
-          if (store.uses(Module.making) || kind != ItemKind.purchased)
-          SegmentedButton<ItemKind>(
-            segments: [
-              const ButtonSegment(value: ItemKind.purchased, label: Text('Purchased')),
-              if (store.uses(Module.making) || kind != ItemKind.purchased) ...[
-                const ButtonSegment(value: ItemKind.manufactured, label: Text('Made here')),
-                const ButtonSegment(value: ItemKind.both, label: Text('Both')),
-              ],
+          DropdownButtonFormField<ItemType>(
+            key: ValueKey(type),
+            initialValue: type,
+            decoration: InputDecoration(labelText: 'What is this item?', helperText: itemTypeInfo[type]!.hint),
+            items: [
+              for (final x in {...itemTypesFor(making: store.uses(Module.making), stock: store.uses(Module.stock)), type})
+                DropdownMenuItem(value: x, child: Text(itemTypeInfo[x]!.label)),
             ],
-            selected: {kind},
-            onSelectionChanged: (s) => setState(() => kind = s.first),
+            onChanged: (v) => _setType(v!),
           ),
-          if (store.uses(Module.making) || kind != ItemKind.purchased) const SizedBox(height: 14),
+          const SizedBox(height: 14),
           Autocomplete<String>(
             initialValue: TextEditingValue(text: category.text),
             optionsBuilder: (v) => {
@@ -426,33 +457,6 @@ class _ItemEditorState extends State<ItemEditor> {
               onChanged: (v) => category.text = v,
               decoration: const InputDecoration(labelText: 'Category'),
             ),
-          ),
-          const SizedBox(height: 14),
-          Builder(
-            builder: (_) {
-              // What "automatic" gives for this item as it is now (docs R22).
-              final auto = stockClassOf(
-                kind: kind,
-                usedInRecipe: widget.item != null && store.formulaLines.any((l) => l.itemId == widget.item!.id),
-                sold:
-                    !store.uses(Module.making) ||
-                    priceTyped != null ||
-                    (widget.item != null && store.saleLines.any((l) => l.itemId == widget.item!.id)),
-                category: category.text,
-              );
-              return DropdownButtonFormField<StockClass?>(
-                initialValue: stockClass,
-                decoration: const InputDecoration(
-                  labelText: 'Stock class',
-                  helperText: 'How this item is grouped in stock counts and the books',
-                ),
-                items: [
-                  DropdownMenuItem(value: null, child: Text('Automatic — ${stockClassLabel[auto]}')),
-                  for (final c in StockClass.values) DropdownMenuItem(value: c, child: Text(stockClassLabel[c]!)),
-                ],
-                onChanged: (v) => setState(() => stockClass = v),
-              );
-            },
           ),
           section('Unit & price'),
           DropdownButtonFormField<String>(
@@ -474,18 +478,6 @@ class _ItemEditorState extends State<ItemEditor> {
                 DecimalField.optional(value: stdCost, prefix: '₹', width: 130, onOptionalChanged: (v) => setState(() => stdCost = v)),
               ],
             ),
-          if (kind == ItemKind.purchased && store.uses(Module.stock))
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Track stock'),
-              subtitle: Text(
-                trackStock
-                    ? 'Purchases add to stock, bills take it out'
-                    : 'Not kept on a shelf (a service, made to order): bills don\'t change stock',
-              ),
-              value: trackStock,
-              onChanged: (v) => setState(() => trackStock = v),
-            ),
           if (widget.item == null && _buys && _tracks) ...[
             const SizedBox(height: 12),
             Row(
@@ -506,7 +498,10 @@ class _ItemEditorState extends State<ItemEditor> {
           const SizedBox(height: 12),
           // A maker's raw material is bought, not sold: the price box waits
           // behind a link so the form stays short (owner testing 2026-11-22).
-          if (kind == ItemKind.purchased && store.uses(Module.making) && priceTyped == null && !showSellPrice)
+          if ((type == ItemType.rawMaterial || type == ItemType.packing) &&
+              store.uses(Module.making) &&
+              priceTyped == null &&
+              !showSellPrice)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
@@ -595,9 +590,46 @@ class _ItemEditorState extends State<ItemEditor> {
               childrenPadding: EdgeInsets.zero,
               initiallyExpanded: convs.isNotEmpty || hsn.text.isNotEmpty || tracking == Tracking.serial,
               title: Text('More options', style: t.textTheme.titleSmall?.copyWith(color: t.colorScheme.primary)),
-              subtitle: const Text('Bag/box conversions, batch tracking, HSN code'),
+              subtitle: const Text('Bag/box conversions, batch tracking, HSN code, stock class'),
               expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const SizedBox(height: 12),
+                if (kind != ItemKind.purchased)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Also bought ready sometimes'),
+                    subtitle: const Text('Made here, and some days bought from a supplier too'),
+                    value: kind == ItemKind.both,
+                    onChanged: (v) => setState(() => kind = v ? ItemKind.both : ItemKind.manufactured),
+                  ),
+                if (_tracks)
+                  Builder(
+                    builder: (_) {
+                      // What "automatic" gives for this item as it is now (docs R22).
+                      final auto = stockClassOf(
+                        kind: kind,
+                        usedInRecipe: _usedInRecipe,
+                        sold: _soldAuto,
+                        category: category.text,
+                      );
+                      return DropdownButtonFormField<StockClass?>(
+                        key: ValueKey(('class', stockClass)),
+                        initialValue: stockClass,
+                        decoration: const InputDecoration(
+                          labelText: 'Stock class',
+                          helperText: 'How this item is grouped in stock counts and the books',
+                        ),
+                        items: [
+                          DropdownMenuItem(value: null, child: Text('Automatic — ${stockClassLabel[auto]}')),
+                          for (final c in StockClass.values) DropdownMenuItem(value: c, child: Text(stockClassLabel[c]!)),
+                        ],
+                        onChanged: (v) => setState(() {
+                          stockClass = v;
+                          type = _typeNow();
+                        }),
+                      );
+                    },
+                  ),
                 const SizedBox(height: 12),
                 for (final (i, c) in convs.indexed)
                   Padding(
