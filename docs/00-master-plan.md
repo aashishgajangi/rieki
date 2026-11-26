@@ -12,6 +12,57 @@ Background research (read only when needed):
 
 Backup taken before this plan: `~/Softwares/rieki-backups/2026-11-18_v1.1.4/`
 (full git history bundle + working tree, keys excluded; MD5SUMS inside; HEAD 1f1e2e5, app 1.1.4+6).
+(`reports/` and `research_notes/` exist only on the Linux PC — not in git.)
+
+---
+
+## Status now (updated 2026-11-26 — keep this section current)
+
+**Live:** **1.1.5 (vc 7, schema v28)** — Play production (sent 2026-11-22,
+listing text for makers, shops and traders), Linux .deb/.tar.gz on
+rieki.app/downloads, website deployed. **Windows build works** on the owner's
+Windows PC (not published yet). Code on GitHub (see CLAUDE.md).
+Phase 0 is done; Phase 1 is done except Licence v2.
+
+**Devices:** desktop Linux = main book (real data; it was told to restart
+into 1.1.5 first). Pixel 6a = test phone (book "Gupta Stationers", test
+data). Pixel 10 Pro = owner's phone, has a debug-signed test build of commit
+2a0bcd8 (shows 1.1.4, same features as 1.1.5; empty book; backup in
+~/Documents). Phones with test builds do not get Play updates.
+Team test APK: `~/Documents/Rieki-1.1.4-test-2a0bcd8.apk` (universal, 146 MB;
+an arm64-only APK ≈ 55 MB was offered, not built).
+
+**Pending, in suggested order:**
+1. Windows download on rieki.app (owner brings the zip; upload from Linux,
+   add to `/download` page like Linux, with SHA256).
+2. Items list for shops: show "Buy ₹6 · Sell ₹10"; move "Stock class" under
+   More options in the item form.
+3. New Play screenshots that show a shop, not only food.
+4. Besan Ladoo repair on the desktop book (99 "pcs" at ₹345 from before
+   R26) — only with the owner's yes, app closed, backup first.
+5. Sync edge cases (§6): edits during a hand-over; false "changed while
+   syncing" message.
+6. Second selling unit with its own price (sell by kg and by piece).
+7. Auto price update suggestion when cost changes.
+8. Licence v2 (Phase 1 item 7) — waits for the accountant's GST answer on
+   the new price plan (§2).
+9. **Phase 4 step 1 — permanent ids, per-entry confirmation, delta sync**
+   (no cloud yet; needed for cloud AND for staff roles/audit in Phase 2).
+10. Phases 2, 3, 5, 6 as in §5.
+Deferred by owner: desktop photo / scanned-PDF bill reading (2026-11-26:
+Android only for now; plan if revived — Linux Tesseract, Windows built-in
+OCR, same `BillWord` → `readBill` pipeline). Guided practice tour: tried and
+removed (2026-11-22) — guidance stays static (setup "How you will use Rieki"
++ Home checklist).
+
+**Cloud — waiting for the owner's 5 decisions** (asked 2026-11-26, see §2
+"still open" and §4.7). Recommendations given: cloud **opt-in** (offline-only
+stays free and default; rule 8 + website/Play/privacy text change in the
+same release); login by mobile OTP + QR for devices; main device keeps master
+stock, cloud only relays; test data only until end-to-end encryption; e-way
+bill / IRN: record numbers now, portals later. Order: Phase 4 groundwork →
+cloud backup → owner phone view → full cloud sync. Separate new VPS (never
+the shared one). No cloud code until the owner decides.
 
 ---
 
@@ -40,6 +91,8 @@ Do **not** advertise accuracy until Phase 0 passes.
 | 2026-11-18 | Languages and country taxes: design for them now (India tax first); all world languages, taxes and countries later. |
 | 2026-11-19 | **No Indian regional languages** (Hindi, Marathi, state languages). Languages come only with selling to other countries (Europe etc.), together with their country packs (Phase 6). English only until then. |
 | 2026-11-18 | Pricing: charge for **scale, not modules** (Free already has every module on one device). Free ₹0 · Pro ₹3,499/yr (₹399/mo) · Business ₹6,999/yr (₹799/mo) · extra location +₹2,499 · extra device +₹999 — all incl. GST. Existing subscribers keep ₹1,999/₹249. **Not yet approved for release** — accountant must confirm GST position first. |
+| 2026-11-22 | Guided practice tour with example data removed; onboarding guidance stays static (setup flow + Home checklist). Released 1.1.5. |
+| 2026-11-26 | Bill reading from photos / scanned PDFs stays **Android only** for now (desktop shows "use the phone"). Code on private GitHub; Windows builds on the owner's Windows PC. |
 | still open | Rule 8 wording for cloud; who keeps master stock in cloud (recommended: main device); owner login (recommended: mobile OTP + QR for devices); test data only in cloud until encryption (recommended); e-way bill / IRN portal links (recommended: not now — prepare data, record numbers). |
 
 ## 3. Who we sell to (in order, each with a gate)
@@ -60,7 +113,7 @@ Locations module gate: ≥10 paying customers ask, 5 agree in writing to ₹6,99
 
 ## 4. Architecture
 
-### 4.1 Today (v1.1.4, schema v26)
+### 4.1 Architecture at 1.1.4 (schema v26; now 1.1.5, v28 — see Status now)
 
 ```
 Screens (Flutter: Android, Windows, Linux)            app/lib/features (36 files)

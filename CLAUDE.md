@@ -104,6 +104,27 @@ then bump `LINUX_VERSION` in website/src/consts.ts and deploy the site.
 `third_party/pdfrx_engine` is a patched copy (Linux release compiler crash) —
 see its RIEKI_PATCH.md before upgrading pdfrx or Flutter.
 
+## Where we are (update at the end of every session)
+**Start of a new session: read "Status now" at the top of
+`docs/00-master-plan.md`** — latest release, what is done, the pending list
+in order, open owner decisions (cloud) and the next suggested step.
+
+## Code on GitHub; Windows build
+Private repo `git@github.com:aashishgajangi/rieki.git`, branch `master`.
+The Linux PC is the main workstation: signing keys, Play access and the VPS
+login live only there, so Play releases, licence signing and website /
+downloads publishing happen only on Linux. Never commit keys.
+
+Windows builds happen on the owner's Windows PC (Flutter can't build Windows
+apps on Linux). Needs Git, Visual Studio 2022 "Desktop development with C++",
+Flutter 3.47.9 (same as Linux), Windows Developer Mode. Build:
+`cd app; flutter pub get; flutter test; flutter build windows --release` →
+zip the WHOLE `app\build\windows\x64\runner\Release\` folder. Windows-only
+fixes go to branch `windows-build`; merge on Linux before a release.
+Desktop (Windows and Linux) has no photo / scanned-PDF bill reading (ML Kit
+is Android only — owner decided 2026-11-26 to keep it that way for now; the
+app already tells desktop users to use the phone) and no camera barcode scan.
+
 ## On-device tests (owner's phone)
 Use the script — it backs up, tests, and ALWAYS reinstalls the release app:
 `tool/phone_test.sh [serial]` — default is the **Pixel 6a 36171JEGR12110, the
