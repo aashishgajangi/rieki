@@ -25,7 +25,7 @@ Files in this folder: `icon-512.png`, `feature-graphic.png` (1024×500),
 
 > GST billing, stock and real profit — on your phone.
 >
-> Rieki is made for small businesses in India that sell goods: kirana and grocery, hardware, mobiles and electronics, stationery, garments, gifts, traders and wholesalers — and makers who need the true cost of what they make, like bakeries, sweet shops, namkeen, pickle and masala makers.
+> Rieki is made for small businesses in India that sell goods: grocery stores, hardware, mobiles and electronics, stationery, garments, gifts, traders and wholesalers — and makers who need the true cost of what they make, like bakeries, sweet shops, snack, pickle and spice makers.
 >
 > No industry to pick. Tell Rieki how you work — buy and sell, make, or both — and tick what applies: stock, expiry dates, serial numbers, warranty, credit customers, food (FSSAI) labels. It shows only that.
 >
