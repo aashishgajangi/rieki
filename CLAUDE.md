@@ -12,6 +12,7 @@ Read `docs/` before changing anything non-trivial:
 - `docs/04-industry-packs.md` — how industries are configured
 - `docs/05-roadmap.md` — history of finished milestones
 - `docs/08-foundation.md` — permanent ids and entry confirmation (1.4)
+- `docs/09-team.md` — staff logins, rights, who did what (1.5)
 
 ## Non-negotiable rules
 
