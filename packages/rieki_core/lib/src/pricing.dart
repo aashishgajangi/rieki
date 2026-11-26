@@ -1,4 +1,5 @@
 import 'num.dart';
+import 'sales.dart' show priceBeforeGst, priceWithGst;
 
 /// docs/03-costing-rules.md R7, R8 — pricing, overheads, break-even.
 
@@ -99,4 +100,75 @@ class UnitProfit {
 
   /// For a whole batch of [stockQty] stock units.
   UnitProfit times(Rational stockQty) => UnitProfit(price * stockQty, cost * stockQty);
+}
+
+/// docs R8a — an item's cost went up: the selling price that keeps the
+/// margin it had. Prices and costs before GST; [inclGst]: prices are typed
+/// including GST, so the price the customer sees is rounded up to [step]
+/// (₹1) and the stored price worked back from it (R26a).
+class PriceSuggestion {
+  final Rational oldCost, newCost;
+
+  /// Before GST: the price now and the suggested price.
+  final Rational price, suggested;
+
+  /// As the owner types and sees them (incl. GST when [inclGst]).
+  final Rational shownNow, shownSuggested;
+
+  /// Margin % on the price now with the old cost, with the new cost, and
+  /// the suggested price with the new cost (never below the old margin).
+  final Rational marginBefore, marginNow, marginAfter;
+
+  const PriceSuggestion({
+    required this.oldCost,
+    required this.newCost,
+    required this.price,
+    required this.suggested,
+    required this.shownNow,
+    required this.shownSuggested,
+    required this.marginBefore,
+    required this.marginNow,
+    required this.marginAfter,
+  });
+}
+
+/// Null when there is nothing to suggest: cost did not go up, the item had
+/// no margin to keep, or the margin fell by less than [minDrop] points.
+PriceSuggestion? suggestPriceForCost({
+  required Rational price,
+  required Rational oldCost,
+  required Rational newCost,
+  required Rational gstRate,
+  required bool inclGst,
+  Rational? step,
+  Rational? minDrop,
+}) {
+  if (price <= zero || newCost <= oldCost || oldCost <= zero) return null;
+  final before = marginPctOf(price, oldCost);
+  if (before <= zero || before >= hundred) return null;
+  final now = marginPctOf(price, newCost);
+  if (before - now < (minDrop ?? one)) return null;
+  final target = priceForMargin(newCost, before);
+  final s = step ?? one;
+  // Round the exact price up (never a paisa-rounded one, which can round
+  // down first), then make sure storing it does not cut the margin.
+  var shown = ceilToStep(inclGst ? target * (one + pct(gstRate)) : target, s);
+  Rational storedOf(Rational x) => inclGst ? priceBeforeGst(x, gstRate) : x;
+  while (marginPctOf(storedOf(shown), newCost) < before) {
+    shown += s;
+  }
+  final stored = storedOf(shown);
+  final shownNow = inclGst ? priceWithGst(price, gstRate) : roundMoney(price);
+  if (shown <= shownNow) return null;
+  return PriceSuggestion(
+    oldCost: oldCost,
+    newCost: newCost,
+    price: price,
+    suggested: stored,
+    shownNow: shownNow,
+    shownSuggested: shown,
+    marginBefore: before,
+    marginNow: now,
+    marginAfter: marginPctOf(stored, newCost),
+  );
 }

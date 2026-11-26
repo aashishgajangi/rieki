@@ -178,6 +178,20 @@ Golden PR1: cost 20.693061, margin 30% → 29.561516 → rounded up to ₹1 =
 **₹30** (achieved margin 31.02%). Markup 30% → 26.900980 → **₹27**.
 Online: commission 25%, fee ₹5, target net 29.561516 → **₹46.082021**.
 
+## R8a. Price suggestion when cost goes up (1.3, 2026-11-26)
+- After a purchase bill is posted, every priced item whose full cost (R7:
+  purchase cost, or recipe cost — so products made from what was bought too)
+  went **up** gets a suggestion: the price that keeps the margin it had,
+  `price = new cost ÷ (1 − old margin)`, rounded **up** to ₹1 (R8). With prices
+  typed including GST the customer price is the round rupee and the stored
+  price is worked back from it (R26a); if storing would cut the margin by a
+  fraction, it steps up one more rupee. The margin is never cut.
+- No suggestion when the cost went down, the item had no margin, or the
+  margin fell by less than 1 point. The owner ticks which prices to update;
+  nothing changes on its own.
+- Example PS1 (tested; owner to confirm): bread ₹30 before GST, cost
+  ₹20.693061 → ₹22: margin 31.02% → 26.67%; suggested **₹32**.
+
 ## R9. GST on sales invoice
 - Intra-state: CGST = SGST = round(taxable × rate/2) each. Inter-state:
   IGST = round(taxable × rate).

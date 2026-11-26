@@ -1,3 +1,4 @@
+import 'price_check_dialog.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -246,9 +247,18 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
     );
     if (ok != true) return;
     setState(() => posting = true);
+    // What priced items cost before this bill (docs R8a: suggest prices after).
+    final costsBefore = costsOfPricedItems(store);
+    final billsBefore = store.purchaseBills.length;
     try {
       await store.stock.postPurchase(draft);
       await learnAliases(store, draft);
+      // The store reloads from the database a moment later.
+      for (var i = 0; i < 40 && store.purchaseBills.length == billsBefore; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      final suggestions = priceSuggestions(store, costsBefore);
+      if (suggestions.isNotEmpty && mounted) await showPriceCheck(context, store, suggestions);
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       setState(() {

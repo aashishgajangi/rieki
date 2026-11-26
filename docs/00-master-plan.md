@@ -252,7 +252,9 @@ below keep the detail; this list is the order.
   `item_unit_prices`, synced): item form "Also sold by" (asks what 1 box
   holds), billing tile shows every price and asks the unit on tap, items list
   shows them.
-- Price update suggestion when cost changes.
+- ✅ Price update suggestion when cost goes up (docs R8a): after posting a
+  purchase, "Costs went up — check your prices" for bought items and the
+  products made from them; keeps the margin, rounds up; owner ticks.
 - Hold bill (park a bill, serve the next customer).
 
 **1.4 — Foundation (Phase 4 step 1, no cloud)**
