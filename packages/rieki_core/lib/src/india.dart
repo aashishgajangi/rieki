@@ -113,3 +113,22 @@ int gtinCheckDigit(String body) {
   }
   return (10 - sum % 10) % 10;
 }
+
+/// India Standard Time: UTC+05:30, the business day of every Indian book.
+const indiaOffset = Duration(hours: 5, minutes: 30);
+
+/// A plain warning when this device's clock is not on India time (null when
+/// it is). Bills keep the exact moment, but "today", reports and printed
+/// dates follow the device: a PC left on US time put a 7:36 am bill on the
+/// day before (2026-11-26).
+String? clockWarning(Duration deviceOffset) {
+  if (deviceOffset == indiaOffset) return null;
+  String utc(Duration d) {
+    final m = d.inMinutes.abs();
+    return 'UTC${d.isNegative ? '−' : '+'}${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+  }
+
+  return 'This device\'s clock is on ${utc(deviceOffset)}, not India time (${utc(indiaOffset)}). '
+      'Bills made early or late in the day can show under the wrong date here. '
+      'Set the time zone to India (Asia/Kolkata) in this device\'s date and time settings, then restart Rieki.';
+}

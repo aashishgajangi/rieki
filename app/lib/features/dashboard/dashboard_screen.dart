@@ -213,6 +213,8 @@ class DashboardScreen extends StatelessWidget {
       ],
     );
 
+    // Not on India time: "today" and dates here would be off (2026-11-26).
+    final clockNote = store.business == null ? null : clockWarning(DateTime.now().timeZoneOffset);
     return SingleChildScrollView(
       padding: EdgeInsets.all(wide ? 28 : 16),
       child: Column(
@@ -223,6 +225,10 @@ class DashboardScreen extends StatelessWidget {
             subtitle: allDone ? 'Here is your business today.' : 'Let\'s set up Rieki together — one step at a time.',
             help: store.uses(Module.making) ? Help.home : Help.homeShop,
           ),
+          if (clockNote != null) ...[
+            const SizedBox(height: 12),
+            Banner2(clockNote),
+          ],
           if (store.syncProblems.isNotEmpty) ...[
             const SizedBox(height: 12),
             Card(

@@ -49,4 +49,12 @@ void main() {
     expect(cleanLicenceNo('1152-1999-0001-23', n), '11521999000123');
     expect(cleanLicenceNo('11521999000123', basicLabelRules.licenceDigits), isNull); // no licence
   });
+
+  test('clock warning: only when the device is not on India time', () {
+    expect(clockWarning(const Duration(hours: 5, minutes: 30)), isNull);
+    expect(clockWarning(const Duration(hours: -5)), contains('UTC−05:00, not India time (UTC+05:30)'));
+    expect(clockWarning(Duration.zero), contains('UTC+00:00'));
+    expect(clockWarning(const Duration(hours: 5, minutes: 45)), contains('UTC+05:45')); // Nepal
+    expect(clockWarning(const Duration(hours: -5)), contains('Asia/Kolkata'));
+  });
 }
