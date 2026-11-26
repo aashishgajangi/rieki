@@ -582,4 +582,154 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('store/6_reports.png'));
     await teardown(tester, store);
   });
+
+  // Google Play, shop set (release 1.2): a general store — no recipes, items
+  // with "Buy · Sell", a GST bill with loose rice by the kg, and the setup
+  // screen without an industry list.
+  // flutter test --tags screenshots --run-skipped --update-goldens test/screenshots_test.dart --plain-name 'play store shop'
+  testWidgets('play store shop screenshots', (tester) async {
+    const play = Size(1080, 1920);
+    Future<void> settleUi([int n = 6]) async {
+      for (var i = 0; i < n; i++) {
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+    }
+
+    Future<void> flush([int n = 10]) async {
+      for (var i = 0; i < n; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    Rational ex(int incl, int gst) => roundTo(di(incl) / (one + pct(di(gst))), unitCostScale);
+
+    Future<RiekiStore> shopDay() async {
+      final store = await pumpApp(tester, sample: false, size: play, dpr: 2.5);
+      final db = store.db;
+      db.saveBusiness(
+        BusinessesCompanion.insert(
+          name: 'Shree Traders',
+          type: BusinessType.reseller,
+          gstScheme: GstScheme.regular,
+          stateCode: '27',
+          packId: 'shop',
+          gstin: const Value('27AAPFU0939F1ZV'),
+          switches: const Value('warranty,words=recipe'),
+          modules: Value(modulesToText({Module.billing, Module.stock, Module.costing, Module.credit})),
+        ),
+      );
+      await flush(4);
+      // name, unit, cost, price incl. GST, GST %, stock (null: not kept in stock)
+      final rows = <(String, String, int, int, int, int?)>[
+        ('Basmati rice (loose)', 'kg', 72, 95, 5, 60),
+        ('Sugar (loose)', 'kg', 40, 46, 5, 80),
+        ('Notebook 172 pages', 'pcs', 42, 60, 12, 120),
+        ('Ball pen, blue', 'pcs', 6, 10, 18, 300),
+        ('Detergent powder 1 kg', 'pcs', 95, 120, 18, 40),
+        ('Toothpaste 150 g', 'pcs', 78, 99, 18, 36),
+        ('Lamination (A4)', 'pcs', 8, 20, 18, null),
+      ];
+      final ids = <String, int>{};
+      for (final (name, unit, cost, price, gst, _) in rows) {
+        db
+            .saveItem(
+              ItemsCompanion.insert(
+                name: name,
+                kind: ItemKind.purchased,
+                stockUnit: unit,
+                tracking: Tracking.none,
+                gstRate: di(gst),
+                standardCost: Value(di(cost)),
+                salePrice: Value(ex(price, gst)),
+                trackStock: Value(rows.firstWhere((r) => r.$1 == name).$6 != null),
+                stockClass: const Value(StockClass.traded),
+              ),
+              const [],
+            )
+            .then((id) => ids[name] = id);
+        await flush(2);
+      }
+      store.stock.postOpeningStock([
+        for (final r in rows)
+          if (r.$6 != null)
+            OpeningLine(ids[r.$1]!)
+              ..qty = di(r.$6!)
+              ..unitCost = di(r.$3),
+      ]);
+      await flush();
+      // This morning's purchase bill from the distributor.
+      final pd = PurchaseDraft()
+        ..billNo = 'GD/2241'
+        ..date = DateTime.now();
+      pd.lines.first
+        ..itemId = ids['Toothpaste 150 g']
+        ..qty = di(24)
+        ..unit = 'pcs'
+        ..rate = di(76)
+        ..gstRate = di(18);
+      store.stock.postPurchase(pd);
+      await flush();
+      SaleLineDraft line(String name, String qty, String unit) {
+        final item = store.item(ids[name]!)!;
+        return SaleLineDraft()
+          ..itemId = item.id
+          ..qty = d(qty)
+          ..unit = unit
+          ..price = store.salesSvc.defaultPrice(item, unit, includeTax: true)
+          ..gstRate = item.gstRate;
+      }
+
+      for (final lines in [
+        [line('Basmati rice (loose)', '2.5', 'kg'), line('Sugar (loose)', '2', 'kg'), line('Toothpaste 150 g', '1', 'pcs')],
+        [line('Notebook 172 pages', '6', 'pcs'), line('Ball pen, blue', '10', 'pcs'), line('Lamination (A4)', '4', 'pcs')],
+        [line('Detergent powder 1 kg', '2', 'pcs'), line('Basmati rice (loose)', '5', 'kg')],
+      ]) {
+        final sale = SaleDraft()..pricesIncludeTax = true;
+        sale.lines.addAll(lines);
+        sale.paid[PayMode.cash] = store.salesSvc.preview(sale).total;
+        store.salesSvc.post(sale);
+        await flush();
+      }
+      return store;
+    }
+
+    Future<void> openMore(String label) async {
+      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.byIcon(Icons.more_horiz)));
+      await settleUi();
+      await tester.tap(find.descendant(of: find.byType(GridView), matching: find.text(label)));
+      await settleUi(12);
+    }
+
+    var store = await shopDay();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('store/s1_shop_home.png'));
+    await openMore('Items');
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('store/s2_shop_items.png'));
+    await teardown(tester, store);
+
+    store = await shopDay();
+    await tester.tap(find.byType(NavigationDestination).at(1));
+    await settleUi(8);
+    for (final name in ['Basmati rice (loose)', 'Notebook 172 pages', 'Notebook 172 pages', 'Ball pen, blue', 'Lamination (A4)']) {
+      await tester.tap(find.widgetWithText(ProductTile, name).first);
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+    await settleUi();
+    await tester.tap(find.text('Review bill'));
+    await settleUi();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('store/s3_shop_bill.png'));
+    await teardown(tester, store);
+
+    // Setup: how you work + what applies (no industry list).
+    store = await pumpApp(tester, sample: false, size: play, dpr: 2.5);
+    await tester.enterText(find.byType(TextField).first, 'Shree Traders');
+    await tester.tap(find.text('I buy and sell goods'));
+    await settleUi();
+    await tester.tap(find.text('Continue'));
+    await settleUi(8);
+    await tester.tap(find.text('Warranty'));
+    await settleUi();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('store/s0_setup.png'));
+    await teardown(tester, store);
+  });
 }

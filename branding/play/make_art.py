@@ -15,9 +15,12 @@ FONTS = f'''
 LOCK = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'
 
 SLIDES = [
-    ('1_home', 'Private by design.<br>Works offline.', 'Billing, costing, stock and profit — nothing ever leaves your phone.', True),
-    ('2_billing', 'GST bills<br>in seconds', 'CGST + SGST or IGST worked out for you. Print or share as PDF.', False),
-    ('3_recipe_costing', 'The true cost of<br>every product', 'Ingredients, wastage, packing and labour — down to the paisa.', True),
+    # Shop first (release 1.2, owner 2026-11-26: Android first, any business that sells goods).
+    ('s1_shop_home', 'Your shop,<br>on your phone', 'GST bills, stock and real profit. Android first, works offline.', True),
+    ('s3_shop_bill', 'GST bills<br>in seconds', 'CGST + SGST or IGST, or a Bill of Supply. Sell by kg, piece or box.', False),
+    ('s2_shop_items', 'Your margin on<br>every item', 'Buy and sell price side by side, from what you really paid.', True),
+    ('s0_setup', 'No industry<br>to pick', 'Tell Rieki how you work and tick what applies. It shows only that.', False),
+    ('3_recipe_costing', 'For makers:<br>the true cost', 'Ingredients, wastage, packing and labour — down to the paisa.', True),
     ('4_bill_read', 'Snap the<br>supplier’s bill', 'Read on your phone, every line and the total checked.', False),
     ('5_stock', 'Stock you<br>can trust', 'Live value, batches, expiry and stock counts.', True),
     ('6_reports', 'See your<br>real profit', 'Profit & loss — and exports for your accountant.', False),
@@ -54,11 +57,11 @@ def crop(img, iw, ih, x, y, w, h, scale, style=''):
             f'background-position:-{x*scale:.0f}px -{y*scale:.0f}px;{style}"></div>')
 
 def feature():
-    chips = ''.join(f'<span>{c}</span>' for c in ['GST billing', 'Recipe costing', 'Purchases', 'Stock', 'Profit'])
+    chips = ''.join(f'<span>{c}</span>' for c in ['GST billing', 'Stock', 'Purchases', 'Costing', 'Profit'])
     desk = os.path.join(ROOT, 'app', 'test', 'screens', '05b_recipe_bread.png')
     cost = crop(desk, 1440, 960, 900, 233, 512, 298, 0.56, 'left:578px;top:34px;transform:rotate(-3deg)')
     pnl = crop(f'{SHOTS}/6_reports.png', 1080, 1920, 42, 842, 996, 666, 0.36, 'left:640px;top:170px;transform:rotate(2deg)')
-    bill = crop(f'{SHOTS}/2_billing.png', 1080, 1920, 42, 1232, 996, 296, 0.36, 'left:520px;top:398px;transform:rotate(-1.5deg)')
+    bill = crop(f'{SHOTS}/s3_shop_bill.png', 1080, 1920, 20, 1185, 1040, 225, 0.36, 'left:520px;top:398px;transform:rotate(-1.5deg)')
     return f'''<html><head><style>{FONTS}
     html,body{{margin:0;width:1024px;height:500px;overflow:hidden;background:radial-gradient(120% 140% at 85% 30%,#22614d 0%,#143D31 55%,#0f2f26 100%)}}
     .l{{position:absolute;left:56px;top:54px;width:480px}}
@@ -72,7 +75,7 @@ def feature():
     .card{{position:absolute;border-radius:18px;box-shadow:0 18px 40px rgba(0,0,0,.45);background-repeat:no-repeat}}
     </style></head><body>
     <div class="l"><div class="brand"><img src="file://{ROOT}/branding/icon-rounded.svg" width="60" height="60"><b>Rieki</b></div>
-    <h1>Costing, billing &amp; stock for food businesses</h1>
+    <h1>GST billing, stock &amp; real profit for small businesses</h1>
     <div class="chips">{chips}</div>
     <div class="priv">{LOCK}Works offline · No ads · No tracking</div></div>
     {cost}{pnl}{bill}</body></html>'''
@@ -80,7 +83,7 @@ def feature():
 os.makedirs(OUT, exist_ok=True)
 for f in os.listdir(OUT):
     os.unlink(os.path.join(OUT, f))
-for name, title, sub, dark in SLIDES:
-    chrome(slide(name, title, sub, dark), os.path.join(OUT, name + '.png'), 1080, 1920)
+for i, (name, title, sub, dark) in enumerate(SLIDES, 1):
+    chrome(slide(name, title, sub, dark), os.path.join(OUT, f'{i}_{name}.png'), 1080, 1920)
 chrome(feature(), os.path.join(HERE, 'feature-graphic.png'), 1024, 500)
 print('done:', sorted(os.listdir(OUT)))

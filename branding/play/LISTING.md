@@ -5,7 +5,7 @@
 > `free-trial-14` (14 days free, new subscribers) — created via the API 2026-11-10.
 
 Files in this folder: `icon-512.png`, `feature-graphic.png` (1024×500),
-`screenshots/` (6 framed 1080×1920, demo data; regenerate: `python3 -I branding/play/make_art.py` after the "play store" screenshot test). Upload bundle:
+`screenshots/` (8 framed 1080×1920, upload in file-name order 1 → 8: a shop first, then a maker; demo data; regenerate: `python3 -I branding/play/make_art.py` after the "play store" screenshot tests — both the bakery and the shop set). Upload bundle:
 `app/build/app/outputs/bundle/release/app-release.aab` (build with
 `tool/build_play.sh`).
 
@@ -17,60 +17,59 @@ Files in this folder: `icon-512.png`, `feature-graphic.png` (1024×500),
 ## Main store listing
 **Short description** (80 max):
 
-> Costing, stock & GST billing for makers and shops. Works offline. No tracking.
+> GST billing, stock & real profit for shops, traders & makers. Offline. Private.
 
-**Full description:**
+(Before 1.2: "Costing, stock & GST billing for makers and shops. Works offline. No tracking.")
 
-> Know what every product really costs.
+**Full description** (1.2, 2026-11-26 — Android first, any business that sells goods):
+
+> GST billing, stock and real profit — on your phone.
 >
-> Rieki is costing, purchases, stock and GST billing for small businesses that make or sell goods — food makers such as bakeries, sweet shops, snack and namkeen makers and cloud kitchens, and shops and traders of any goods: grocery, hardware, stationery, garments, gifts.
+> Rieki is made for small businesses in India that sell goods: kirana and grocery, hardware, mobiles and electronics, stationery, garments, gifts, traders and wholesalers — and makers who need the true cost of what they make, like bakeries, sweet shops, namkeen, pickle and masala makers.
 >
-> Turn on only what you need: just billing, billing with stock, or full costing and production.
+> No industry to pick. Tell Rieki how you work — buy and sell, make, or both — and tick what applies: stock, expiry dates, serial numbers, warranty, credit customers, food (FSSAI) labels. It shows only that.
 >
 > PRIVATE BY DESIGN
 > • Works fully offline. Rieki talks only to your own phones and computers on your Wi-Fi (to keep them in sync) — never the internet.
 > • No account, no sign-up. Your costs, margins and customers stay on your phone.
 > • No ads, no tracking, no data collection.
 >
-> SIMPLE FOR SHOPS AND TRADERS
-> • Purchases, bills and stock — no recipes or extra screens
-> • Margin on every sale, from what you really paid
-> • Prices inclusive or exclusive of GST
+> GST BILLING FOR ANY SHOP
+> • CGST + SGST or IGST worked out for you, with HSN codes
+> • Not registered or on composition? Bills come out as a Bill of Supply
+> • Sell by kg, gram, litre, piece, dozen or box — to the paisa
+> • Customers, credit, returns and credit notes; print or share as PDF
 >
-> RECIPE COSTING TO THE PAISA (FOR MAKERS)
-> • Ingredients, wastage, sub-recipes, packing, gas and labour
-> • True cost per piece or per kg, worked out exactly
-> • Selling price for the margin or markup you want
->
-> PURCHASES FROM THE BILL ITSELF
-> • Read a supplier bill from a PDF or a photo — on your phone
-> • Every line checked: quantity × rate = amount, and the bill total
-> • Remembers how each supplier names your items
+> YOUR MARGIN ON EVERY ITEM
+> • Buy and sell price side by side, from what you really paid
+> • Purchases from the supplier's bill: read a PDF or a photo on your phone, every line checked
 > • Freight and other charges added to the cost of the goods
 >
-> STOCK AND PRODUCTION
-> • Record production batches; stock moves by itself
-> • Batches and expiry dates
-> • Goods for resale, raw material, packing and finished goods kept apart
+> STOCK YOU CAN TRUST
+> • Live stock value, batches and expiry dates, serial numbers
 > • Stock count that shows exactly what is short
 >
-> GST BILLING
-> • CGST + SGST or IGST worked out for you, with HSN codes
-> • Customers, credit, returns and credit notes
-> • Print or share bills as PDF
+> FOR MAKERS: THE TRUE COST
+> • Recipes with ingredients, wastage, sub-recipes, packing, gas and labour
+> • True cost per piece or per kg, and the price for the margin you want
+> • Production batches: stock moves by itself
+>
+> PHONE FIRST, COMPUTER WHEN YOU WANT (PRO)
+> • Add a computer at the counter or a second phone: they stay in step over your shop's Wi-Fi within seconds
+> • A computer without a camera shows a code; your phone scans it
 >
 > PROFIT EVERY DAY
 > • Today's sales and profit after the cost of goods
 > • Profit and loss, and exports for your accountant
 >
-> Free for one device. Your data never leaves your device unless you share a backup or a bill yourself.
+> Free for one device. Rieki Pro (₹1,999 a year, first 14 days free) adds up to 3 devices, unlimited bill reading and accountant exports.
 >
 > Rieki is a business tool: always have your accountant check your GST returns.
 >
 > 利益 (rieki) means "profit".
 
 - App icon: `icon-512.png` · Feature graphic: `feature-graphic.png`
-- Phone screenshots: the 6 files in `screenshots/` (in order 1 → 6)
+- Phone screenshots: the 8 files in `screenshots/` (in file-name order 1 → 8)
 - Category: **Business** · Tags: Accounting, Inventory, Invoicing (pick what Play offers)
 - Contact email: **support@rieki.app** (set up Cloudflare Email Routing first)
 - Website: **https://rieki.app**
@@ -99,3 +98,12 @@ Files in this folder: `icon-512.png`, `feature-graphic.png` (1024×500),
 **Release notes (v1.0.0):**
 
 > First release of Rieki: recipe costing, purchases with bill reading from PDFs and photos, stock and production, GST billing, profit and loss. Works fully offline.
+
+**Release notes (v1.2.0)** — draft, owner to approve:
+
+> • No industry to pick: tell Rieki how you work and tick what applies
+> • Items show your buy and sell price; one simple choice of item type
+> • Selling by gram, ml or box now charges exactly what the shelf price says
+> • Phone and computer stay in step within seconds; a computer without a camera can join by showing its own code
+> • A warning when a device's clock is not on India time
+
