@@ -228,7 +228,9 @@ below keep the detail; this list is the order.
 - ✅ Sync within seconds: after each helper entry, and when the main book
   changes (`/wait`); main shows last sync per device (docs/07).
 - Phone tests on the 6a + owner walk-through of setup / item form / Features.
-- Sync edge cases (§6): edits during a hand-over; false "changed while syncing".
+- ✅ Sync edge cases (§6) and smoother sync: no "wait, syncing" refusals, no
+  false "changed while syncing", unchanged book not resent; devices renamed
+  on the main (tap the name).
 - Besan Ladoo repair on the desktop book (owner's yes, app closed, backup first).
 - Website: "Android first" (phone is the main app, PC is the companion via
   Wi-Fi sync) on home + download; Windows download with SHA256 (owner brings
@@ -395,9 +397,12 @@ agree (phones and PCs use network time).
 
 Also from code reading: ✅ "Stop syncing" now counts unsynced entries and offers
 "Sync first"; ✅ sync protocol version (`syncProtocol` = 2 in link.dart; a main
-refuses a newer helper with "update the main device"). Still open: edits
-during a hand-over; false "changed while syncing" after main already applied
-entries (harmless now: a resend is safe). Release note for 1.1.5: update the
+refuses a newer helper with "update the main device"). ✅ (2026-11-26) A
+normal sync no longer refuses saving: the take-in checks, inside its own
+transaction, for entries saved meanwhile — then nothing changes and the next
+sync follows 2 s later (a resend is safe); no "changed while syncing" error.
+Edits during a hand-over stay refused for its few seconds, on purpose, with a
+plain message. An unchanged main book is not sent again ("same"). Release note for 1.1.5: update the
 main device first (a 1.1.4 main does not know merged row changes).
 
 ## 7. Working rules for the next sessions

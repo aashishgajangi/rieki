@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../data/backup_service.dart';
 import '../data/db.dart';
 import '../data/store.dart';
+import '../data/sync_service.dart' show SyncChanged;
 import 'link.dart';
 
 /// Swaps the open book for another file (the app host does this).
@@ -30,8 +31,8 @@ class SyncController extends ChangeNotifier {
   StreamSubscription<Object?>? _outboxSub;
   int _watchGen = 0;
 
-  /// The main book's change count this device last took in.
-  int? _mainVersion;
+  /// The main book's change token this device last took in.
+  String? _mainVersion;
 
   /// After an entry here, wait this long for more before syncing.
   static const afterEntry = Duration(seconds: 2);
@@ -98,7 +99,7 @@ class SyncController extends ChangeNotifier {
         final me = s.device!;
         final key = await _myKey(s);
         if (key == null) return;
-        final v = await SyncClient.wait(me.mainAddress, deviceId: me.deviceId, key: key, version: _mainVersion ?? -1);
+        final v = await SyncClient.wait(me.mainAddress, deviceId: me.deviceId, key: key, version: _mainVersion);
         if (gen != _watchGen) return;
         if (v == null) return; // an older main without `/wait`: the timer syncs
         if (v != _mainVersion) {
@@ -140,7 +141,9 @@ class SyncController extends ChangeNotifier {
     notifyListeners();
     final s = store();
     final me = s.device!;
-    s.sync.paused = true;
+    // Only a hand-over stops saving here; a normal sync checks for entries
+    // saved meanwhile when it takes in the book (takeInPlace).
+    if (handover) s.sync.paused = true;
     var swapped = false;
     try {
       final key = await _myKey(s);
@@ -149,7 +152,14 @@ class SyncController extends ChangeNotifier {
       final lastId = outbox.isEmpty ? 0 : outbox.map((o) => o.id).reduce((a, b) => a > b ? a : b);
       var address = me.mainAddress;
       Future<SyncReply> send() =>
-          SyncClient.sync(address, deviceId: me.deviceId, key: key, outbox: outbox, handover: handover);
+          SyncClient.sync(
+            address,
+            deviceId: me.deviceId,
+            key: key,
+            outbox: outbox,
+            handover: handover,
+            have: handover ? null : _mainVersion,
+          );
       SyncReply reply;
       try {
         reply = await send();
@@ -162,10 +172,22 @@ class SyncController extends ChangeNotifier {
         address = found;
         reply = await send();
       }
-      // Row changes (items, recipes…) made during the exchange would be lost
-      // with the old book: if any, keep this book and sync again shortly.
+      // Entries saved here during the exchange would be lost with the old
+      // book: keep this book and sync again in a moment (nothing lost; the
+      // main skips what it already took in). Checked again inside the
+      // take-in itself.
       final now = await s.sync.pending();
-      if (now.any((o) => o.id > lastId)) throw SyncLinkError('Something changed while syncing — syncing again shortly.');
+      if (now.any((o) => o.id > lastId)) {
+        if (handover) throw SyncLinkError('Something changed while handing over. Nothing changed — try again.');
+        throw SyncChanged();
+      }
+      if (reply.same && !handover) {
+        // Nothing new either way: no book to take in.
+        lastSync = DateTime.now();
+        lastProblems = reply.problems;
+        _mainVersion = reply.version;
+        return;
+      }
 
       final file = File('${Directory.systemTemp.path}/rieki-sync-${DateTime.now().microsecondsSinceEpoch}.sqlite');
       await file.writeAsBytes(reply.book, flush: true);
@@ -188,7 +210,7 @@ class SyncController extends ChangeNotifier {
       }
       // A normal sync loads the main's book into the open one (screens stay
       // put); a hand-over, or another app version, swaps the file.
-      if (!handover && await s.sync.takeInPlace(file, address)) {
+      if (!handover && await s.sync.takeInPlace(file, address, sentUpTo: lastId)) {
         await file.delete();
       } else {
         await swapBook(file, next);
@@ -197,6 +219,10 @@ class SyncController extends ChangeNotifier {
       lastSync = DateTime.now();
       lastProblems = reply.problems;
       _mainVersion = reply.version;
+    } on SyncChanged {
+      // Not a failure: what was saved goes with the next sync, right away.
+      lastError = null;
+      if (auto) _syncSoon();
     } catch (e) {
       lastError = '$e';
       if (!quiet) rethrow;

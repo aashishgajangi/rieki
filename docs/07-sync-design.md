@@ -92,6 +92,12 @@ and the full bill; the owner counts the shelf / records the batch, then taps
   answers it when its change count goes up (or after 25 s). The device list
   (last synced, pairing) is not a change, so idle devices don't sync round
   and round. Every 2 minutes stays as a fallback; "Sync now" stays on helpers.
+- Saving is never refused during a normal sync: the helper's take-in checks
+  inside its transaction for entries saved meanwhile (then it changes nothing
+  and syncs again 2 s later). Only a hand-over pauses saving, for seconds.
+- `have`: the helper sends the main's change token it holds; with nothing to
+  send and nothing changed, the main answers "same" without the book.
+- Device names are set on the main (tap a name) and travel with the book.
 - The main only answers; it shows each device's last sync, in red after
   10 minutes. A phone as main stops answering when Android pauses Rieki in
   the background: a computer at the counter is the steadier main device

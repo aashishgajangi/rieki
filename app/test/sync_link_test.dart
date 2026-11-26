@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rieki/data/backup_service.dart';
 import 'package:rieki/data/db.dart';
 import 'package:rieki/data/sales_service.dart';
 import 'package:rieki/data/store.dart';
@@ -378,6 +379,92 @@ void main() {
     await settle(4500); // two quiet waits
     expect(pc.ctl.lastSync, last);
     expect(pc.ctl.lastError, isNull);
+
+    await pc.close();
+    await phone.close();
+    dir.deleteSync(recursive: true);
+  });
+
+  test('smooth sync: saving during a sync is never refused or lost; an unchanged book is not sent again', () async {
+    final dir = Directory.systemTemp.createTempSync('rieki_smooth');
+    final phone = Device('${dir.path}/phone.sqlite'); // main
+    final pc = Device('${dir.path}/pc.sqlite'); // helper
+    await phone.start();
+    await phone.db.saveBusiness(
+      BusinessesCompanion.insert(name: 'Om Mobiles', type: BusinessType.reseller, gstScheme: GstScheme.regular, stateCode: '27', packId: 'shop'),
+    );
+    final cover = await phone.db.saveItem(
+      ItemsCompanion.insert(
+        name: 'Cover',
+        kind: ItemKind.purchased,
+        stockUnit: 'pcs',
+        tracking: Tracking.none,
+        gstRate: di(5),
+        standardCost: Value(di(10)),
+        salePrice: Value(di(15)),
+      ),
+      const [],
+    );
+    await phone.db.into(phone.db.proLicence).insert(
+      ProLicenceCompanion.insert(id: const Value(1), source: 'licence', proUntil: DateTime(2099), devices: 3),
+    );
+    await settle();
+    await phone.store.stock.recordCount(cover, di(50));
+    await settle();
+    await pc.start();
+    final o = await phone.ctl.newOffer();
+    final main = '127.0.0.1:${phone.ctl.server.port}';
+    await pc.ctl.join(PairingOffer(main, o.id, o.secret, o.business), name: 'Counter PC', safetyCopy: false);
+    await settle();
+
+    // 1. A bill saved while a sync is running: not refused, and not lost.
+    await pc.store.salesSvc.post(cashBill(cover, 1));
+    final running = pc.ctl.syncNow();
+    await pc.store.salesSvc.post(cashBill(cover, 2)); // no "wait a moment" any more
+    await running;
+    await settle();
+    expect(pc.ctl.lastError, isNull);
+    await pc.ctl.syncNow(); // the next sync (the app does it 2 s later on its own)
+    await settle();
+    expect(phone.store.sales.map((x) => x.total).toList()..sort(), [di(15), di(30)]);
+    expect(pc.store.sales.length, 2);
+    expect(await pc.store.sync.pending(), isEmpty);
+    expect(phone.store.inventory.onHand('$cover'), di(47));
+
+    // 2. The take-in itself refuses a book when something newer was saved
+    //    here: nothing changes, the entry stays for the next sync.
+    final snap = File('${dir.path}/main-book.sqlite');
+    await BackupService(phone.db).snapshotTo(snap);
+    await pc.store.salesSvc.post(cashBill(cover, 3));
+    await settle();
+    final waiting = await pc.store.sync.pending();
+    expect(waiting, isNotEmpty);
+    await expectLater(pc.store.sync.takeInPlace(snap, main, sentUpTo: 0), throwsA(isA<SyncChanged>()));
+    await settle();
+    expect(pc.store.sales.length, 3);
+    expect((await pc.store.sync.pending()).length, waiting.length);
+    await pc.ctl.syncNow();
+    await settle();
+    expect(phone.store.sales.length, 3);
+
+    // 3. Nothing new either way: the main answers "same", no book is sent.
+    final key = (await (pc.db.select(pc.db.pairedDevices)..where((x) => x.deviceId.equals(pc.store.device!.deviceId))).getSingle()).key;
+    final token = phone.ctl.server.token;
+    final same = await SyncClient.sync(main, deviceId: pc.store.device!.deviceId, key: key, outbox: const [], have: token);
+    expect(same.same, isTrue);
+    expect(same.version, token);
+    final full = await SyncClient.sync(main, deviceId: pc.store.device!.deviceId, key: key, outbox: const [], have: 'old.1');
+    expect(full.same, isFalse);
+    expect(full.book, isNotEmpty);
+
+    // 4. A device renamed on the main reaches the others with the next sync.
+    final pcId = pc.store.device!.deviceId;
+    await (phone.db.update(phone.db.pairedDevices)..where((x) => x.deviceId.equals(pcId)))
+        .write(const PairedDevicesCompanion(name: Value('Counter PC 2')));
+    phone.ctl.server.changed();
+    await pc.ctl.syncNow();
+    await settle();
+    expect(pc.store.pairedDevices.firstWhere((x) => x.deviceId == pcId).name, 'Counter PC 2');
 
     await pc.close();
     await phone.close();

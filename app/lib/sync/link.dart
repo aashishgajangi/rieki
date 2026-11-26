@@ -165,9 +165,18 @@ class SyncServer {
   /// in `/wait` hears of it at once and syncs, instead of every 2 minutes.
   /// The device list itself (last synced, pairing) is not a book change.
   int version = 0;
+
+  /// [version] with this run of the app, so a restarted main never looks
+  /// unchanged to a helper that knew an older count.
+  final String _session = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+  String get token => '$_session.$version';
   Completer<void> _changed = Completer<void>();
   StreamSubscription<Object?>? _changes;
   static const _notBook = {'paired_devices', 'this_device'};
+
+  /// Something helpers should see changed outside the book's own tables
+  /// (a device renamed): they sync as for any change.
+  void changed() => _bump();
 
   void _bump() {
     version++;
@@ -368,6 +377,11 @@ class SyncServer {
         await (s.db.update(s.db.pairedDevices)..where((d) => d.deviceId.equals(from.deviceId))).write(
           PairedDevicesCompanion(lastSync: Value(DateTime.now())),
         );
+        // Nothing sent, and the helper already has this book: say so instead
+        // of sending the whole book again (the 2-minute fallback sync).
+        if (path == '/sync' && rows.isEmpty && msg['have'] == token) {
+          return {'applied': 0, 'problems': <String>[], 'same': true, 'mainName': me.name, 'version': token};
+        }
         if (path == '/handover') {
           // Stop recording here until the other device confirms (or 2 min pass).
           _handoverTo = from.deviceId;
@@ -384,14 +398,14 @@ class SyncServer {
           'problems': result.problems,
           'book': _b64(gzip.encode(book)),
           'mainName': me.name,
-          'version': version,
+          'version': token,
         };
       case '/wait':
         // Answer when the book changes, or after a while with no change.
-        if ((msg['version'] as int? ?? -1) == version) {
+        if (msg['version'] == token) {
           await _changed.future.timeout(waitFor, onTimeout: () {});
         }
-        return {'version': version};
+        return {'version': token};
       case '/handover/confirm':
         if (_handoverTo != from.deviceId) return {'ok': false};
         _handoverTimer?.cancel();
@@ -432,8 +446,11 @@ class SyncReply {
   final List<String> problems;
   final List<int> book;
 
-  /// The main book's change count this book matches (null: older main).
-  final int? version;
+  /// The main book's change token this book matches (null: older main).
+  final String? version;
+
+  /// The main book has not changed since [SyncClient.sync]'s `have`: no book.
+  bool get same => book.isEmpty;
   SyncReply(this.applied, this.problems, this.book, [this.version]);
 }
 
@@ -523,6 +540,7 @@ class SyncClient {
     required String key,
     required List<OutboxRow> outbox,
     bool handover = false,
+    String? have,
   }) async {
     final j = await call(
       address,
@@ -531,6 +549,7 @@ class SyncClient {
       key: key,
       body: {
         'proto': syncProtocol,
+        'have': ?have,
         'outbox': [
           for (final o in outbox)
             {'id': o.id, 'uid': o.uid, 'at': o.createdAt.toIso8601String(), 'kind': o.kind, 'payload': o.payload, 'docNo': o.docNo},
@@ -540,16 +559,16 @@ class SyncClient {
     return SyncReply(
       j['applied'] as int,
       (j['problems'] as List).cast<String>(),
-      gzip.decode(_unb64(j['book'] as String)),
-      j['version'] as int?,
+      j['same'] == true ? const <int>[] : gzip.decode(_unb64(j['book'] as String)),
+      j['version'] as String?,
     );
   }
 
   /// Waits until the main book differs from [version] (or a while passes);
   /// returns the main's change count now.
-  static Future<int?> wait(String address, {required String deviceId, required String key, required int version}) async {
+  static Future<String?> wait(String address, {required String deviceId, required String key, required String? version}) async {
     final j = await call(address, '/wait', deviceId: deviceId, key: key, body: {'version': version});
-    return j['version'] as int?;
+    return j['version'] as String?;
   }
 
   /// Asks the local network where this business's main device is now.

@@ -184,6 +184,35 @@ class _ThisDevice extends StatelessWidget {
   }
 }
 
+/// Main device: renames a device in the list (the names travel to the
+/// others with the book).
+Future<void> renameDevice(BuildContext context, RiekiStore store, SyncController sync, String deviceId, String current) async {
+  final c = TextEditingController(text: current);
+  final name = await showDialog<String>(
+    context: context,
+    builder: (d) => AlertDialog(
+      title: const Text('Device name'),
+      content: TextField(
+        controller: c,
+        autofocus: true,
+        maxLength: 40,
+        decoration: const InputDecoration(hintText: 'e.g. Counter PC, Owner phone'),
+        onSubmitted: (v) => Navigator.pop(d, v),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(d, c.text), child: const Text('Save')),
+      ],
+    ),
+  );
+  final n = name?.trim() ?? '';
+  if (n.isEmpty || n == current) return;
+  final db = store.db;
+  await (db.update(db.pairedDevices)..where((x) => x.deviceId.equals(deviceId))).write(PairedDevicesCompanion(name: Value(n)));
+  if (deviceId == store.device?.deviceId) await db.update(db.thisDevice).write(ThisDeviceCompanion(name: Value(n)));
+  sync.server.changed();
+}
+
 class _MainPanel extends StatelessWidget {
   final RiekiStore store;
   final SyncController sync;
@@ -198,7 +227,14 @@ class _MainPanel extends StatelessWidget {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: Icon(Icons.smartphone, color: stale ? t.colorScheme.error : null),
-      title: Text(d.name),
+      title: Row(
+        children: [
+          Flexible(child: Text(d.name)),
+          const SizedBox(width: 6),
+          Icon(Icons.edit_outlined, size: 16, color: t.colorScheme.onSurfaceVariant),
+        ],
+      ),
+      onTap: () => renameDevice(context, store, sync, d.deviceId, d.name),
       subtitle: Text(
         'Bills ${_series(d.seriesCode)} · last synced ${_ago(d.lastSync)}'
         '${stale ? '\nNot synced for a while: open Rieki on it, on the same Wi-Fi as this device.' : ''}',
@@ -230,9 +266,26 @@ class _MainPanel extends StatelessWidget {
     final t = Theme.of(context);
     final others = store.pairedDevices.where((d) => d.deviceId != me.deviceId).toList()..sort((a, b) => a.seriesCode.compareTo(b.seriesCode));
     final problems = store.syncProblems;
+    final mine = store.pairedDevices.where((d) => d.deviceId == me.deviceId).firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (mine != null) ...[
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.star),
+            title: Row(
+              children: [
+                Flexible(child: Text('This device: ${mine.name}')),
+                const SizedBox(width: 6),
+                Icon(Icons.edit_outlined, size: 16, color: t.colorScheme.onSurfaceVariant),
+              ],
+            ),
+            subtitle: Text('Main device · bills ${_series(mine.seriesCode)}'),
+            onTap: () => renameDevice(context, store, sync, mine.deviceId, mine.name),
+          ),
+          const SizedBox(height: 8),
+        ],
         FilledButton.icon(
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           onPressed: () async {

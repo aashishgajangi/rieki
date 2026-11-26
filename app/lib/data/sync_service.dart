@@ -29,9 +29,9 @@ class SyncService {
 
   bool get isHelper => store.device?.role == DeviceRole.helper;
 
-  /// True for the few seconds a sync or a hand-over of the main book runs.
-  /// Saving then is refused (and nothing is written), so no bill can be
-  /// lost between sending the outbox and taking in the main book.
+  /// True for the few seconds a hand-over of the main book runs. Saving then
+  /// is refused (nothing is written). A normal sync no longer pauses saving
+  /// (2026-11-26): [takeInPlace] checks for entries saved meanwhile instead.
   bool paused = false;
 
   /// On a helper: keep [data] for the main device. Call inside the same
@@ -528,7 +528,12 @@ class SyncService {
   /// and sync log are cleared (the main now holds those records). False when
   /// the book comes from another app version: the caller then swaps the
   /// file, which upgrades it.
-  Future<bool> takeInPlace(File book, String mainAddress) async {
+  ///
+  /// [sentUpTo]: the last outbox entry the main has taken in. Anything saved
+  /// here after it (a bill, an item edit while the sync ran) is checked for
+  /// inside the same transaction: then nothing changes and [SyncChanged] is
+  /// thrown — the entry stays and goes with the next sync (2026-11-26).
+  Future<bool> takeInPlace(File book, String mainAddress, {int? sentUpTo}) async {
     const own = {'this_device', 'outbox', 'sync_log'};
     Future<int> version(String schema) async =>
         (await db.customSelect('PRAGMA $schema.user_version').getSingle()).data.values.first as int;
@@ -553,6 +558,10 @@ class SyncService {
         copy[t] = mine.where(theirs.contains).map((c) => '"$c"').join(', ');
       }
       await db.transaction(() async {
+        if (sentUpTo != null) {
+          final newer = await (db.select(db.outbox)..where((o) => o.id.isBiggerThanValue(sentUpTo))).get();
+          if (newer.isNotEmpty) throw SyncChanged();
+        }
         await db.customStatement('PRAGMA defer_foreign_keys = ON');
         await db.syncTriggers(helper: false); // the main's rows are not changes of ours
         for (final t in tables) {
@@ -597,6 +606,13 @@ class SyncService {
       await copy.close();
     }
   }
+}
+
+/// Something was saved here while a sync ran: the main book is not taken in
+/// this time (nothing lost); the next sync, a moment later, sends it.
+class SyncChanged implements Exception {
+  @override
+  String toString() => 'Something changed while syncing — syncing again in a moment.';
 }
 
 /// Saving while a sync runs (see [SyncService.paused]).
