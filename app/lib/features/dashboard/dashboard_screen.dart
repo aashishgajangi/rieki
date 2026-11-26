@@ -51,7 +51,7 @@ class DashboardScreen extends StatelessWidget {
     final products = store.activeItems.where((i) => !store.uses(Module.making) || i.kind != ItemKind.purchased).toList();
     final bought = store.activeItems.where((i) => i.kind != ItemKind.manufactured).toList();
     final billing = store.uses(Module.billing), stock = store.uses(Module.stock), making = store.uses(Module.making);
-    final costing = store.uses(Module.costing), credit = store.uses(Module.credit);
+    final costing = store.showsProfit, credit = store.uses(Module.credit);
     final steps = <_Step>[
       if (stock)
         _Step(

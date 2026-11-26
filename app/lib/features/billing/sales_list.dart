@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../team/team_screens.dart' show allowOrAsk;
 import 'package:rieki_core/rieki_core.dart';
 
 import '../../data/db.dart';
@@ -89,7 +90,7 @@ class SalesListScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(inr(s.total), style: t.textTheme.titleSmall?.merge(tabular)),
-                    if (!s.cancelled && store.uses(Module.costing))
+                    if (!s.cancelled && store.showsProfit)
                       Text(
                         'profit ${inr(s.taxable - s.costOfGoods - s.commission)}',
                         style: t.textTheme.bodySmall?.copyWith(color: RiekiColors.profit),
@@ -153,26 +154,38 @@ class SaleDetail extends StatelessWidget {
               for (final p in BillPaper.values) PopupMenuItem(value: (false, p), child: Text('Share ${paperLabel[p]} PDF')),
             ],
           ),
+          // Changing a bill needs that right, or the owner's PIN (docs/09).
           if (!s.cancelled &&
+              store.can(Right.changeBills) != Access.no &&
               store.saleLines.where((l) => l.saleId == s.id).any((l) => store.returns.returnableQty(l) > zero))
             IconButton(
               tooltip: 'Return items',
-              onPressed: () =>
-                  Navigator.of(context)
-                      .push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => ReturnEditor(saleId: s.id))),
+              onPressed: () async {
+                if (!await allowOrAsk(context, store, Right.changeBills, what: 'take a return on ${s.invoiceNo}')) return;
+                if (context.mounted) {
+                  await Navigator.of(context)
+                      .push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => ReturnEditor(saleId: s.id)));
+                }
+              },
               icon: const Icon(Icons.assignment_return_outlined),
             ),
-          if (!s.cancelled && !store.returns.hasReturns(s.id))
+          if (!s.cancelled && !store.returns.hasReturns(s.id) && store.can(Right.changeBills) != Access.no)
             IconButton(
               tooltip: 'Edit bill',
-              onPressed: () =>
-                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => BillingScreen(editSaleId: s.id))),
+              onPressed: () async {
+                if (!await allowOrAsk(context, store, Right.changeBills, what: 'change bill ${s.invoiceNo}')) return;
+                if (context.mounted) {
+                  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => BillingScreen(editSaleId: s.id)));
+                }
+              },
               icon: const Icon(Icons.edit_outlined),
             ),
-          if (!s.cancelled && !store.returns.hasReturns(s.id))
+          if (!s.cancelled && !store.returns.hasReturns(s.id) && store.can(Right.changeBills) != Access.no)
             IconButton(
               tooltip: 'Cancel bill',
               onPressed: () async {
+                if (!await allowOrAsk(context, store, Right.changeBills, what: 'cancel bill ${s.invoiceNo}')) return;
+                if (!context.mounted) return;
                 final reason = TextEditingController();
                 final ok = await showDialog<bool>(
                   context: context,
@@ -243,9 +256,9 @@ class SaleDetail extends StatelessWidget {
           if (s.roundOff != zero) kv('Round off', inr(s.roundOff)),
           kv('Total', inr(s.total), bold: true),
           const SizedBox(height: 6),
-          if (store.uses(Module.costing)) kv('Cost of goods', inr(s.costOfGoods)),
+          if (store.showsProfit) kv('Cost of goods', inr(s.costOfGoods)),
           if (s.commission > zero) kv('${s.channelName} commission', inr(s.commission)),
-          if (store.uses(Module.costing))
+          if (store.showsProfit)
           kv(
             'Profit${profit.marginPct == null ? '' : ' (${fixed(profit.marginPct!, 1)}%)'}',
             inr(profit.grossProfit),

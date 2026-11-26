@@ -13,6 +13,7 @@ import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/help_texts.dart';
 import '../../widgets/decimal_field.dart';
+import '../team/team_screens.dart' show allowOrAsk;
 import '../items/set_price_dialog.dart';
 import '../production/production_screen.dart' show RunEditor;
 import '../purchase/purchase_screen.dart' show PurchaseEditor;
@@ -610,6 +611,15 @@ class _BillingScreenState extends State<BillingScreen> {
   };
 
   Future<void> _save(RiekiStore store, SalePreview p) async {
+    // A discount above the business's limit needs that right, or the owner's
+    // or a manager's PIN (docs/09). Team off: always allowed.
+    final gross = sumOf(p.source.map((l) => l.qty * l.price!));
+    final disc = sumOf(p.source.map((l) => l.discount)) + p.discount;
+    if (discountAboveLimit(gross: gross, discount: disc, limitPct: store.business?.teamDiscountLimit ?? di(5)) &&
+        !await allowOrAsk(context, store, Right.bigDiscount, what: 'give ${inr(disc)} discount on this bill')) {
+      return;
+    }
+    if (!mounted) return;
     final warnings = store.salesSvc.warnings(p, draft.date, editingSaleId: editing?.id);
     if (warnings.isNotEmpty) {
       final ok = await showDialog<bool>(
@@ -979,6 +989,12 @@ class _BillingScreenState extends State<BillingScreen> {
                 onTap: () async {
                   // No price yet → set it right here instead of sending the user away.
                   if (units.isEmpty) {
+                    if (!store.may(Right.editItems)) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('${i.name} has no price yet — ask the owner or a manager to set it.')),
+                      );
+                      return;
+                    }
                     final ok = await showSetPrice(context, store, i);
                     if (ok != true || !mounted) return;
                     await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -1096,7 +1112,7 @@ class _BillingScreenState extends State<BillingScreen> {
           if (p.invoice.roundOff != zero) kv('Round off', inr(p.invoice.roundOff)),
           const SizedBox(height: 4),
           kv('Total', inr(p.total), big: true),
-          if (store.uses(Module.costing) || p.commission > zero)
+          if (store.showsProfit || p.commission > zero)
           InkWell(
             // Phone: hidden until tapped (the customer often sees the screen).
             onTap: wide ? null : () => setState(() => showProfit = !showProfit),
@@ -1104,7 +1120,7 @@ class _BillingScreenState extends State<BillingScreen> {
               padding: const EdgeInsets.only(top: 2, bottom: 2),
               child: Text(
                 '${p.commission > zero ? '${p.channelName} commission ${inr(p.commission)} · ' : ''}'
-                '${!store.uses(Module.costing) ? '' : (wide || showProfit) ? 'Profit ${inr(p.profitAfterCommission)}'
+                '${!store.showsProfit ? '' : (wide || showProfit) ? 'Profit ${inr(p.profitAfterCommission)}'
                     '${p.profit.marginPct == null ? '' : ' (${fixed(p.profit.marginPct!, 1)}%)'}' : 'Profit ••••  (tap to see)'}',
                 style: t.textTheme.bodySmall?.copyWith(
                   color: !(wide || showProfit)

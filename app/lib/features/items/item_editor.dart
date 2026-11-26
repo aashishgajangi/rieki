@@ -255,7 +255,7 @@ class _ItemEditorState extends State<ItemEditor> {
   /// "Profit ₹2.47 a piece (29% margin)" once cost and price are both known.
   List<Widget> _profitLine(ThemeData t) {
     final typed = priceTyped;
-    if (typed == null || typed <= zero || !store.uses(Module.costing)) return const [];
+    if (typed == null || typed <= zero || !store.showsProfit) return const [];
     final it = widget.item;
     final known = it == null ? null : fullCostOf(store, it);
     final cost = known ?? stdCost;

@@ -39,7 +39,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final basisNote = identical(basis, p) ? null : 'Based on this month';
     final wide = MediaQuery.sizeOf(context).width >= 1000;
     // Costing off (Settings → Features): no profit figures — costs aren't kept.
-    final costing = store.uses(Module.costing);
+    final costing = store.showsProfit;
 
     final left = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

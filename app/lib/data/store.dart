@@ -78,6 +78,10 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
 
   bool may(Right right) => can(right) == Access.yes;
 
+  /// Cost, margin and profit are shown: Costing on, and the person using
+  /// Rieki may see them (docs/09: cashiers do not, unless ticked).
+  bool get showsProfit => uses(Module.costing) && may(Right.seeProfit);
+
   void logIn(StaffRow s) {
     currentStaff = s;
     notifyListeners();

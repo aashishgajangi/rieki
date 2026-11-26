@@ -55,7 +55,7 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
                   _Stat('Days', '${days.length}'),
                   _Stat('Bills', '$bills'),
                   _Stat('Billed', inr(sum((d) => d.billed))),
-                  if (store.uses(Module.costing))
+                  if (store.showsProfit)
                     _Stat('Net profit', inr(sum((d) => d.pnl.netProfit)), color: _pl(sum((d) => d.pnl.netProfit))),
                   _Stat('Received', inr(sum((d) => d.totalReceived))),
                   _Stat('Paid out', inr(sum((d) => d.totalPaidOut))),
@@ -104,7 +104,7 @@ class _DayCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final p = d.pnl;
-    final costing = AppScope.of(context).uses(Module.costing);
+    final costing = AppScope.of(context).showsProfit;
     Widget kv(String k, Rational v, {bool bold = false, bool minus = false, Color? color}) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
