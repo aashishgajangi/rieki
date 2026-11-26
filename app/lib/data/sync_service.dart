@@ -109,7 +109,115 @@ class SyncService {
         ),
       );
     }
-    return out;
+    // Permanent ids (docs/08 B): each entry names the records it points at
+    // or makes, so the main finds them by uid, not by this device's numbers.
+    return [for (final o in out) await _withUids(o)];
+  }
+
+  /// Tables whose rows carry a permanent id.
+  late final Set<String> _uidTables = {
+    for (final t in db.allTables)
+      if (t.actualTableName != 'outbox' && t.$columns.any((c) => c.name == 'uid')) t.actualTableName,
+  };
+
+  /// The records an entry points at or makes: (table, this device's id).
+  Future<List<(String, int)>> _refs(String kind, Map<String, Object?> d) async {
+    final out = <(String, int)>[];
+    void add(String t, Object? id) {
+      if (id is int) out.add((t, id));
+    }
+
+    void keys(Object? map, String t) {
+      for (final k in (map as Map<String, Object?>? ?? const {}).keys) {
+        add(t, int.tryParse(k));
+      }
+    }
+
+    void lines(String t) {
+      for (final id in (d['lineIds'] as List?)?.cast<int>() ?? const <int>[]) {
+        add(t, id);
+      }
+    }
+
+    final draft = d['draft'] as Map<String, Object?>?;
+    switch (kind) {
+      case 'sale' || 'sale_edit':
+        add('sales', d['saleId']);
+        add('customers', draft?['customerId']);
+        add('sales_channels', draft?['channelId']);
+        for (final l in (draft?['lines'] as List? ?? const []).cast<Map<String, Object?>>()) {
+          add('items', l['item']);
+        }
+        lines('sale_lines');
+      case 'payment':
+        add('customers', d['customerId']);
+      case 'purchase' || 'purchase_edit':
+        add('purchase_bills', d['billId']);
+        add('suppliers', draft?['supplierId']);
+        for (final l in (draft?['lines'] as List? ?? const []).cast<Map<String, Object?>>()) {
+          add('items', l['itemId']);
+        }
+        lines('purchase_bill_lines');
+      case 'purchase_reverse':
+        add('purchase_bills', d['billId']);
+      case 'run':
+        add('formulas', draft?['formulaId']);
+        keys(draft?['actual'], 'formula_lines');
+        add('production_runs', d['runId']);
+      case 'run_reverse':
+        add('production_runs', d['runId']);
+      case 'return':
+        add('sales', draft?['saleId']);
+        keys(draft?['lines'], 'sale_lines');
+      case 'purchase_return':
+        add('purchase_bills', draft?['billId']);
+        keys(draft?['lines'], 'purchase_bill_lines');
+      case 'count' || 'write_off':
+        add('items', d['itemId']);
+      case 'opening':
+        for (final l in (d['lines'] as List? ?? const []).cast<Map<String, Object?>>()) {
+          add('items', l['itemId']);
+        }
+      case 'supplier_pay':
+        add('suppliers', d['supplierId']);
+        add('purchase_bills', d['billId']);
+        add('supplier_payments', d['payId']);
+      case 'supplier_pay_cancel':
+        add('supplier_payments', d['payId']);
+      case 'row':
+        final t = d['t'] as String;
+        add(t, d['id']);
+        final v = d['v'] as Map<String, Object?>?;
+        if (v != null) {
+          for (final e in (await _fkCols(t)).entries) {
+            add(e.value, v[e.key]);
+          }
+        }
+    }
+    return [for (final r in out) if (_uidTables.contains(r.$1)) r];
+  }
+
+  /// The entry with `_uids`: {table: {this device's id: uid}}.
+  Future<OutboxRow> _withUids(OutboxRow o) async {
+    final d = jsonDecode(o.payload) as Map<String, Object?>;
+    final byTable = <String, Set<int>>{};
+    for (final (t, id) in await _refs(o.kind, d)) {
+      (byTable[t] ??= {}).add(id);
+    }
+    if (byTable.isEmpty) return o;
+    final uids = <String, Map<String, String>>{};
+    for (final MapEntry(key: t, value: ids) in byTable.entries) {
+      final rows = await db
+          .customSelect('SELECT id, uid FROM $t WHERE id IN (${List.filled(ids.length, '?').join(', ')})',
+              variables: [for (final id in ids) Variable.withInt(id)])
+          .get();
+      for (final r in rows) {
+        final u = r.read<String?>('uid');
+        if (u != null) (uids[t] ??= {})['${r.read<int>('id')}'] = u;
+      }
+    }
+    if (uids.isEmpty) return o;
+    return o.copyWith(payload: jsonEncode({...d, '_uids': uids}));
   }
 
   // ---------- replay on the main device ----------
@@ -140,8 +248,10 @@ class SyncService {
         await db.transaction(() async {
           final puts = _puts = {};
           try {
+            await _seedFromUids(data, ids);
             _remap(row.kind, data, ids);
             await _apply(row.kind, data, ids);
+            await _adoptUids(data, ids);
           } finally {
             _puts = null;
           }
@@ -175,7 +285,9 @@ class SyncService {
           _merge(ids, await _doneIds('$device:$u'));
         }
         await db.transaction(() async {
+          // Logged entries are already remapped; uids still find new records.
           await _apply(r.kind, data, ids);
+          await _adoptUids(data, ids);
           await (db.update(db.syncLog)..where((l) => l.key.equals(r.key))).write(
             SyncLogCompanion(error: const Value(null), at: Value(DateTime.now())),
           );
@@ -272,6 +384,38 @@ class SyncService {
     StateError(:final message) => message,
     _ => '$e',
   };
+
+  // ---------- permanent ids (docs/08 B) ----------
+
+  /// Helper's records the main already has, found by uid: their main ids.
+  Future<void> _seedFromUids(Map<String, Object?> d, Map<String, Map<int, int>> ids) async {
+    final uids = d['_uids'] as Map<String, Object?>?;
+    if (uids == null) return;
+    for (final MapEntry(key: t, value: m) in uids.entries) {
+      if (!_uidTables.contains(t)) continue;
+      for (final MapEntry(key: hid, value: uid) in (m as Map<String, Object?>).entries) {
+        final row = await db.customSelect('SELECT id FROM $t WHERE uid = ?', variables: [Variable.withString(uid as String)]).getSingleOrNull();
+        if (row != null) _put(ids, t, int.parse(hid), row.read<int>('id'));
+      }
+    }
+  }
+
+  /// Records this entry made on the main take the helper's uids, so both
+  /// devices name them the same from now on.
+  Future<void> _adoptUids(Map<String, Object?> d, Map<String, Map<int, int>> ids) async {
+    final uids = d['_uids'] as Map<String, Object?>?;
+    if (uids == null) return;
+    for (final MapEntry(key: t, value: m) in uids.entries) {
+      if (!_uidTables.contains(t)) continue;
+      for (final MapEntry(key: hid, value: uid) in (m as Map<String, Object?>).entries) {
+        final mainId = ids[t]?[int.parse(hid)];
+        if (mainId == null) continue;
+        final taken = await db.customSelect('SELECT id FROM $t WHERE uid = ?', variables: [Variable.withString(uid as String)]).getSingleOrNull();
+        if (taken != null) continue;
+        await db.customStatement('UPDATE $t SET uid = ? WHERE id = ?', [uid, mainId]);
+      }
+    }
+  }
 
   // ---------- id mapping ----------
 
@@ -489,6 +633,11 @@ class SyncService {
     final v = Map<String, Object?>.of(d['v'] as Map<String, Object?>);
     for (final e in (await _fkCols(t)).entries) {
       if (v[e.key] != null) v[e.key] = _m(ids, e.value, v[e.key]);
+    }
+    // The row's permanent id already here: that row, whatever its number.
+    if (v['uid'] is String && _uidTables.contains(t)) {
+      final here = await db.customSelect('SELECT id FROM $t WHERE uid = ?', variables: [Variable.withString(v['uid'] as String)]).getSingleOrNull();
+      if (here != null) _put(ids, t, id, here.read<int>('id'));
     }
     final mapped = _m(ids, t, id)!;
     final exists = (await db.customSelect('SELECT 1 FROM $t WHERE id = ?', variables: [Variable.withInt(mapped)]).get()).isNotEmpty;

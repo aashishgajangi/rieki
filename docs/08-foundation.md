@@ -35,7 +35,16 @@ what comes next:
 - The row numbers stay (screens and reports keep working); `uid` is what
   devices use to talk about a record.
 
-### B. Entries name records by uid (sync protocol 3)
+### B. Entries name records by uid — ✅ built (step 2)
+How it was built (2026-11-26): each entry keeps its old fields and gains
+`_uids` = {table: {helper's id: uid}} for every record it points at or
+makes. The main first finds those records by uid (instead of trusting
+numbers or its notes of earlier exchanges), applies the entry as before,
+then gives the records it made the helper's uids. A row insert whose uid is
+already on the main updates that row. A 1.3 main ignores `_uids`, so no
+protocol bump was needed (mixed versions work as before).
+
+(Original plan:) Entries name records by uid (sync protocol 3)
 - A helper's entry (bill, purchase, edit…) carries the uid of every record it
   points at (item, customer, supplier, batch, bill being returned…) and the
   uids of the records it creates.

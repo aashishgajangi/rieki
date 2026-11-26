@@ -157,6 +157,45 @@ void main() {
     expect(main.sales.length, 5); // 1 from main + 4 from the helper
   });
 
+  test('permanent ids (docs/08): new records keep the helper\'s uid on main; a resend never duplicates', () async {
+    // Main makes a customer first, so helper and main numbers differ.
+    await main.salesSvc.saveCustomer(CustomersCompanion.insert(name: 'Mehta', type: CustomerType.retail));
+    final h = helper.salesSvc;
+    final ravi = await h.saveCustomer(CustomersCompanion.insert(name: 'Ravi', type: CustomerType.retail));
+    await settle();
+    final saleId = await h.post(bill(ladoo, 3, customer: ravi));
+    await settle();
+    final raviUid = helper.customers.firstWhere((c) => c.id == ravi).uid!;
+    final saleRow = await (helperDb.select(helperDb.sales)..where((x) => x.id.equals(saleId))).getSingle();
+    final lineUids = [for (final l in await (helperDb.select(helperDb.saleLines)..where((x) => x.saleId.equals(saleId))).get()) l.uid];
+    final ladooUid = helper.items.firstWhere((i) => i.id == ladoo).uid!;
+    expect(ladooUid, main.items.firstWhere((i) => i.id == ladoo).uid); // the same book
+
+    final outbox = await helper.sync.prepare();
+    final res = await main.sync.replay(helper.device!.deviceId, outbox);
+    expect(res.problems, isEmpty);
+    await settle(150);
+
+    // Ravi, the bill and its lines have the helper's permanent ids on main.
+    final raviMain = main.customers.firstWhere((c) => c.name == 'Ravi');
+    expect(raviMain.uid, raviUid);
+    expect(raviMain.id, isNot(ravi)); // a different number, the same record
+    final mainSale = await (mainDb.select(mainDb.sales)..where((x) => x.invoiceNo.equals(saleRow.invoiceNo))).getSingle();
+    expect(mainSale.uid, saleRow.uid);
+    expect(mainSale.customerId, raviMain.id);
+    final mainLines = await (mainDb.select(mainDb.saleLines)..where((x) => x.saleId.equals(mainSale.id))).get();
+    expect([for (final l in mainLines) l.uid], lineUids);
+
+    // Main lost its notes of what it took in (as after a restore): the same
+    // entries again find Ravi and the bill by uid — no second Ravi, no second bill.
+    await mainDb.delete(mainDb.syncLog).go();
+    final again = await main.sync.replay(helper.device!.deviceId, outbox);
+    expect(again.problems, isEmpty);
+    await settle(150);
+    expect(main.customers.where((c) => c.name == 'Ravi'), hasLength(1));
+    expect(main.sales.where((x) => x.invoiceNo == saleRow.invoiceNo), hasLength(1));
+  });
+
   test('what main cannot take in is kept with the reason, and can be retried', () async {
     // Main sells most of the stock before the helper syncs.
     await main.salesSvc.post(bill(ladoo, 90)..paid[PayMode.cash] = di(1350));
