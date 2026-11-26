@@ -6,12 +6,12 @@ import '../../data/db.dart';
 import '../../widgets/food_mark.dart';
 import '../../widgets/how_it_works.dart';
 import '../../data/sample_data.dart';
-import '../../data/business_kind.dart';
 import '../settings/devices_screen.dart' show joinBusiness;
 import '../../data/store.dart';
 
-/// First-launch wizard: business type → industry → what you need → GST →
-/// start. "What you need" picks the modules (master plan §4.4).
+/// First-launch wizard: business + how you work → what applies → GST →
+/// start. No industry list (docs/04): "what applies" sets the business
+/// switches and picks the modules (master plan §4.4).
 class SetupWizard extends StatefulWidget {
   const SetupWizard({super.key});
   @override
@@ -22,8 +22,10 @@ class _SetupWizardState extends State<SetupWizard> {
   int step = 0;
   final name = TextEditingController();
   BusinessType type = BusinessType.manufacturer;
-  IndustryPack pack = foodPack;
+  BusinessSwitches sw = const BusinessSwitches();
+  IndustryPack get pack => businessProfile(type, sw);
   GstScheme scheme = GstScheme.regular;
+
   /// Asked, never assumed: it decides CGST+SGST or IGST on every bill.
   String? stateCode;
   final gstin = TextEditingController();
@@ -36,7 +38,7 @@ class _SetupWizardState extends State<SetupWizard> {
 
   // What you need (plain questions → modules).
   bool wantStock = true, wantProfit = true, wantLabels = true, wantCredit = true;
-  bool get _makes => type != BusinessType.reseller && pack.production;
+  bool get _makes => type != BusinessType.reseller;
   Set<Module> get _modules => modulesFromAnswers(
     pack: pack,
     makes: _makes,
@@ -60,14 +62,17 @@ class _SetupWizardState extends State<SetupWizard> {
       : switch (step) {
           0 => 'Enter your business name to continue',
           1 => diet == null ? 'Choose veg, non-veg or both to continue' : 'Check the ${pack.labelRules.licenceName}',
-          3 => stateCode == null ? 'Choose your state to continue' : 'Check the GSTIN',
+          2 => stateCode == null ? 'Choose your state to continue' : 'Check the GSTIN',
           _ => null,
         };
 
   bool get _canNext => switch (step) {
     0 => name.text.trim().isNotEmpty,
-    1 => !pack.foodLabels || (diet != null && (fssai.text.trim().isEmpty || cleanLicenceNo(fssai.text, pack.labelRules.licenceDigits) != null)),
-    3 => stateCode != null && (scheme == GstScheme.unregistered || gstin.text.trim().isEmpty || gstinError == null),
+    1 =>
+      !pack.foodLabels ||
+          (diet != null &&
+              (fssai.text.trim().isEmpty || cleanLicenceNo(fssai.text, pack.labelRules.licenceDigits) != null)),
+    2 => stateCode != null && (scheme == GstScheme.unregistered || gstin.text.trim().isEmpty || gstinError == null),
     _ => true,
   };
 
@@ -83,7 +88,7 @@ class _SetupWizardState extends State<SetupWizard> {
     setState(() => saving = true);
     final db = AppScope.read(context).db;
     final g = gstin.text.trim().toUpperCase();
-    if (sample && pack.id == 'food') await loadSampleBakery(db);
+    if (sample && _offerSample) await loadSampleBakery(db);
     await db.saveBusiness(
       BusinessesCompanion.insert(
         id: const Value(1),
@@ -92,7 +97,8 @@ class _SetupWizardState extends State<SetupWizard> {
         gstScheme: scheme,
         stateCode: stateCode!,
         gstin: Value(scheme == GstScheme.unregistered || g.isEmpty ? null : g),
-        packId: pack.id,
+        packId: legacyPackId(type, sw),
+        switches: Value(sw.toText()),
         diet: Value(pack.foodLabels ? diet : null),
         soldAs: Value(soldAs),
         fssaiNo: Value(cleanLicenceNo(fssai.text, pack.labelRules.licenceDigits) ?? ''),
@@ -104,8 +110,8 @@ class _SetupWizardState extends State<SetupWizard> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    final steps = [_businessStep, _industryStep, _needsStep, _gstStep, _startStep];
-    final titles = ['Your business', 'Industry', 'You need', 'GST', 'Start'];
+    final steps = [_businessStep, _appliesStep, _gstStep, _startStep];
+    final titles = ['Your business', 'What applies', 'GST', 'Start'];
     return Scaffold(
       body: SafeArea(
         child: Align(
@@ -269,7 +275,7 @@ class _SetupWizardState extends State<SetupWizard> {
         ),
       ),
       const SizedBox(height: 18),
-      Text('What do you do?', style: Theme.of(context).textTheme.titleSmall),
+      Text('How do you work?', style: Theme.of(context).textTheme.titleSmall),
       const SizedBox(height: 10),
       _choice(
         BusinessType.manufacturer,
@@ -282,8 +288,8 @@ class _SetupWizardState extends State<SetupWizard> {
       _choice(
         BusinessType.reseller,
         type,
-        'I resell products',
-        'Buy finished goods and sell with margin',
+        'I buy and sell goods',
+        'Shop or trader: buy ready goods, sell with margin',
         Icons.storefront_outlined,
         _setType,
       ),
@@ -291,42 +297,48 @@ class _SetupWizardState extends State<SetupWizard> {
     ],
   );
 
-  void _setType(BusinessType v) => setState(() {
-    type = v;
-    pack = packAfterTypeChange(v, pack.id);
-  });
+  void _setType(BusinessType v) => setState(() => type = v);
 
-  Widget _industryStep() {
-    final options = packsFor(type);
+  /// The sample bakery fits only a food maker.
+  bool get _offerSample => _makes && sw.sellsFood;
+
+  Widget _appliesStep() {
+    final t = Theme.of(context);
+    Widget ask(String q, String detail, bool value, ValueChanged<bool> on) => SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(q, style: t.textTheme.titleSmall),
+      subtitle: Text(detail),
+      value: value,
+      onChanged: (v) => setState(() => on(v)),
+    );
+    final rules = pack.labelRules;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Which industry fits best?', style: Theme.of(context).textTheme.titleSmall),
-        const SizedBox(height: 10),
-        for (final p in options)
-          _choice(
-            p,
-            pack,
-            p.name,
-            p.description,
-            p.id == 'food'
-                ? Icons.bakery_dining_outlined
-                : p.id == 'retail'
-                ? Icons.local_grocery_store_outlined
-                : p.id == 'electronics'
-                ? Icons.memory_outlined
-                : Icons.storefront_outlined,
-            (v) => setState(() => pack = v),
-          ),
-        if (pack.foodLabels) ...[
-          const SizedBox(height: 16),
-          Text('Your food is…', style: Theme.of(context).textTheme.titleSmall),
+        Text(
+          'Tick what applies. Rieki shows only what you need; billing is always there.',
+          style: t.textTheme.bodyMedium,
+        ),
+        const SizedBox(height: 8),
+        ask(
+          'I sell food',
+          'FSSAI number on bills, veg / non-veg mark, ingredients and allergens on labels',
+          sw.sellsFood,
+          // Food usually has a use-by date: expiry follows, and can be changed.
+          (v) => sw = sw.copyWith(sellsFood: v, expiry: v),
+        ),
+        if (sw.sellsFood) ...[
+          Text('Your food is…', style: t.textTheme.titleSmall),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final (d, label) in const [(Diet.veg, 'Pure veg'), (Diet.nonVeg, 'Non-veg'), (Diet.mixed, 'Both veg & non-veg')])
+              for (final (d, label) in const [
+                (Diet.veg, 'Pure veg'),
+                (Diet.nonVeg, 'Non-veg'),
+                (Diet.mixed, 'Both veg & non-veg'),
+              ])
                 MarkChip(
                   mark: d == Diet.mixed ? null : (d == Diet.veg ? FoodMark.veg : FoodMark.nonVeg),
                   label: label,
@@ -338,73 +350,96 @@ class _SetupWizardState extends State<SetupWizard> {
           const SizedBox(height: 4),
           Text(
             'Sets the green / brown FSSAI mark on your products. With both, you choose per product.',
-            style: Theme.of(context).textTheme.bodySmall,
+            style: t.textTheme.bodySmall,
           ),
-          const SizedBox(height: 16),
-          Text('You sell…', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 12),
+          Text('You sell…', style: t.textTheme.titleSmall),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final (v, label) in const [(SoldAs.packed, 'Packed (with label)'), (SoldAs.loose, 'Loose, by weight'), (SoldAs.both, 'Both')])
+              for (final (v, label) in const [
+                (SoldAs.packed, 'Packed (with label)'),
+                (SoldAs.loose, 'Loose, by weight'),
+                (SoldAs.both, 'Both'),
+              ])
                 ChoiceChip(label: Text(label), selected: soldAs == v, onSelected: (_) => setState(() => soldAs = v)),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           TextField(
             controller: fssai,
             keyboardType: TextInputType.number,
             decoration: InputDecoration(
-              labelText: pack.labelRules.licenceName,
+              labelText: rules.licenceName,
               helperText: 'Optional. Printed on your bills and labels. You can add it later in Settings.',
-              errorText: fssai.text.trim().isEmpty || cleanLicenceNo(fssai.text, pack.labelRules.licenceDigits) != null
+              errorText: fssai.text.trim().isEmpty || cleanLicenceNo(fssai.text, rules.licenceDigits) != null
                   ? null
-                  : 'Should be ${pack.labelRules.licenceDigits} digits',
+                  : 'Should be ${rules.licenceDigits} digits',
             ),
             onChanged: (_) => setState(() {}),
           ),
-        ] else ...[
-          const SizedBox(height: 4),
-          Text(
-            'More industries are coming. Choose the closest one for now.',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
+          const SizedBox(height: 8),
         ],
-      ],
-    );
-  }
-
-  Widget _needsStep() {
-    final t = Theme.of(context);
-    Widget ask(String q, String detail, bool value, ValueChanged<bool> on) => SwitchListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(q, style: t.textTheme.titleSmall),
-      subtitle: Text(detail),
-      value: value,
-      onChanged: (v) => setState(() => on(v)),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('Rieki shows only what you need. Billing is always there.', style: t.textTheme.bodyMedium),
-        const SizedBox(height: 8),
         if (!_makes)
-          ask('Do you keep stock?', 'Buy goods, see what is on the shelf, expiry and low-stock alerts. Off: only bills', wantStock,
-              (v) => wantStock = v),
-        ask('Do you want to know your real profit?', 'Cost of every item from your purchase bills, margins and price suggestions', wantProfit,
-            (v) => wantProfit = v),
+          ask(
+            'Do you keep stock?',
+            'Buy goods, see what is on the shelf and low-stock alerts. Off: only bills',
+            wantStock,
+            (v) => wantStock = v,
+          ),
+        ask(
+          'Expiry dates',
+          'Batches with expiry: alerts before goods expire',
+          sw.expiry,
+          (v) => sw = sw.copyWith(expiry: v),
+        ),
+        ask(
+          'Serial / IMEI numbers',
+          'A number for each piece: mobiles, appliances, machines',
+          sw.serials,
+          (v) => sw = sw.copyWith(serials: v),
+        ),
+        ask('Warranty', 'Warranty months on items and bills', sw.warranty, (v) => sw = sw.copyWith(warranty: v)),
+        ask(
+          'Do you want to know your real profit?',
+          'Cost of every item from your purchase bills, margins and price suggestions',
+          wantProfit,
+          (v) => wantProfit = v,
+        ),
         ask(
           'Do you print packing labels?',
-          '${pack.labelRules.licence.isEmpty ? 'Labels' : '${pack.labelRules.licence} labels'} with price, dates and barcode',
+          '${rules.licence.isEmpty ? 'Labels' : '${rules.licence} labels'} with price, dates and barcode',
           wantLabels,
           (v) => wantLabels = v,
         ),
-        ask('Do customers or suppliers pay later (udhaar)?', 'Track who owes you and whom you owe', wantCredit, (v) => wantCredit = v),
+        ask(
+          'Do customers or suppliers pay later (udhaar)?',
+          'Track who owes you and whom you owe',
+          wantCredit,
+          (v) => wantCredit = v,
+        ),
         if (_makes) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: 12),
+          Text('What do you call it?', style: t.textTheme.titleSmall),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final w in Words.values)
+                ChoiceChip(
+                  label: Text(wordSets[w]!.label),
+                  selected: sw.words == w,
+                  onSelected: (_) => setState(() => sw = sw.copyWith(words: w)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Text(
-            'You make products, so stock, ${pack.formulaTerm.toLowerCase()}s and production ${pack.runTerm.toLowerCase()}es are on${wantProfit ? '' : ' (they need costing, so that stays on too)'}.',
+            'You make products, so stock, ${pack.formulaTerm.toLowerCase()}s and production are on'
+            '${wantProfit ? '' : ' (they need costing, so that stays on too)'}. Change any of this later: Settings → Features.',
             style: t.textTheme.bodySmall,
           ),
         ],
@@ -482,7 +517,8 @@ class _SetupWizardState extends State<SetupWizard> {
       Text('Your Rieki is ready', style: Theme.of(context).textTheme.titleSmall),
       const SizedBox(height: 4),
       Text(
-        '${[for (final m in Module.values) if (_modules.contains(m)) moduleInfo[m]!.name].join(' · ')}\n'
+        '${[for (final m in Module.values)
+          if (_modules.contains(m)) moduleInfo[m]!.name].join(' · ')}\n'
         'Add more any time: Settings → Features.',
       ),
       const SizedBox(height: 16),
@@ -495,7 +531,7 @@ class _SetupWizardState extends State<SetupWizard> {
         credit: _modules.contains(Module.credit),
       ),
       const SizedBox(height: 16),
-      if (pack.id == 'food') ...[
+      if (_offerSample) ...[
         _choice(
           false,
           sample,

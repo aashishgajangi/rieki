@@ -255,3 +255,13 @@ ItemType itemTypeOf({
   }
   return c == StockClass.semiFinished ? ItemType.semiFinished : ItemType.made;
 }
+
+/// The old industry id saved next to the switches, for devices still on an
+/// older Rieki (they read only `packId`): the closest one, so their screens
+/// stay sensible until they update.
+String legacyPackId(BusinessType type, BusinessSwitches s) {
+  final makes = type != BusinessType.reseller;
+  if (s.sellsFood) return makes ? 'food' : 'retail';
+  if (makes) return s.serials || s.words == Words.bom ? 'electronics' : 'food';
+  return 'shop';
+}

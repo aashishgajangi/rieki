@@ -85,13 +85,13 @@ void main() {
     await t.enterText(find.byType(TextField).first, 'Feature Sweets');
     await settle(t);
     await tapText(t, 'Continue');
-    expect(find.text('Electronics assembly'), findsNothing); // food first
+    expect(find.text('Electronics assembly'), findsNothing); // no industry list (docs/04)
+    await tapText(t, 'I sell food');
     await tapText(t, 'Pure veg');
     await tapText(t, 'Both');
     await t.enterText(find.widgetWithText(TextField, 'FSSAI licence / registration no.'), '11521999000123');
     await settle(t);
-    await tapText(t, 'Continue');
-    await tapText(t, 'Continue');
+    await tapText(t, 'Continue'); // what applies
     await t.enterText(find.widgetWithText(TextField, 'GSTIN (optional)'), '27AAPFU0939F1ZV'); // sets the state
     await settle(t);
     await tapText(t, 'Continue');

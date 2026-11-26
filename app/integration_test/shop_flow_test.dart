@@ -124,13 +124,12 @@ void main() {
     // 1. Setup as a shop: no food questions anywhere.
     await t.enterText(find.byType(TextField).first, 'Shree Traders');
     await settle(t);
-    await tapText(t, 'I resell products');
+    await tapText(t, 'I buy and sell goods');
     await tapText(t, 'Continue');
-    expect(find.text('Shop / trading (any goods)'), findsOneWidget);
+    expect(find.text('I sell food'), findsOneWidget); // a switch, off by default
     expect(find.text('Your food is…'), findsNothing);
     expect(find.textContaining('FSSAI licence'), findsNothing);
-    await tapText(t, 'Continue'); // industry: not blocked
-    await tapText(t, 'Continue'); // what you need
+    await tapText(t, 'Continue'); // what applies: not blocked
     await t.enterText(find.widgetWithText(TextField, 'GSTIN (optional)'), '27AAPFU0939F1ZV');
     await settle(t);
     await tapText(t, 'Continue'); // GST

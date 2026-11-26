@@ -113,9 +113,9 @@ void main() {
     await t.enterText(find.byType(TextField).first, 'E2E Bakery');
     await settle(t);
     await tapText(t, 'Continue');
+    await tapText(t, 'I sell food');
     await tapText(t, 'Pure veg'); // food: veg / non-veg is asked
-    await tapText(t, 'Continue'); // industry
-    await tapText(t, 'Continue'); // what you need
+    await tapText(t, 'Continue'); // what applies
     await t.enterText(find.widgetWithText(TextField, 'GSTIN (optional)'), '27AAPFU0939F1ZV'); // sets the state
     await settle(t);
     await tapText(t, 'Continue'); // GST

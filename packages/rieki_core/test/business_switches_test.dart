@@ -131,4 +131,23 @@ void main() {
       expect(of(ItemKind.purchased, stock: false), ItemType.service);
     });
   });
+
+  test('closest old industry for devices on an older Rieki', () {
+    const food = BusinessSwitches(sellsFood: true);
+    expect(legacyPackId(BusinessType.manufacturer, food), 'food');
+    expect(legacyPackId(BusinessType.hybrid, food), 'food');
+    expect(legacyPackId(BusinessType.reseller, food), 'retail');
+    expect(legacyPackId(BusinessType.reseller, const BusinessSwitches()), 'shop');
+    expect(legacyPackId(BusinessType.manufacturer, const BusinessSwitches(serials: true)), 'electronics');
+    expect(legacyPackId(BusinessType.manufacturer, const BusinessSwitches(words: Words.bom)), 'electronics');
+    // Every old industry round-trips.
+    for (final (id, t) in [
+      ('food', BusinessType.manufacturer),
+      ('retail', BusinessType.reseller),
+      ('shop', BusinessType.reseller),
+      ('electronics', BusinessType.manufacturer),
+    ]) {
+      expect(legacyPackId(t, switchesFromPack(id)), id);
+    }
+  });
 }

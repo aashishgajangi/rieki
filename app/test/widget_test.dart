@@ -139,6 +139,63 @@ void main() {
     });
   });
 
+  testWidgets('first launch, a mobile shop: no industry, no food, serial numbers and warranty', (tester) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final db = memoryDb();
+    final store = RiekiStore(db);
+    Future<void> settleDb([int ms = 100]) async {
+      await tester.runAsync(() => Future<void>.delayed(Duration(milliseconds: ms)));
+      await tester.pump();
+    }
+
+    await tester.pumpWidget(RiekiApp(store: store));
+    await settleDb();
+    await tester.enterText(find.byType(TextField).first, 'Om Mobiles');
+    await tester.tap(find.text('I buy and sell goods'));
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await tester.pump(const Duration(milliseconds: 400));
+    // A seller is asked about stock, and never about recipe words.
+    expect(find.text('Do you keep stock?'), findsOneWidget);
+    expect(find.text('What do you call it?'), findsNothing);
+    await tester.tap(find.text('Serial / IMEI numbers'));
+    await tester.tap(find.text('Warranty'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Continue'));
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.enterText(find.widgetWithText(TextField, 'GSTIN (optional)'), '27AAPFU0939F1ZV');
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Your Rieki is ready'), findsOneWidget);
+    expect(find.text('Explore with a sample bakery first'), findsNothing);
+    await tester.ensureVisible(find.text('Start using Rieki'));
+    await tester.pump();
+    await tester.tap(find.text('Start using Rieki'));
+    for (var i = 0; i < 10; i++) {
+      await settleDb(50);
+    }
+    final b = store.business!;
+    expect(b.type, BusinessType.reseller);
+    expect(b.switches, 'serials,warranty,words=recipe');
+    expect(b.packId, 'shop');
+    expect(store.pack.foodLabels, isFalse);
+    expect(store.pack.labelRules.licence, '');
+    expect(store.pack.serials, isTrue);
+    expect(store.pack.production, isFalse);
+    expect(store.uses(Module.making), isFalse);
+    expect(store.items, isEmpty);
+
+    await tester.pumpWidget(const SizedBox());
+    store.dispose();
+    await tester.pump(Duration.zero);
+  });
+
   testWidgets('first launch: wizard → sample bakery → golden numbers on screen', (tester) async {
     tester.view.physicalSize = const Size(1440, 1000);
     tester.view.devicePixelRatio = 1;
@@ -159,15 +216,19 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Continue'));
     await tester.pump(const Duration(milliseconds: 400));
+    // What applies (no industry list, docs/04): plain switches.
+    expect(find.text('Which industry fits best?'), findsNothing);
+    expect(find.text('Do you want to know your real profit?'), findsOneWidget);
+    expect(find.text('Do you print packing labels?'), findsOneWidget);
+    expect(find.text('Pure veg'), findsNothing);
+    await tester.tap(find.text('I sell food'));
+    await tester.pump();
     // Food: must say veg / non-veg before going on.
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue')).onPressed, isNull);
     await tester.tap(find.text('Pure veg'));
     await tester.pump();
-    await tester.tap(find.text('Continue'));
-    await tester.pump(const Duration(milliseconds: 400));
-    // What you need: plain questions, all yes by default.
-    expect(find.text('Do you want to know your real profit?'), findsOneWidget);
-    expect(find.text('Do you print packing labels?'), findsOneWidget);
+    await tester.ensureVisible(find.text('Continue'));
+    await tester.pump();
     await tester.tap(find.text('Continue'));
     await tester.pump(const Duration(milliseconds: 400));
     // GST: the state is asked, never assumed; a GSTIN fills it in.
@@ -198,6 +259,9 @@ void main() {
     expect(find.text('Namaste, Sai Bakers'), findsOneWidget);
     expect(store.business!.diet, Diet.veg);
     expect(store.business!.modules, 'billing,stock,making,costing,labels,credit');
+    expect(store.business!.switches, 'food,expiry,words=recipe');
+    expect(store.business!.packId, 'food'); // for devices still on an older Rieki
+    expect(store.pack.inputTerm, 'ingredients');
 
     await tester.tap(find.descendant(of: find.byType(NavigationRail), matching: find.text('Recipes')));
     await tester.pump(const Duration(milliseconds: 400));

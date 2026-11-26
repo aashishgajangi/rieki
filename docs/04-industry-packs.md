@@ -8,7 +8,10 @@ Rule 5 still holds: no `if (industry == …)` anywhere.
 
 Status: release 1.2 — core done (`business_switches.dart`, tests prove every
 old pack gives the same behaviour); schema v29 `businesses.switches` done
-(null = from the old industry; 1.1.3–1.1.5 books tested). Screens next.
+(null = from the old industry; 1.1.3–1.1.5 books tested); setup screen done
+(4 steps: business + how you work → what applies → GST → start; saves the
+switches and the closest old `packId` for devices on an older Rieki).
+Item form and Settings → Features next.
 
 ## 1. Modules (unchanged, `rieki_core/lib/src/modules.dart`)
 Billing (always offered) · Stock · Making · Costing · Labels · Credit.
