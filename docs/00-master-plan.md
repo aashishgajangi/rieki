@@ -264,7 +264,10 @@ below keep the detail; this list is the order.
   **Update the main device first.**
 
 **1.4 — Foundation (Phase 4 step 1, no cloud)**
-- Permanent ids, per-entry confirmation, protocol version, send changes only.
+- Design: **docs/08-foundation.md** (owner to check): permanent `uid` on
+  every synced record (schema v32), entries name records by uid (protocol 3),
+  per-entry confirmation (fault 4), "Made on" device on documents. Sending
+  only changes moves to 2.0 (cloud).
 - Migration test fixture for the schema change. Needed by 1.5, 1.6 and cloud.
 
 **1.5 — Team: staff logins and rights (offline, Pro only)**

@@ -11,6 +11,7 @@ Read `docs/` before changing anything non-trivial:
 - `docs/03-costing-rules.md` — exact maths and rounding (source of truth)
 - `docs/04-industry-packs.md` — how industries are configured
 - `docs/05-roadmap.md` — history of finished milestones
+- `docs/08-foundation.md` — permanent ids and entry confirmation (1.4)
 
 ## Non-negotiable rules
 
