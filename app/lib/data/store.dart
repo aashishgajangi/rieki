@@ -206,7 +206,12 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
 
   List<ChannelRow> get activeChannels => channels.where((c) => c.active).toList();
 
-  IndustryPack get pack => packById(business?.packId ?? 'food');
+  /// Business switches and words (docs/04); old books: from their industry.
+  BusinessSwitches get switches => business == null ? switchesFromPack('food') : switchesOf(business!);
+
+  /// Words, defaults and rules the screens use, from how the business works
+  /// and its switches (no industry list).
+  IndustryPack get pack => business == null ? packById('food') : profileOf(business!);
 
   /// Modules this business uses (master plan §4.3).
   Set<Module> get modules => modulesFromText(business?.modules) ?? defaultModules(pack);
@@ -538,3 +543,9 @@ class AppScope extends InheritedNotifier<RiekiStore> {
 
   static RiekiStore read(BuildContext context) => context.getInheritedWidgetOfExactType<AppScope>()!.notifier!;
 }
+
+/// A business's switches: saved ones, else worked out from its old industry.
+BusinessSwitches switchesOf(BusinessRow b) => BusinessSwitches.fromText(b.switches) ?? switchesFromPack(b.packId);
+
+/// What screens and printouts use for this business (docs/04).
+IndustryPack profileOf(BusinessRow b) => businessProfile(b.type, switchesOf(b));

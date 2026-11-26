@@ -14,6 +14,7 @@ import 'package:rieki_core/rieki_core.dart';
 const fixtures = {
   'book-v23-r1.1.3.sqlite': 23,
   'book-v26-r1.1.4.sqlite': 26,
+  'book-v28-r1.1.5.sqlite': 28, // 1.1.5 code upgrading the 1.1.4 book
 };
 
 Future<Map<String, Set<String>>> shape(AppDatabase db) async {
@@ -63,6 +64,15 @@ void main() {
       expect(store.inventory.onHand('${ladoo.id}'), di(93));
       expect(store.sales.single.total, isNot(zero));
       expect(store.business!.name, 'Fixture Sweets');
+
+      // Business switches (v29, docs/04): nothing saved, worked out from the
+      // old industry — a food maker keeps food rules, recipes and batches.
+      expect(store.business!.switches, isNull);
+      expect(store.switches, switchesFromPack('food'));
+      expect(store.pack.foodLabels, isTrue);
+      expect(store.pack.formulaTerm, 'Recipe');
+      expect(store.pack.production, isTrue);
+      expect(store.modules, defaultModules(foodPack));
 
       // And it still works: one more bill.
       store.dispose();

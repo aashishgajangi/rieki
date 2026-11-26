@@ -7,7 +7,8 @@ only in marketing (website pages per trade for search), never in the app.
 Rule 5 still holds: no `if (industry == …)` anywhere.
 
 Status: release 1.2 — core done (`business_switches.dart`, tests prove every
-old pack gives the same behaviour); app screens next.
+old pack gives the same behaviour); schema v29 `businesses.switches` done
+(null = from the old industry; 1.1.3–1.1.5 books tested). Screens next.
 
 ## 1. Modules (unchanged, `rieki_core/lib/src/modules.dart`)
 Billing (always offered) · Stock · Making · Costing · Labels · Credit.

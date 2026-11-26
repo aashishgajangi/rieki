@@ -61,8 +61,8 @@ Future<Uint8List> buildReceiptPdf(RiekiStore store, int saleId, BillPaper paper,
           if (b.address.isNotEmpty) center(b.address),
           if (b.phone.isNotEmpty) center('Ph ${b.phone}'),
           if (b.gstin != null) center('GSTIN ${b.gstin}'),
-          if (b.fssaiNo.isNotEmpty && packById(b.packId).labelRules.licence.isNotEmpty)
-            center('${packById(b.packId).labelRules.licence} ${b.fssaiNo}'),
+          if (b.fssaiNo.isNotEmpty && profileOf(b).labelRules.licence.isNotEmpty)
+            center('${profileOf(b).labelRules.licence} ${b.fssaiNo}'),
           pw.SizedBox(height: 4),
           center(taxFree ? 'BILL OF SUPPLY' : 'TAX INVOICE', bold: true),
           if (s.cancelled) center('CANCELLED', bold: true, size: fs + 2),

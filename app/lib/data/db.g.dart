@@ -2794,6 +2794,17 @@ class $BusinessesTable extends Businesses
     ),
     defaultValue: const Constant(true),
   );
+  static const VerificationMeta _switchesMeta = const VerificationMeta(
+    'switches',
+  );
+  @override
+  late final GeneratedColumn<String> switches = GeneratedColumn<String>(
+    'switches',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2816,6 +2827,7 @@ class $BusinessesTable extends Businesses
     soldAs,
     modules,
     pricesInclGst,
+    switches,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2937,6 +2949,12 @@ class $BusinessesTable extends Businesses
         ),
       );
     }
+    if (data.containsKey('switches')) {
+      context.handle(
+        _switchesMeta,
+        switches.isAcceptableOrUnknown(data['switches']!, _switchesMeta),
+      );
+    }
     return context;
   }
 
@@ -3034,6 +3052,10 @@ class $BusinessesTable extends Businesses
         DriftSqlType.bool,
         data['${effectivePrefix}prices_incl_gst'],
       )!,
+      switches: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}switches'],
+      ),
     );
   }
 
@@ -3095,9 +3117,14 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
   /// everything they had.
   final String? modules;
 
-  /// Selling prices are typed including GST (schema v27, docs R26a). They
+  /// Selling prices are typed including GST (schema v28, docs R26a). They
   /// are still stored before GST; only typing and showing change.
   final bool pricesInclGst;
+
+  /// Business switches + chosen words, "food,expiry,words=recipe" (schema
+  /// v29, docs/04). Null = never saved: worked out once from [packId], so
+  /// older books keep exactly what they had.
+  final String? switches;
   const BusinessRow({
     required this.id,
     required this.name,
@@ -3119,6 +3146,7 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     required this.soldAs,
     this.modules,
     required this.pricesInclGst,
+    this.switches,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3163,6 +3191,9 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
       map['modules'] = Variable<String>(modules);
     }
     map['prices_incl_gst'] = Variable<bool>(pricesInclGst);
+    if (!nullToAbsent || switches != null) {
+      map['switches'] = Variable<String>(switches);
+    }
     return map;
   }
 
@@ -3192,6 +3223,9 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
           ? const Value.absent()
           : Value(modules),
       pricesInclGst: Value(pricesInclGst),
+      switches: switches == null && nullToAbsent
+          ? const Value.absent()
+          : Value(switches),
     );
   }
 
@@ -3229,6 +3263,7 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
       ),
       modules: serializer.fromJson<String?>(json['modules']),
       pricesInclGst: serializer.fromJson<bool>(json['pricesInclGst']),
+      switches: serializer.fromJson<String?>(json['switches']),
     );
   }
   @override
@@ -3263,6 +3298,7 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
       ),
       'modules': serializer.toJson<String?>(modules),
       'pricesInclGst': serializer.toJson<bool>(pricesInclGst),
+      'switches': serializer.toJson<String?>(switches),
     };
   }
 
@@ -3287,6 +3323,7 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     SoldAs? soldAs,
     Value<String?> modules = const Value.absent(),
     bool? pricesInclGst,
+    Value<String?> switches = const Value.absent(),
   }) => BusinessRow(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -3308,6 +3345,7 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     soldAs: soldAs ?? this.soldAs,
     modules: modules.present ? modules.value : this.modules,
     pricesInclGst: pricesInclGst ?? this.pricesInclGst,
+    switches: switches.present ? switches.value : this.switches,
   );
   BusinessRow copyWithCompanion(BusinessesCompanion data) {
     return BusinessRow(
@@ -3337,6 +3375,7 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
       pricesInclGst: data.pricesInclGst.present
           ? data.pricesInclGst.value
           : this.pricesInclGst,
+      switches: data.switches.present ? data.switches.value : this.switches,
     );
   }
 
@@ -3362,13 +3401,14 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
           ..write('fssaiNo: $fssaiNo, ')
           ..write('soldAs: $soldAs, ')
           ..write('modules: $modules, ')
-          ..write('pricesInclGst: $pricesInclGst')
+          ..write('pricesInclGst: $pricesInclGst, ')
+          ..write('switches: $switches')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     name,
     type,
@@ -3389,7 +3429,8 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     soldAs,
     modules,
     pricesInclGst,
-  );
+    switches,
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3413,7 +3454,8 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
           other.fssaiNo == this.fssaiNo &&
           other.soldAs == this.soldAs &&
           other.modules == this.modules &&
-          other.pricesInclGst == this.pricesInclGst);
+          other.pricesInclGst == this.pricesInclGst &&
+          other.switches == this.switches);
 }
 
 class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
@@ -3437,6 +3479,7 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
   final Value<SoldAs> soldAs;
   final Value<String?> modules;
   final Value<bool> pricesInclGst;
+  final Value<String?> switches;
   const BusinessesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -3458,6 +3501,7 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     this.soldAs = const Value.absent(),
     this.modules = const Value.absent(),
     this.pricesInclGst = const Value.absent(),
+    this.switches = const Value.absent(),
   });
   BusinessesCompanion.insert({
     this.id = const Value.absent(),
@@ -3480,6 +3524,7 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     this.soldAs = const Value.absent(),
     this.modules = const Value.absent(),
     this.pricesInclGst = const Value.absent(),
+    this.switches = const Value.absent(),
   }) : name = Value(name),
        type = Value(type),
        gstScheme = Value(gstScheme),
@@ -3506,6 +3551,7 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     Expression<String>? soldAs,
     Expression<String>? modules,
     Expression<bool>? pricesInclGst,
+    Expression<String>? switches,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3528,6 +3574,7 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
       if (soldAs != null) 'sold_as': soldAs,
       if (modules != null) 'modules': modules,
       if (pricesInclGst != null) 'prices_incl_gst': pricesInclGst,
+      if (switches != null) 'switches': switches,
     });
   }
 
@@ -3552,6 +3599,7 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     Value<SoldAs>? soldAs,
     Value<String?>? modules,
     Value<bool>? pricesInclGst,
+    Value<String?>? switches,
   }) {
     return BusinessesCompanion(
       id: id ?? this.id,
@@ -3574,6 +3622,7 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
       soldAs: soldAs ?? this.soldAs,
       modules: modules ?? this.modules,
       pricesInclGst: pricesInclGst ?? this.pricesInclGst,
+      switches: switches ?? this.switches,
     );
   }
 
@@ -3648,6 +3697,9 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     if (pricesInclGst.present) {
       map['prices_incl_gst'] = Variable<bool>(pricesInclGst.value);
     }
+    if (switches.present) {
+      map['switches'] = Variable<String>(switches.value);
+    }
     return map;
   }
 
@@ -3673,7 +3725,8 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
           ..write('fssaiNo: $fssaiNo, ')
           ..write('soldAs: $soldAs, ')
           ..write('modules: $modules, ')
-          ..write('pricesInclGst: $pricesInclGst')
+          ..write('pricesInclGst: $pricesInclGst, ')
+          ..write('switches: $switches')
           ..write(')'))
         .toString();
   }
@@ -22361,6 +22414,7 @@ typedef $$BusinessesTableCreateCompanionBuilder = BusinessesCompanion Function({
   Value<SoldAs> soldAs,
   Value<String?> modules,
   Value<bool> pricesInclGst,
+  Value<String?> switches,
 });
 typedef $$BusinessesTableUpdateCompanionBuilder = BusinessesCompanion Function({
   Value<int> id,
@@ -22383,6 +22437,7 @@ typedef $$BusinessesTableUpdateCompanionBuilder = BusinessesCompanion Function({
   Value<SoldAs> soldAs,
   Value<String?> modules,
   Value<bool> pricesInclGst,
+  Value<String?> switches,
 });
 
 class $$BusinessesTableFilterComposer
@@ -22497,6 +22552,11 @@ class $$BusinessesTableFilterComposer
     column: $table.pricesInclGst,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<String> get switches => $composableBuilder(
+    column: $table.switches,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$BusinessesTableOrderingComposer
@@ -22607,6 +22667,11 @@ class $$BusinessesTableOrderingComposer
     column: $table.pricesInclGst,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get switches => $composableBuilder(
+    column: $table.switches,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$BusinessesTableAnnotationComposer
@@ -22683,6 +22748,9 @@ class $$BusinessesTableAnnotationComposer
     column: $table.pricesInclGst,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get switches =>
+      $composableBuilder(column: $table.switches, builder: (column) => column);
 }
 
 class $$BusinessesTableTableManager
@@ -22736,6 +22804,7 @@ class $$BusinessesTableTableManager
                 Value<SoldAs> soldAs = const Value.absent(),
                 Value<String?> modules = const Value.absent(),
                 Value<bool> pricesInclGst = const Value.absent(),
+                Value<String?> switches = const Value.absent(),
               }) => BusinessesCompanion(
                 id: id,
                 name: name,
@@ -22757,6 +22826,7 @@ class $$BusinessesTableTableManager
                 soldAs: soldAs,
                 modules: modules,
                 pricesInclGst: pricesInclGst,
+                switches: switches,
               ),
           createCompanionCallback:
               ({
@@ -22780,6 +22850,7 @@ class $$BusinessesTableTableManager
                 Value<SoldAs> soldAs = const Value.absent(),
                 Value<String?> modules = const Value.absent(),
                 Value<bool> pricesInclGst = const Value.absent(),
+                Value<String?> switches = const Value.absent(),
               }) => BusinessesCompanion.insert(
                 id: id,
                 name: name,
@@ -22801,6 +22872,7 @@ class $$BusinessesTableTableManager
                 soldAs: soldAs,
                 modules: modules,
                 pricesInclGst: pricesInclGst,
+                switches: switches,
               ),
           withReferenceMapper: (p0) => p0
               .map(

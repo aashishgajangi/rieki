@@ -66,6 +66,11 @@ class Businesses extends Table {
   /// are still stored before GST; only typing and showing change.
   BoolColumn get pricesInclGst => boolean().withDefault(const Constant(true))();
 
+  /// Business switches + chosen words, "food,expiry,words=recipe" (schema
+  /// v29, docs/04). Null = never saved: worked out once from [packId], so
+  /// older books keep exactly what they had.
+  TextColumn get switches => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -821,7 +826,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 28;
+  int get schemaVersion => 29;
 
   /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
   /// add a column only if it is not there yet.
@@ -849,6 +854,9 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
+      }
+      if (from < 29) {
+        await _addColumnIfMissing(m, businesses, businesses.switches);
       }
       if (from < 28) {
         await _addColumnIfMissing(m, businesses, businesses.pricesInclGst);

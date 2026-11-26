@@ -77,8 +77,8 @@ Future<Uint8List> buildInvoicePdf(RiekiStore store, int saleId, {pw.ThemeData? t
                       style: const pw.TextStyle(fontSize: 10),
                     ),
                   if (b.gstin != null) pw.Text('GSTIN ${b.gstin}', style: const pw.TextStyle(fontSize: 10)),
-                  if (b.fssaiNo.isNotEmpty && packById(b.packId).labelRules.licence.isNotEmpty)
-                    pw.Text('${packById(b.packId).labelRules.licence} Lic. No. ${b.fssaiNo}', style: const pw.TextStyle(fontSize: 10)),
+                  if (b.fssaiNo.isNotEmpty && profileOf(b).labelRules.licence.isNotEmpty)
+                    pw.Text('${profileOf(b).labelRules.licence} Lic. No. ${b.fssaiNo}', style: const pw.TextStyle(fontSize: 10)),
                   pw.Text('State: ${state(b.stateCode)} (${b.stateCode})', style: const pw.TextStyle(fontSize: 10)),
                 ],
               ),
@@ -334,8 +334,8 @@ Future<Uint8List> buildCreditNotePdf(RiekiStore store, int noteId) async {
                   ),
                   if (b.address.isNotEmpty) pw.Text(b.address, style: const pw.TextStyle(fontSize: 10)),
                   if (b.gstin != null) pw.Text('GSTIN ${b.gstin}', style: const pw.TextStyle(fontSize: 10)),
-                  if (b.fssaiNo.isNotEmpty && packById(b.packId).labelRules.licence.isNotEmpty)
-                    pw.Text('${packById(b.packId).labelRules.licence} Lic. No. ${b.fssaiNo}', style: const pw.TextStyle(fontSize: 10)),
+                  if (b.fssaiNo.isNotEmpty && profileOf(b).labelRules.licence.isNotEmpty)
+                    pw.Text('${profileOf(b).labelRules.licence} Lic. No. ${b.fssaiNo}', style: const pw.TextStyle(fontSize: 10)),
                 ],
               ),
             ),
