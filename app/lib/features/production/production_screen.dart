@@ -747,6 +747,7 @@ class RunDetail extends StatelessWidget {
             runSpacing: 6,
             children: [
               Pill(fmtDate(r.runDate)),
+              if (store.madeOnText(r.madeOn) case final m?) Pill(m, color: t.colorScheme.outline),
               if (lot != null && lot.batchNo.isNotEmpty) Pill('Batch ${lot.batchNo}', color: t.colorScheme.tertiary),
               if (lot?.expiry != null)
                 Pill(expiryText(lot!.expiry!), color: expiryColor(lot.expiry) ?? t.colorScheme.outline),

@@ -414,6 +414,7 @@ class StockService {
             .into(db.purchaseBills)
             .insert(
               PurchaseBillsCompanion.insert(
+            madeOn: Value(store.sync.madeOn()),
                 supplierId: Value(d.supplierId),
                 billNo: Value(d.billNo.trim()),
                 billDate: d.date,
@@ -485,6 +486,7 @@ class StockService {
           .into(db.supplierPayments)
           .insert(
             SupplierPaymentsCompanion.insert(
+            madeOn: Value(store.sync.madeOn()),
               date: d.date,
               supplierId: Value(d.supplierId),
               billId: Value(billId),
@@ -551,7 +553,8 @@ class StockService {
       db.transaction(() async {
         final at = countedAt ?? DateTime.now();
         await db.into(db.stockCounts).insert(
-          StockCountsCompanion.insert(itemId: itemId, countedAt: at.millisecondsSinceEpoch, counted: countedQty, note: Value(note)),
+          StockCountsCompanion.insert(
+            madeOn: Value(store.sync.madeOn()),itemId: itemId, countedAt: at.millisecondsSinceEpoch, counted: countedQty, note: Value(note)),
         );
         final diff = countedAt == null
             ? countedQty - (await _loadInventory()).onHand('$itemId')

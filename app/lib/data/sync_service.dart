@@ -55,6 +55,13 @@ class SyncService {
   /// While a helper's entry is applied: when it really happened there.
   DateTime? _replayAt;
 
+  /// While a helper's entry is applied on the main: that helper's device.
+  String? _replayDevice;
+
+  /// The device an entry is made on (docs/08 D): this one, or the helper
+  /// whose entry the main is taking in.
+  String? madeOn() => _replayDevice ?? store.device?.deviceId;
+
   /// Wall-clock time to stamp on stock movements (ms since epoch): now, or
   /// the helper's time while its entry is being taken in (docs R22a).
   int postedAt() => (_replayAt ?? DateTime.now()).millisecondsSinceEpoch;
@@ -247,6 +254,7 @@ class SyncService {
       }
       try {
         final v0 = store.version;
+        _replayDevice = fromDevice;
         await db.transaction(() async {
           final puts = _puts = {};
           try {
@@ -265,7 +273,9 @@ class SyncService {
         await _settled(v0);
         result.applied++;
         result.taken.addAll([row.uid, ...alsoUids]);
+        _replayDevice = null;
       } catch (e) {
+        _replayDevice = null;
         final msg = _message(e);
         await _log(key, row, data, msg);
         result.problems.add('${_label(row)}: $msg');
@@ -284,6 +294,7 @@ class SyncService {
         final v0 = store.version;
         final ids = <String, Map<int, int>>{};
         final device = r.key.substring(0, r.key.lastIndexOf(':'));
+        _replayDevice = device;
         for (final u in (data['also'] as List?)?.cast<String>() ?? const <String>[]) {
           _merge(ids, await _doneIds('$device:$u'));
         }
@@ -300,6 +311,8 @@ class SyncService {
       } catch (e) {
         await (db.update(db.syncLog)..where((l) => l.key.equals(r.key))).write(SyncLogCompanion(error: Value(_message(e))));
         result.problems.add('${r.kind} ${r.docNo}: ${_message(e)}');
+      } finally {
+        _replayDevice = null;
       }
     }
     return result;

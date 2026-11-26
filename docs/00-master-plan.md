@@ -264,7 +264,11 @@ below keep the detail; this list is the order.
   **Update the main device first.**
 
 **1.4 — Foundation (Phase 4 step 1, no cloud)**
-- Design: **docs/08-foundation.md** (owner to check): permanent `uid` on
+- ✅ Built 2026-11-26 (steps 1–4 of docs/08): permanent `uid` on
+  every synced record (v32), entries carry uids (`_uids`, main resolves and
+  adopts them), per-entry confirmation + helper shows what the main held
+  back, "Made on" on documents. Not installed yet; release with 1.5.
+- Design: **docs/08-foundation.md**: permanent `uid` on
   every synced record (schema v32), entries name records by uid (protocol 3),
   per-entry confirmation (fault 4), "Made on" device on documents. Sending
   only changes moves to 2.0 (cloud).

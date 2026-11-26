@@ -298,6 +298,7 @@ class ProductionService {
         .into(db.productionRuns)
         .insert(
           ProductionRunsCompanion.insert(
+            madeOn: Value(store.sync.madeOn()),
             formulaId: Value(e.formula.id),
             outputItemId: e.formula.outputItemId,
             runDate: e.date,

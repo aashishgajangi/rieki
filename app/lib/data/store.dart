@@ -237,6 +237,14 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
   Map<int, ItemRow>? _itemById;
   ItemRow? item(int id) => (_itemById ??= {for (final i in items) i.id: i})[id];
 
+  /// "Made on Counter PC" for an entry (docs/08 D) — only when the business
+  /// uses more than one device, and only when the device is known.
+  String? madeOnText(String? deviceId) {
+    if (deviceId == null || pairedDevices.length < 2) return null;
+    final d = pairedDevices.where((x) => x.deviceId == deviceId).firstOrNull;
+    return d == null ? null : 'Made on ${d.name}';
+  }
+
   /// An item's own prices per selling unit, before GST (docs R1b).
   Map<String, Rational> unitPricesOf(int itemId) => {
     for (final p in unitPrices.where((p) => p.itemId == itemId)) p.unit: p.price,

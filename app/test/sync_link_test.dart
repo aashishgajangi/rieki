@@ -601,6 +601,14 @@ void main() {
     expect(retried.problems, isEmpty);
     await settle(150);
     expect(phone.store.sales.where((x) => x.invoiceNo == 'INV-A/26-27/0001'), hasLength(1));
+    // Made on (docs/08 D): the helper's bill says the helper, even taken in late;
+    // the main's own bill says the main.
+    final pcId = pc.store.device!.deviceId;
+    final fromPc = phone.store.sales.firstWhere((x) => x.invoiceNo == 'INV-A/26-27/0001');
+    final ownBill = phone.store.sales.firstWhere((x) => x.invoiceNo == 'INV/26-27/0001');
+    expect(fromPc.madeOn, pcId);
+    expect(ownBill.madeOn, phone.store.device!.deviceId);
+    expect(phone.store.madeOnText(fromPc.madeOn), 'Made on PC');
     phone.ctl.server.changed();
     await pc.ctl.syncNow();
     await settle(150);

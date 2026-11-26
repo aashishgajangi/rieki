@@ -71,7 +71,14 @@ main", Devices lists them. A main before 1.4 sends neither: as before.
 - With Wi-Fi this changes nothing visible; it is what makes the cloud and
   "sync by file" safe later.
 
-### D. Made on
+### D. Made on — ✅ built (step 4)
+Built: `made_on` is set on every bill, purchase, payment (both ways),
+return / credit / debit note, batch, stock count and expense: this device,
+or — while the main takes in a helper's entry, also on a later retry — that
+helper. Bill, purchase and batch details show "Made on Counter PC" when the
+business uses more than one device.
+
+(Original plan:) Made on
 - Every bill, purchase, payment, return, batch and count keeps the device
   it was made on (`made_on` = the device id). Bill and entry details show
   "Made on Counter PC". In 1.5 the staff member joins it ("Made by Ravi on

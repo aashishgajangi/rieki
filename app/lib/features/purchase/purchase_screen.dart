@@ -1404,6 +1404,7 @@ class BillDetail extends StatelessWidget {
             children: [
               Pill(fmtDate(b.billDate)),
               if (b.billNo.isNotEmpty) Pill('Bill ${b.billNo}', color: t.colorScheme.tertiary),
+              if (store.madeOnText(b.madeOn) case final m?) Pill(m, color: t.colorScheme.outline),
               if (b.gstBill)
                 Pill(b.interState ? 'IGST' : 'CGST+SGST', color: t.colorScheme.outline)
               else

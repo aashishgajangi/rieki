@@ -154,6 +154,7 @@ class ReturnsService {
         .into(db.creditNotes)
         .insert(
           CreditNotesCompanion.insert(
+            madeOn: Value(store.sync.madeOn()),
             noteNo: no,
             date: d.date,
             saleId: p.sale.id,

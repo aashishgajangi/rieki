@@ -219,6 +219,7 @@ class _ExpenseDialogState extends State<ExpenseDialog> {
                       .into(db.expenses)
                       .insert(
                         ExpensesCompanion.insert(
+                          madeOn: Value(AppScope.read(context).sync.madeOn()),
                           date: date,
                           kind: kind,
                           category: category!,
