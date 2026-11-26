@@ -28,3 +28,4 @@ export 'src/label.dart';
 export 'src/modules.dart';
 export 'src/business_switches.dart';
 export 'src/checks.dart';
+export 'src/team.dart';

@@ -1,7 +1,9 @@
 # 09 — Team: staff logins, rights and who did what (release 1.5)
 
-Status: design, 2026-11-26 — owner to check the roles and rights table
-before code. Needs 1.4 (permanent ids, "made on").
+Status: confirmed by the owner 2026-11-26 — building. Needs 1.4.
+Owner's answers: the 5 roles as below; **discount limit configurable** in
+Settings → Team (starts at 5%); idle lock after 5 minutes (changeable, can
+be off); cashiers do not see cost or profit (tick per person).
 
 Decided by the owner: staff logins are **Rieki Pro only**; Free is the owner
 alone (2026-11-26). Roles proposed: Owner, Manager, Cashier, Store /
