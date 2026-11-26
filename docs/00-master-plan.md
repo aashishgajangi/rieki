@@ -18,7 +18,10 @@ Backup taken before this plan: `~/Softwares/rieki-backups/2026-11-18_v1.1.4/`
 
 ## Status now (updated 2026-11-26 — keep this section current)
 
-**Live:** **1.1.5 (vc 7, schema v28)** — Play production (sent 2026-11-22,
+**Live:** **1.2.0 (vc 8, schema v29)** — sent to Play production 2026-11-26
+(in Google review; `tool/play_release.py` via ~/Google Play/tools/playapi.py),
+Linux 1.2.0 on rieki.app/downloads, website updated, GitHub pushed.
+**Before:** **1.1.5 (vc 7, schema v28)** — Play production (sent 2026-11-22,
 listing text for makers, shops and traders), Linux .deb/.tar.gz on
 rieki.app/downloads, website deployed. **Windows build works** on the owner's
 Windows PC (not published yet). Code on GitHub (see CLAUDE.md).

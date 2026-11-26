@@ -97,6 +97,13 @@ owner's other sites, apps and databases: touch ONLY /var/www/rieki,
 front, self-signed origin cert (Cloudflare mode "Full"). No JS on the site
 (CSP blocks scripts) — keep it that way (privacy promise).
 
+## Play release (API)
+`python3 -I tool/play_release.py --check | --validate | --commit` — bundle,
+release notes, listing texts, screenshots and feature graphic from
+branding/play/, through the shared helper `~/Google Play/tools/playapi.py`
+(guide `PLAY-API-GUIDE.md`; key in ~/AndroidKeys, never printed or copied).
+`--commit` only after the owner's "yes, push it" for that release.
+
 ## Linux release
 `tool/build_linux.sh` → app/build/dist (.deb, .tar.gz, SHA256SUMS; needs glibc 2.34+);
 `tool/publish_linux.sh` uploads to /var/www/rieki/downloads (https://rieki.app/downloads/),
