@@ -1,47 +1,102 @@
-# 04 — Industry packs
+# 04 — Business switches (was: Industry packs)
 
-A pack is **configuration only** (a JSON/Dart data file). It never adds `if
-industry` code. When a pack needs something the core can't do, add a general
-capability to the core and switch it on here.
+**Decided 2026-11-26 (owner):** Rieki has **no industry list**. Any business
+that deals in goods uses the same app; what differs is handled by **modules,
+business switches, item types and units** — all general. Industry names exist
+only in marketing (website pages per trade for search), never in the app.
+Rule 5 still holds: no `if (industry == …)` anywhere.
 
-## What a pack contains
-- Terminology: what the app calls a formula ("Recipe", "BOM", "Formula") and
-  a production run ("Batch", "Job", "Work order").
-- Default units and item categories.
-- Capability switches: expiry, warranty, serial numbers, variants,
-  dimension units, sale-time deduction (restaurant), percentage formulas.
-- Default wastage %, default GST rates per category (user-editable).
-- Starter templates (sample items and formulas).
-- Dashboard/report presets.
+Status: design for release 1.2 — not built yet.
 
-## Packs and rollout
-| # | Pack | Switches on | New core capability needed |
+## 1. Modules (unchanged, `rieki_core/lib/src/modules.dart`)
+Billing (always offered) · Stock · Making · Costing · Labels · Credit.
+Switching on a module switches on what it needs; switching off only hides.
+
+## 2. Business switches (new)
+Saved per business; all can be changed in **Settings → Features**.
+
+| Switch | What it turns on | Default |
+|---|---|---|
+| How you work: *Buy & sell* / *Make* / *Both* | Make or Both → Making + Costing modules | asked in setup |
+| Keep stock | Stock module | on |
+| I sell food | FSSAI licence on bills and labels, veg / non-veg mark, ingredients, allergens, use-by; food name matching on supplier bills ("kaju" = cashew); packed / loose question | off |
+| Expiry dates | New items get batch + expiry tracking | on with "I sell food", else off |
+| Serial / IMEI numbers | Serial tracking available on items | off |
+| Warranty | Warranty months on items and bills | off |
+| Credit customers (udhaar) | Credit module | asked in setup |
+| Packing labels | Labels module | asked in setup |
+
+"I sell food" is a **compliance switch** (FSSAI), not an industry: a bakery, a
+kirana and a dry-fruit packer all switch it on. It replaces `LabelRules`
+being chosen through a pack (food rules vs basic Legal Metrology rules).
+
+## 3. Words — "What do you call it?" (Settings → Features)
+A fixed list (no free typing, so screens and printouts stay clean):
+
+| Choice | Formula | One run | Goes into it |
 |---|---|---|---|
-| 1 | Food manufacturing | batch, expiry, wastage, recipes | — (defines the core) |
-| 2 | Reseller / retail | batch optional, no production | — |
-| 3 | Restaurant / cloud kitchen | recipes deducted at sale | sale-time consumption |
-| 4 | Cosmetics / soap / candles / ayurveda | batch, expiry | percentage formulas |
-| 5 | Garments | variants, cutting wastage | item variants (size/colour) |
-| 6 | Electronics assembly | serial, warranty, exact BOM | serial tracking, alternate parts |
-| 7 | Furniture / printing | dimension units | area/length costing |
+| **Recipe** (default) | Recipe | Batch | ingredients |
+| Formula | Formula | Batch | materials |
+| Bill of materials | BOM | Work order | components |
+| Design | Design | Production run | materials |
 
-## Quality bar before a pack ships
-1. Owner-verified golden cases for that industry pass.
-2. At least one real business has used it daily for 2 weeks.
-3. Starter templates reviewed by someone from the industry.
+Hint texts (product and run examples) become neutral ("Product A — 1 batch
+makes 40 pieces") or follow the chosen words. No screen hard-codes food words.
 
-## Words on screens
+## 4. Item types — "What is this item?" (item form)
+One question replaces the separate kind + stock class choice. Stock class
+stays as an override under **More options** (docs R22).
 
-Each pack also carries the words its screens use: `formulaTerm` (Recipe / Kit / BOM),
-`runTerm` (Batch / Assembly / Work order), `inputTerm` (ingredients / items /
-components), `productExamples` and `runExample` (hint text in New recipe).
-No screen hard-codes food words.
+| Item type | kind | Stock class | Stock |
+|---|---|---|---|
+| Goods I buy and sell | purchased | traded | tracked |
+| Raw material | purchased | raw material | tracked |
+| Packing material | purchased | packing | tracked |
+| Product I make | manufactured | finished | tracked |
+| Semi-finished | manufactured | semi-finished | tracked |
+| Service / no stock | purchased | — | not tracked (R11a) |
 
-## Shop / trading (any goods) — pack `shop` (2026-11-19)
+Types shown follow the modules: without Making, only *Goods I buy and sell*,
+*Packing material* and *Service / no stock*. "Both" (made and bought) stays
+possible under More options.
 
-The default for "I resell products": buy ready goods, sell with margin. No
-recipes or production, no food questions, the basic packing label, no expiry
-by default, warranty available. Food resellers (grocery, sweets, dry fruits)
-choose **Food & grocery shop** (pack `retail`, unchanged id), which keeps the
-FSSAI number on bills and the veg / non-veg mark. Without the Making module a
-bought item is "Traded goods", never "Raw materials".
+## 5. Units (unchanged engine, `units.dart`)
+General dimensions: weight (mg, g, kg, quintal, tonne), volume (ml, l), count
+(pcs, dozen), length (mm, cm, m, inch, ft), area (sq m, sq ft), and per-item
+pack units (box = 12 pcs, bag = 50 kg). Each item has one base (stock) unit;
+the unit list in the item form shows the common ones first (pcs, kg, g, l,
+ml, m, box) — no per-industry list. Second selling unit with its own price:
+release 1.3.
+
+## 6. Setup (one screen, replaces "What do you do?" + "Which industry?")
+1. Business name.
+2. How do you work? Buy & sell goods · Make products · Both.
+3. Tick what applies: keep stock · I sell food · expiry dates · serial / IMEI ·
+   warranty · credit customers · packing labels.
+   (With "I sell food": veg / non-veg / both, packed / loose / both, FSSAI no.)
+4. GST details (unchanged).
+5. "Your Rieki is ready" + How you will use Rieki (unchanged).
+
+## 7. Old books (migration, schema v29)
+`businesses.packId` stays (never deleted). On first open the saved pack is
+turned **once** into switches; nothing else in the book changes:
+
+| Old pack | Switches |
+|---|---|
+| food | I sell food, expiry, words = Recipe |
+| retail (Food & grocery shop) | I sell food, expiry, words = Recipe |
+| shop | warranty, words = Recipe |
+| electronics | serial, warranty, words = Bill of materials |
+
+Modules already saved stay as they are (null = defaults from the switches).
+A migration test with a book from each pack proves it.
+
+## 8. Later general capabilities (switch on, never per industry)
+Item variants (size / colour) · percentage formulas · sale-time consumption
+(recipes taken at sale) · area / length costing · alternate parts.
+Each is a general switch when built.
+
+## Quality bar for a new capability
+1. Owner-verified golden cases pass.
+2. One real business uses it daily for 2 weeks.
+3. Someone from a trade that needs it has reviewed the screens.

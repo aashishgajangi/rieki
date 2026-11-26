@@ -33,8 +33,9 @@ Team test APK: `~/Documents/Rieki-1.1.4-test-2a0bcd8.apk` (universal, 146 MB;
 an arm64-only APK ≈ 55 MB was offered, not built).
 
 **Pending:** follow the release roadmap in **§5 "Release roadmap from
-2026-11-26"** (1.2 → 1.3 → …). Next step: release 1.2 (shop polish, Windows
-download, website "Android first").
+2026-11-26"** (1.2 → 1.3 → …). Next step: release 1.2 — start with business
+switches (docs/04 design, owner to check), then shop polish, Windows
+download, website "Android first".
 Decided 2026-11-26: staff logins Pro only; charts later (1.7). Still open:
 the exact role list (proposed in 1.5).
 Deferred by owner: desktop photo / scanned-PDF bill reading (2026-11-26:
@@ -85,6 +86,7 @@ Do **not** advertise accuracy until Phase 0 passes.
 | 2026-11-26 | **Price stays Pro ₹1,999/yr (₹249/mo), 14-day trial** for now. The 2026-11-18 Pro ₹3,499 / Business ₹6,999 plan is on hold until there are paying businesses. Ask the accountant whether ₹1,999 is GST-inclusive. |
 | 2026-11-26 | **Cloud starts on the shared VPS** (147.93.154.254: 4 vCPU, 7.8 GB, load ~0.1; disk 80% used — clean up first, with owner OK per item) with limits: own Postgres database + user, own API service with a memory cap, only Rieki's folder/nginx file, backups off the server. **Move to its own VPS** (2 vCPU / 4 GB / 80 GB, India region, e.g. DigitalOcean Bangalore) before real customer books go to the cloud, at ~200 businesses, or when RAM/disk passes 85%. Replaces "separate VPS from day one" (2026-11-18). |
 | 2026-11-26 | Staff logins / roles / delivery person are **Pro only** (Free = owner alone). Charts and dashboard move after Team and Delivery (1.7). |
+| 2026-11-26 | **No industry list in the app.** Wide audience (any business that deals in goods, GST or Bill of Supply), like myBillBook; costing stays free (our edge). Setup asks how you work (buy & sell / make / both) + switches (stock, I sell food = FSSAI rules, expiry, serial/IMEI, warranty, credit, labels); items get one "What is this item?" type; words picked from a list (Recipe / Formula / BOM / Design). Industry names only on the website. Design: docs/04. |
 | still open | Rule 8 wording for cloud; who keeps master stock in cloud (recommended: main device); owner login (recommended: mobile OTP + QR for devices); test data only in cloud until encryption (recommended); e-way bill / IRN portal links (recommended: not now — prepare data, record numbers). |
 
 ## 3. Who we sell to (in order, each with a gate)
@@ -211,7 +213,11 @@ owner's "yes, push it" → Linux/Windows packages → website update on the VPS
 below keep the detail; this list is the order.
 
 **1.2 — Shops and Windows** ⏳ next
-- Items list for shops "Buy ₹6 · Sell ₹10"; "Stock class" under More options.
+- **Business switches instead of industries** (docs/04): core switches +
+  item types + word choice (tests) → schema v29 + migration test (a book
+  from each old pack) → one-screen setup → item form "What is this item?"
+  (stock class under More options) → Settings → Features switches + words.
+- Items list for shops "Buy ₹6 · Sell ₹10".
 - Sync edge cases (§6): edits during a hand-over; false "changed while syncing".
 - Besan Ladoo repair on the desktop book (owner's yes, app closed, backup first).
 - Website: "Android first" (phone is the main app, PC is the companion via
