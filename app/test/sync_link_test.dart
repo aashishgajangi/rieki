@@ -466,6 +466,19 @@ void main() {
     await settle();
     expect(pc.store.pairedDevices.firstWhere((x) => x.deviceId == pcId).name, 'Counter PC 2');
 
+    // 5. A second selling unit with its own price, set on a helper, reaches
+    //    the main (docs R1b): a box of 10 covers for ₹140.
+    await pc.db.saveItem(
+      ItemsCompanion(id: Value(cover), name: const Value('Cover')),
+      [ItemConversionsCompanion.insert(itemId: 0, fromQty: one, fromUnit: 'box', toQty: di(10), toUnit: 'pcs')],
+      prices: [ItemUnitPricesCompanion.insert(itemId: 0, unit: 'box', price: di(140))],
+    );
+    await settle();
+    await pc.ctl.syncNow();
+    await settle();
+    expect(phone.store.unitPricesOf(cover), {'box': di(140)});
+    expect(phone.store.converter(cover).toStock(one, Units.parse('box')), di(10));
+
     await pc.close();
     await phone.close();
     dir.deleteSync(recursive: true);

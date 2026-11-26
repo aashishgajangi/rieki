@@ -156,6 +156,17 @@ class ItemConversions extends Table {
   TextColumn get toUnit => text()();
 }
 
+/// docs R1b — an item's own price for another selling unit ("1 box ₹130"
+/// for kaju kept in kg), before GST like every price. Schema v30. A unit
+/// without a row here sells at the stock price converted (R1).
+@DataClassName('UnitPriceRow')
+class ItemUnitPrices extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get itemId => integer().references(Items, #id, onDelete: KeyAction.cascade)();
+  TextColumn get unit => text()();
+  TextColumn get price => text().map(_r)();
+}
+
 @DataClassName('SupplierRow')
 class Suppliers extends Table {
   IntColumn get id => integer().autoIncrement()();
@@ -753,6 +764,7 @@ class Counters extends Table {
     Businesses,
     Items,
     ItemConversions,
+    ItemUnitPrices,
     Suppliers,
     Formulas,
     FormulaLines,
@@ -826,7 +838,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 29;
+  int get schemaVersion => 30;
 
   /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
   /// add a column only if it is not there yet.
@@ -854,6 +866,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
+      }
+      if (from < 30) {
+        final has = await customSelect("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'item_unit_prices'").get();
+        if (has.isEmpty) await m.createTable(itemUnitPrices);
       }
       if (from < 29) {
         await _addColumnIfMissing(m, businesses, businesses.switches);
@@ -1026,6 +1042,7 @@ class AppDatabase extends _$AppDatabase {
     'businesses',
     'items',
     'item_conversions',
+    'item_unit_prices',
     'suppliers',
     'customers',
     'formulas',
@@ -1074,12 +1091,15 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Stream<List<ConversionRow>> watchConversions() => select(itemConversions).watch();
+  Stream<List<UnitPriceRow>> watchUnitPrices() => select(itemUnitPrices).watch();
 
   Future<List<ConversionRow>> conversionsFor(int itemId) =>
       (select(itemConversions)..where((c) => c.itemId.equals(itemId))).get();
 
   /// Inserts or updates an item and replaces its conversions atomically.
-  Future<int> saveItem(ItemsCompanion item, List<ItemConversionsCompanion> convs) => transaction(() async {
+  /// [prices]: the item's own prices per selling unit (R1b); null keeps them.
+  Future<int> saveItem(ItemsCompanion item, List<ItemConversionsCompanion> convs, {List<ItemUnitPricesCompanion>? prices}) =>
+      transaction(() async {
     int id;
     if (item.id.present) {
       id = item.id.value;
@@ -1090,6 +1110,12 @@ class AppDatabase extends _$AppDatabase {
     await (delete(itemConversions)..where((c) => c.itemId.equals(id))).go();
     for (final c in convs) {
       await into(itemConversions).insert(c.copyWith(itemId: Value(id)));
+    }
+    if (prices != null) {
+      await (delete(itemUnitPrices)..where((c) => c.itemId.equals(id))).go();
+      for (final p in prices) {
+        await into(itemUnitPrices).insert(p.copyWith(itemId: Value(id)));
+      }
     }
     return id;
   });

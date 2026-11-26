@@ -23,6 +23,14 @@ class _ConvDraft {
   _ConvDraft(this.fromQty, this.fromUnit, this.toQty, this.toUnit);
 }
 
+/// Another selling unit with its own price (docs R1b), as typed.
+class _UnitPriceDraft {
+  String unit;
+  Rational? typed;
+  final Rational? typed0, stored0;
+  _UnitPriceDraft(this.unit, this.typed, {this.typed0, this.stored0});
+}
+
 class ItemEditor extends StatefulWidget {
   final ItemRow? item;
   const ItemEditor({super.key, this.item});
@@ -97,6 +105,121 @@ class _ItemEditorState extends State<ItemEditor> {
   late String allergens = widget.item?.allergens ?? '';
   late final storage = TextEditingController(text: widget.item?.storage ?? '');
   late final ingredientsText = TextEditingController(text: widget.item?.ingredientsText ?? '');
+
+  /// Other selling units with their own price (docs R1b).
+  late final List<_UnitPriceDraft> unitPriceDrafts = [
+    for (final p in store.unitPrices.where((p) => p.itemId == widget.item?.id))
+      () {
+        final shown = inclGst ? priceWithGst(p.price, widget.item!.gstRate) : p.price;
+        return _UnitPriceDraft(p.unit, shown, typed0: shown, stored0: p.price);
+      }(),
+  ];
+
+  /// The item's units as the form stands (stock unit + conversions typed here).
+  UnitConverter _draftConverter() => UnitConverter(Units.parse(stockUnit), [
+    for (final c in convs)
+      if (c.fromUnit.trim().isNotEmpty && c.fromQty > zero && c.toQty > zero)
+        ItemConversion(c.fromQty, Units.parse(c.fromUnit.trim()), c.toQty, Units.parse(c.toUnit)),
+  ]);
+
+  Rational _storedUnitPrice(_UnitPriceDraft d) {
+    final p = d.typed!;
+    if (!inclGst) return p;
+    if (d.stored0 != null && p == d.typed0 && gst == widget.item?.gstRate) return d.stored0!; // untouched
+    return priceBeforeGst(p, gst ?? zero);
+  }
+
+  /// "Add a selling unit": the unit, what 1 of it holds when that is not
+  /// standard (a box, a pack), and its own price.
+  Future<void> _addSellingUnit() async {
+    final unitCtl = TextEditingController();
+    Rational? holds;
+    var holdsUnit = stockUnit;
+    Rational? price;
+    final stock = Units.parse(stockUnit);
+    final sameKind = [
+      for (final u in Units.all)
+        if (u.dimension == stock.dimension && stock.dimension != Dimension.pack) u.code,
+    ];
+    if (!sameKind.contains(stockUnit)) sameKind.insert(0, stockUnit);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) {
+          final u = unitCtl.text.trim();
+          final needs = u.isNotEmpty && u != stockUnit && !_draftConverter().canConvert(Units.parse(u));
+          final ready = u.isNotEmpty && u != stockUnit && price != null && price! > zero && (!needs || (holds != null && holds! > zero));
+          return AlertDialog(
+            title: const Text('Add a selling unit'),
+            content: SizedBox(
+              width: 360,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: unitCtl,
+                    autofocus: true,
+                    decoration: InputDecoration(labelText: 'Unit', hintText: 'box, pack, piece, dozen…', helperText: 'Stock stays in $stockUnit'),
+                    onChanged: (_) => set(() {}),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final s in const ['box', 'pack', 'pcs', 'dozen', 'kg', 'g', 'l', 'ml'])
+                        if (s != stockUnit)
+                          ActionChip(label: Text(s), onPressed: () => set(() => unitCtl.text = s)),
+                    ],
+                  ),
+                  if (needs) ...[
+                    const SizedBox(height: 14),
+                    Text('How much is in 1 $u?', style: Theme.of(c).textTheme.titleSmall),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        DecimalField.optional(value: holds, width: 110, hint: '250', onOptionalChanged: (v) => set(() => holds = v)),
+                        const SizedBox(width: 8),
+                        DropdownButton<String>(
+                          value: holdsUnit,
+                          items: [for (final x in sameKind) DropdownMenuItem(value: x, child: Text(x))],
+                          onChanged: (v) => set(() => holdsUnit = v!),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Price per ${u.isEmpty ? 'unit' : unitWord(u)} (${inclGst ? 'inclusive of GST' : (store.salesSvc.chargesGst ? 'exclusive of GST' : 'no GST')})',
+                        ),
+                      ),
+                      DecimalField.optional(value: price, prefix: '₹', width: 120, onOptionalChanged: (v) => set(() => price = v)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+              FilledButton(onPressed: ready ? () => Navigator.pop(c, true) : null, child: const Text('Add')),
+            ],
+          );
+        },
+      ),
+    );
+    final u = unitCtl.text.trim();
+    unitCtl.dispose();
+    if (ok != true) return;
+    setState(() {
+      if (!_draftConverter().canConvert(Units.parse(u))) convs.add(_ConvDraft(one, u, holds!, holdsUnit));
+      unitPriceDrafts.removeWhere((d) => d.unit.toLowerCase() == u.toLowerCase());
+      unitPriceDrafts.add(_UnitPriceDraft(u, price));
+    });
+  }
 
   /// New bought items: what is on the shelf today (recorded as opening stock).
   Rational? stockNow;
@@ -176,6 +299,12 @@ class _ItemEditorState extends State<ItemEditor> {
     }
     if (name.text.trim().isEmpty) {
       setState(() => error = 'Name is required');
+      return;
+    }
+    final draftConv = _draftConverter();
+    final lost = unitPriceDrafts.where((d) => d.typed != null && !draftConv.canConvert(Units.parse(d.unit.trim()))).map((d) => d.unit);
+    if (lost.isNotEmpty) {
+      setState(() => error = 'Say how much is in 1 ${lost.first} (More options → Add conversion), or remove its price');
       return;
     }
     final dupe = store.activeItems.any(
@@ -363,6 +492,11 @@ class _ItemEditorState extends State<ItemEditor> {
             toUnit: c.toUnit,
           ),
       ],
+      prices: [
+        for (final d in unitPriceDrafts)
+          if (d.typed != null && d.typed! > zero && d.unit.trim().isNotEmpty)
+            ItemUnitPricesCompanion.insert(itemId: 0, unit: d.unit.trim(), price: _storedUnitPrice(d)),
+      ],
     );
   }
 
@@ -534,6 +668,49 @@ class _ItemEditorState extends State<ItemEditor> {
               child: GstSplit(price: priceTyped!, rate: gst!, inclusive: inclGst),
             ),
           ..._profitLine(t),
+          if (_sells && store.uses(Module.billing)) ...[
+            const SizedBox(height: 14),
+            Text('Also sold by', style: t.textTheme.titleSmall),
+            const SizedBox(height: 4),
+            for (final d in unitPriceDrafts)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Builder(
+                        builder: (_) {
+                          final c = _draftConverter();
+                          final u = Units.parse(d.unit);
+                          final holds = c.canConvert(u) ? ' = ${qtyText(c.toStock(one, u))} $stockUnit' : ' (say how much is in it)';
+                          return Text('1 ${d.unit}$holds', style: t.textTheme.bodyMedium);
+                        },
+                      ),
+                    ),
+                    DecimalField.optional(
+                      key: ValueKey('unit-price-${d.unit}'),
+                      value: d.typed,
+                      prefix: '₹',
+                      width: 120,
+                      onOptionalChanged: (v) => setState(() => d.typed = v),
+                    ),
+                    IconButton(
+                      tooltip: 'Remove ${d.unit} price',
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () => setState(() => unitPriceDrafts.remove(d)),
+                    ),
+                  ],
+                ),
+              ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _addSellingUnit,
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Add a selling unit (box, pack, dozen…) with its own price'),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Row(
             children: [

@@ -326,10 +326,12 @@ class _BillingScreenState extends State<BillingScreen> {
     ),
   );
 
-  void _add(RiekiStore store, ItemRow item) {
+  /// Adds one [unit] of [item] (default: its stock unit), or one more to its line.
+  void _add(RiekiStore store, ItemRow item, {String? unit}) {
+    final u = unit ?? item.stockUnit;
     setState(() {
       error = null;
-      final existing = draft.lines.where((l) => l.itemId == item.id && l.unit == item.stockUnit).firstOrNull;
+      final existing = draft.lines.where((l) => l.itemId == item.id && l.unit == u).firstOrNull;
       if (existing != null) {
         existing.qty += one;
         gen++;
@@ -338,11 +340,51 @@ class _BillingScreenState extends State<BillingScreen> {
       draft.lines.add(
         SaleLineDraft()
           ..itemId = item.id
-          ..unit = item.stockUnit
+          ..unit = u
           ..gstRate = item.gstRate
-          ..price = store.salesSvc.defaultPrice(item, item.stockUnit, includeTax: draft.pricesIncludeTax),
+          ..price = store.salesSvc.defaultPrice(item, u, includeTax: draft.pricesIncludeTax),
       );
     });
+  }
+
+  /// Units an item is sold in with a price: its stock unit (when it has a
+  /// price) and each unit with its own price (docs R1b).
+  List<(String, Rational)> _sellingUnits(RiekiStore store, ItemRow item) => [
+    if (item.salePrice != null) (item.stockUnit, store.salesSvc.defaultPrice(item, item.stockUnit, includeTax: draft.pricesIncludeTax)!),
+    for (final u in store.unitPricesOf(item.id).keys)
+      if (u != item.stockUnit) (u, store.salesSvc.defaultPrice(item, u, includeTax: draft.pricesIncludeTax)!),
+  ];
+
+  /// Tap on an item sold in more than one unit: which one?
+  Future<void> _addChoosingUnit(RiekiStore store, ItemRow item) async {
+    final units = _sellingUnits(store, item);
+    if (units.length <= 1) return _add(store, item, unit: units.firstOrNull?.$1);
+    final conv = store.converter(item.id);
+    final u = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(item.name, style: Theme.of(c).textTheme.titleMedium),
+            ),
+            for (final (unit, price) in units)
+              ListTile(
+                leading: const Icon(Icons.add_shopping_cart),
+                title: Text('1 $unit'),
+                subtitle: unit == item.stockUnit ? null : Text('= ${qtyText(conv.toStock(one, Units.parse(unit)))} ${item.stockUnit}'),
+                trailing: Text(inr(price), style: Theme.of(c).textTheme.titleMedium),
+                onTap: () => Navigator.pop(c, unit),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (u != null && mounted) _add(store, item, unit: u);
   }
 
   void _setCustomer(RiekiStore store, int? id) {
@@ -704,8 +746,8 @@ class _BillingScreenState extends State<BillingScreen> {
     // searched.
     final making = store.uses(Module.making);
     final sellable = store.activeItems
-        .where((i) => i.kind != ItemKind.purchased || i.salePrice != null || !making || query.isNotEmpty)
-        .where((i) => i.salePrice != null || query.isNotEmpty || store.stockClassOfItem(i) != StockClass.semiFinished)
+        .where((i) => i.kind != ItemKind.purchased || i.salePrice != null || !making || query.isNotEmpty || store.unitPricesOf(i.id).isNotEmpty)
+        .where((i) => i.salePrice != null || query.isNotEmpty || store.unitPricesOf(i.id).isNotEmpty || store.stockClassOfItem(i) != StockClass.semiFinished)
         .toList()
       ..sort((a, b) => a.name.compareTo(b.name));
     final q = query.toLowerCase();
@@ -787,14 +829,12 @@ class _BillingScreenState extends State<BillingScreen> {
               final i = shown[n];
               final onHand = store.inventory.onHand('${i.id}');
               final inBill = qtyInBill[i.id];
-              final price = i.salePrice == null
-                  ? null
-                  : store.salesSvc.defaultPrice(i, i.stockUnit, includeTax: draft.pricesIncludeTax);
+              final units = _sellingUnits(store, i);
               return ProductTile(
                 key: ValueKey('product-${i.id}'),
                 name: i.name,
-                price: price == null ? 'Set price' : '${inr(price)}/${i.stockUnit}',
-                noPrice: price == null,
+                price: units.isEmpty ? 'Set price' : units.map((x) => '${inr(x.$2)}/${x.$1}').join(' · '),
+                noPrice: units.isEmpty,
                 stock: !store.tracksStock(i.id)
                     ? ''
                     : (onHand <= zero ? 'Out of stock' : '${qtyText(onHand)} ${i.stockUnit} in stock'),
@@ -811,7 +851,7 @@ class _BillingScreenState extends State<BillingScreen> {
                 }),
                 onTap: () async {
                   // No price yet → set it right here instead of sending the user away.
-                  if (i.salePrice == null) {
+                  if (units.isEmpty) {
                     final ok = await showSetPrice(context, store, i);
                     if (ok != true || !mounted) return;
                     await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -819,7 +859,7 @@ class _BillingScreenState extends State<BillingScreen> {
                     if (fresh != null && mounted) _add(store, fresh);
                     return;
                   }
-                  _add(store, i);
+                  await _addChoosingUnit(store, i);
                 },
               );
             },

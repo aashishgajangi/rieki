@@ -110,14 +110,16 @@ class SalesService {
   /// it) converted exactly and kept at 6 decimals — ₹475/kg sells 250 g for
   /// ₹118.75. Rounding a per-gram price to paise first (₹0.48) would charge
   /// ₹120 (bug found 2026-11-26); R9 rounds only the line amount.
-  Rational? defaultPrice(ItemRow item, String unit, {required bool includeTax}) {
-    final p = item.salePrice;
-    if (p == null) return null;
-    final shelf = roundMoney(includeTax && chargesGst ? p * (one + pct(item.gstRate)) : p);
-    if (unit == item.stockUnit) return shelf;
-    final factor = store.converter(item.id).factor(Units.parse(unit), Units.parse(item.stockUnit));
-    return roundTo(shelf * factor, unitCostScale);
-  }
+  /// A unit with its own price ("1 box ₹130", docs R1b) uses that instead.
+  Rational? defaultPrice(ItemRow item, String unit, {required bool includeTax}) => unitSellingPrice(
+    unit: unit,
+    stockUnit: item.stockUnit,
+    stockPrice: item.salePrice,
+    gstRate: item.gstRate,
+    withGst: includeTax && chargesGst,
+    unitPrices: store.unitPricesOf(item.id),
+    perStockUnit: () => store.converter(item.id).factor(Units.parse(unit), Units.parse(item.stockUnit)),
+  );
 
   Inventory _memoryInventory() => Inventory.replay(store.lots.map(toLotInfo), store.movements.map(toMovement));
 

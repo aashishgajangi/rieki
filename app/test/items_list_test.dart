@@ -35,6 +35,10 @@ void main() {
     // Stored before GST; Settings types prices including GST (R26a): ₹118.
     db.saveItem(it('Charger', cost: di(70), price: di(100), gst: di(18)), []);
     db.saveItem(it('Lamination', price: di(20), stock: false), []);
+    // Also sold as a box of 10 at its own price (docs R1b).
+    db.saveItem(it('Marker', cost: di(25), price: di(40)), [
+      ItemConversionsCompanion.insert(itemId: 0, fromQty: one, fromUnit: 'box', toQty: di(10), toUnit: 'pcs'),
+    ], prices: [ItemUnitPricesCompanion.insert(itemId: 0, unit: 'box', price: di(350))]);
     final store = RiekiStore(db);
     for (var i = 0; i < 6; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
@@ -55,6 +59,7 @@ void main() {
     shows('Notebook', ['Buy ₹42.50', 'Set price']);
     shows('Charger', ['Buy ₹70.00', 'Sell ₹118.00']);
     shows('Lamination', ['Service / no stock', 'Sell ₹20.00']);
+    shows('Marker', ['Sell ₹40.00', ' · ₹350.00 per box']);
     expect(find.descendant(of: row('Lamination'), matching: find.text('no cost')), findsNothing);
 
     await tester.pumpWidget(const SizedBox());

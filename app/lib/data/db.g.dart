@@ -5629,6 +5629,305 @@ class ItemConversionsCompanion extends UpdateCompanion<ConversionRow> {
   }
 }
 
+class $ItemUnitPricesTable extends ItemUnitPrices
+    with TableInfo<$ItemUnitPricesTable, UnitPriceRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ItemUnitPricesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _itemIdMeta = const VerificationMeta('itemId');
+  @override
+  late final GeneratedColumn<int> itemId = GeneratedColumn<int>(
+    'item_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES items (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _unitMeta = const VerificationMeta('unit');
+  @override
+  late final GeneratedColumn<String> unit = GeneratedColumn<String>(
+    'unit',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational, String> price =
+      GeneratedColumn<String>(
+        'price',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<Rational>($ItemUnitPricesTable.$converterprice);
+  @override
+  List<GeneratedColumn> get $columns => [id, itemId, unit, price];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'item_unit_prices';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<UnitPriceRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('item_id')) {
+      context.handle(
+        _itemIdMeta,
+        itemId.isAcceptableOrUnknown(data['item_id']!, _itemIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_itemIdMeta);
+    }
+    if (data.containsKey('unit')) {
+      context.handle(
+        _unitMeta,
+        unit.isAcceptableOrUnknown(data['unit']!, _unitMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_unitMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  UnitPriceRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return UnitPriceRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      itemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}item_id'],
+      )!,
+      unit: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit'],
+      )!,
+      price: $ItemUnitPricesTable.$converterprice.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}price'],
+        )!,
+      ),
+    );
+  }
+
+  @override
+  $ItemUnitPricesTable createAlias(String alias) {
+    return $ItemUnitPricesTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Rational, String> $converterprice = _r;
+}
+
+class UnitPriceRow extends DataClass implements Insertable<UnitPriceRow> {
+  final int id;
+  final int itemId;
+  final String unit;
+  final Rational price;
+  const UnitPriceRow({
+    required this.id,
+    required this.itemId,
+    required this.unit,
+    required this.price,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['item_id'] = Variable<int>(itemId);
+    map['unit'] = Variable<String>(unit);
+    {
+      map['price'] = Variable<String>(
+        $ItemUnitPricesTable.$converterprice.toSql(price),
+      );
+    }
+    return map;
+  }
+
+  ItemUnitPricesCompanion toCompanion(bool nullToAbsent) {
+    return ItemUnitPricesCompanion(
+      id: Value(id),
+      itemId: Value(itemId),
+      unit: Value(unit),
+      price: Value(price),
+    );
+  }
+
+  factory UnitPriceRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return UnitPriceRow(
+      id: serializer.fromJson<int>(json['id']),
+      itemId: serializer.fromJson<int>(json['itemId']),
+      unit: serializer.fromJson<String>(json['unit']),
+      price: serializer.fromJson<Rational>(json['price']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'itemId': serializer.toJson<int>(itemId),
+      'unit': serializer.toJson<String>(unit),
+      'price': serializer.toJson<Rational>(price),
+    };
+  }
+
+  UnitPriceRow copyWith({
+    int? id,
+    int? itemId,
+    String? unit,
+    Rational? price,
+  }) => UnitPriceRow(
+    id: id ?? this.id,
+    itemId: itemId ?? this.itemId,
+    unit: unit ?? this.unit,
+    price: price ?? this.price,
+  );
+  UnitPriceRow copyWithCompanion(ItemUnitPricesCompanion data) {
+    return UnitPriceRow(
+      id: data.id.present ? data.id.value : this.id,
+      itemId: data.itemId.present ? data.itemId.value : this.itemId,
+      unit: data.unit.present ? data.unit.value : this.unit,
+      price: data.price.present ? data.price.value : this.price,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UnitPriceRow(')
+          ..write('id: $id, ')
+          ..write('itemId: $itemId, ')
+          ..write('unit: $unit, ')
+          ..write('price: $price')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, itemId, unit, price);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is UnitPriceRow &&
+          other.id == this.id &&
+          other.itemId == this.itemId &&
+          other.unit == this.unit &&
+          other.price == this.price);
+}
+
+class ItemUnitPricesCompanion extends UpdateCompanion<UnitPriceRow> {
+  final Value<int> id;
+  final Value<int> itemId;
+  final Value<String> unit;
+  final Value<Rational> price;
+  const ItemUnitPricesCompanion({
+    this.id = const Value.absent(),
+    this.itemId = const Value.absent(),
+    this.unit = const Value.absent(),
+    this.price = const Value.absent(),
+  });
+  ItemUnitPricesCompanion.insert({
+    this.id = const Value.absent(),
+    required int itemId,
+    required String unit,
+    required Rational price,
+  }) : itemId = Value(itemId),
+       unit = Value(unit),
+       price = Value(price);
+  static Insertable<UnitPriceRow> custom({
+    Expression<int>? id,
+    Expression<int>? itemId,
+    Expression<String>? unit,
+    Expression<String>? price,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (itemId != null) 'item_id': itemId,
+      if (unit != null) 'unit': unit,
+      if (price != null) 'price': price,
+    });
+  }
+
+  ItemUnitPricesCompanion copyWith({
+    Value<int>? id,
+    Value<int>? itemId,
+    Value<String>? unit,
+    Value<Rational>? price,
+  }) {
+    return ItemUnitPricesCompanion(
+      id: id ?? this.id,
+      itemId: itemId ?? this.itemId,
+      unit: unit ?? this.unit,
+      price: price ?? this.price,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (itemId.present) {
+      map['item_id'] = Variable<int>(itemId.value);
+    }
+    if (unit.present) {
+      map['unit'] = Variable<String>(unit.value);
+    }
+    if (price.present) {
+      map['price'] = Variable<String>(
+        $ItemUnitPricesTable.$converterprice.toSql(price.value),
+      );
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ItemUnitPricesCompanion(')
+          ..write('id: $id, ')
+          ..write('itemId: $itemId, ')
+          ..write('unit: $unit, ')
+          ..write('price: $price')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $SuppliersTable extends Suppliers
     with TableInfo<$SuppliersTable, SupplierRow> {
   @override
@@ -20896,6 +21195,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ItemConversionsTable itemConversions = $ItemConversionsTable(
     this,
   );
+  late final $ItemUnitPricesTable itemUnitPrices = $ItemUnitPricesTable(this);
   late final $SuppliersTable suppliers = $SuppliersTable(this);
   late final $FormulasTable formulas = $FormulasTable(this);
   late final $FormulaLinesTable formulaLines = $FormulaLinesTable(this);
@@ -20944,6 +21244,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     businesses,
     items,
     itemConversions,
+    itemUnitPrices,
     suppliers,
     formulas,
     formulaLines,
@@ -20978,6 +21279,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('item_conversions', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'items',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('item_unit_prices', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -22991,6 +23299,24 @@ final class $$ItemsTableReferences
     );
   }
 
+  static MultiTypedResultKey<$ItemUnitPricesTable, List<UnitPriceRow>>
+  _itemUnitPricesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.itemUnitPrices,
+    aliasName: 'items__id__item_unit_prices__item_id',
+  );
+
+  $$ItemUnitPricesTableProcessedTableManager get itemUnitPricesRefs {
+    final manager = $$ItemUnitPricesTableTableManager(
+      $_db,
+      $_db.itemUnitPrices,
+    ).filter((f) => f.itemId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_itemUnitPricesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$FormulasTable, List<FormulaRow>>
   _formulasRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.formulas,
@@ -23387,6 +23713,31 @@ class $$ItemsTableFilterComposer extends Composer<_$AppDatabase, $ItemsTable> {
           }) => $$ItemConversionsTableFilterComposer(
             $db: $db,
             $table: $db.itemConversions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> itemUnitPricesRefs(
+    Expression<bool> Function($$ItemUnitPricesTableFilterComposer f) f,
+  ) {
+    final $$ItemUnitPricesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.itemUnitPrices,
+      getReferencedColumn: (t) => t.itemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ItemUnitPricesTableFilterComposer(
+            $db: $db,
+            $table: $db.itemUnitPrices,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -23975,6 +24326,31 @@ class $$ItemsTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> itemUnitPricesRefs<T extends Object>(
+    Expression<T> Function($$ItemUnitPricesTableAnnotationComposer a) f,
+  ) {
+    final $$ItemUnitPricesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.itemUnitPrices,
+      getReferencedColumn: (t) => t.itemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ItemUnitPricesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.itemUnitPrices,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> formulasRefs<T extends Object>(
     Expression<T> Function($$FormulasTableAnnotationComposer a) f,
   ) {
@@ -24293,6 +24669,7 @@ class $$ItemsTableTableManager
           ItemRow,
           PrefetchHooks Function({
             bool itemConversionsRefs,
+            bool itemUnitPricesRefs,
             bool formulasRefs,
             bool formulaLinesRefs,
             bool purchaseBillLinesRefs,
@@ -24445,6 +24822,7 @@ class $$ItemsTableTableManager
           prefetchHooksCallback:
               ({
                 itemConversionsRefs = false,
+                itemUnitPricesRefs = false,
                 formulasRefs = false,
                 formulaLinesRefs = false,
                 purchaseBillLinesRefs = false,
@@ -24462,6 +24840,7 @@ class $$ItemsTableTableManager
                   db: db,
                   explicitlyWatchedTables: [
                     if (itemConversionsRefs) db.itemConversions,
+                    if (itemUnitPricesRefs) db.itemUnitPrices,
                     if (formulasRefs) db.formulas,
                     if (formulaLinesRefs) db.formulaLines,
                     if (purchaseBillLinesRefs) db.purchaseBillLines,
@@ -24494,6 +24873,26 @@ class $$ItemsTableTableManager
                                 table,
                                 p0,
                               ).itemConversionsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'item_id',
+                          typedResults: items,
+                        ),
+                      if (itemUnitPricesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          ItemRow,
+                          $ItemsTable,
+                          UnitPriceRow,
+                          $ItemUnitPricesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ItemsTableReferences
+                              ._itemUnitPricesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ItemsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).itemUnitPricesRefs,
                           currentColumn: 'id',
                           referencedColumn: 'item_id',
                           typedResults: items,
@@ -24756,6 +25155,7 @@ typedef $$ItemsTableProcessedTableManager =
       ItemRow,
       PrefetchHooks Function({
         bool itemConversionsRefs,
+        bool itemUnitPricesRefs,
         bool formulasRefs,
         bool formulaLinesRefs,
         bool purchaseBillLinesRefs,
@@ -25105,6 +25505,303 @@ typedef $$ItemConversionsTableProcessedTableManager =
       $$ItemConversionsTableUpdateCompanionBuilder,
       (ConversionRow, $$ItemConversionsTableReferences),
       ConversionRow,
+      PrefetchHooks Function({bool itemId})
+    >;
+typedef $$ItemUnitPricesTableCreateCompanionBuilder =
+    ItemUnitPricesCompanion Function({
+      Value<int> id,
+      required int itemId,
+      required String unit,
+      required Rational price,
+    });
+typedef $$ItemUnitPricesTableUpdateCompanionBuilder =
+    ItemUnitPricesCompanion Function({
+      Value<int> id,
+      Value<int> itemId,
+      Value<String> unit,
+      Value<Rational> price,
+    });
+
+final class $$ItemUnitPricesTableReferences
+    extends BaseReferences<_$AppDatabase, $ItemUnitPricesTable, UnitPriceRow> {
+  $$ItemUnitPricesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $ItemsTable _itemIdTable(_$AppDatabase db) =>
+      db.items.createAlias('item_unit_prices__item_id__items__id');
+
+  $$ItemsTableProcessedTableManager get itemId {
+    final $_column = $_itemColumn<int>('item_id')!;
+
+    final manager = $$ItemsTableTableManager(
+      $_db,
+      $_db.items,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_itemIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$ItemUnitPricesTableFilterComposer
+    extends Composer<_$AppDatabase, $ItemUnitPricesTable> {
+  $$ItemUnitPricesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit => $composableBuilder(
+    column: $table.unit,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Rational, Rational, String> get price =>
+      $composableBuilder(
+        column: $table.price,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  $$ItemsTableFilterComposer get itemId {
+    final $$ItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.itemId,
+      referencedTable: $db.items,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.items,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ItemUnitPricesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ItemUnitPricesTable> {
+  $$ItemUnitPricesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit => $composableBuilder(
+    column: $table.unit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get price => $composableBuilder(
+    column: $table.price,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ItemsTableOrderingComposer get itemId {
+    final $$ItemsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.itemId,
+      referencedTable: $db.items,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ItemsTableOrderingComposer(
+            $db: $db,
+            $table: $db.items,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ItemUnitPricesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ItemUnitPricesTable> {
+  $$ItemUnitPricesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get unit =>
+      $composableBuilder(column: $table.unit, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Rational, String> get price =>
+      $composableBuilder(column: $table.price, builder: (column) => column);
+
+  $$ItemsTableAnnotationComposer get itemId {
+    final $$ItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.itemId,
+      referencedTable: $db.items,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.items,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ItemUnitPricesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ItemUnitPricesTable,
+          UnitPriceRow,
+          $$ItemUnitPricesTableFilterComposer,
+          $$ItemUnitPricesTableOrderingComposer,
+          $$ItemUnitPricesTableAnnotationComposer,
+          $$ItemUnitPricesTableCreateCompanionBuilder,
+          $$ItemUnitPricesTableUpdateCompanionBuilder,
+          (UnitPriceRow, $$ItemUnitPricesTableReferences),
+          UnitPriceRow,
+          PrefetchHooks Function({bool itemId})
+        > {
+  $$ItemUnitPricesTableTableManager(
+    _$AppDatabase db,
+    $ItemUnitPricesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ItemUnitPricesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ItemUnitPricesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ItemUnitPricesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> itemId = const Value.absent(),
+                Value<String> unit = const Value.absent(),
+                Value<Rational> price = const Value.absent(),
+              }) => ItemUnitPricesCompanion(
+                id: id,
+                itemId: itemId,
+                unit: unit,
+                price: price,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int itemId,
+                required String unit,
+                required Rational price,
+              }) => ItemUnitPricesCompanion.insert(
+                id: id,
+                itemId: itemId,
+                unit: unit,
+                price: price,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ItemUnitPricesTable, UnitPriceRow>(table),
+                  $$ItemUnitPricesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({itemId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (itemId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.itemId,
+                        referencedTable: $$ItemUnitPricesTableReferences
+                            ._itemIdTable(db),
+                        referencedColumn: $$ItemUnitPricesTableReferences
+                            ._itemIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ItemUnitPricesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ItemUnitPricesTable,
+      UnitPriceRow,
+      $$ItemUnitPricesTableFilterComposer,
+      $$ItemUnitPricesTableOrderingComposer,
+      $$ItemUnitPricesTableAnnotationComposer,
+      $$ItemUnitPricesTableCreateCompanionBuilder,
+      $$ItemUnitPricesTableUpdateCompanionBuilder,
+      (UnitPriceRow, $$ItemUnitPricesTableReferences),
+      UnitPriceRow,
       PrefetchHooks Function({bool itemId})
     >;
 typedef $$SuppliersTableCreateCompanionBuilder = SuppliersCompanion Function({
@@ -38036,6 +38733,8 @@ class $AppDatabaseManager {
       $$ItemsTableTableManager(_db, _db.items);
   $$ItemConversionsTableTableManager get itemConversions =>
       $$ItemConversionsTableTableManager(_db, _db.itemConversions);
+  $$ItemUnitPricesTableTableManager get itemUnitPrices =>
+      $$ItemUnitPricesTableTableManager(_db, _db.itemUnitPrices);
   $$SuppliersTableTableManager get suppliers =>
       $$SuppliersTableTableManager(_db, _db.suppliers);
   $$FormulasTableTableManager get formulas =>

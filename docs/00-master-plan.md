@@ -248,7 +248,10 @@ below keep the detail; this list is the order.
   PC), 6a update, GitHub push (owner said not now).
 
 **1.3 — Selling better**
-- Second selling unit with its own price (kg and piece).
+- ✅ Second selling unit with its own price (docs R1b, schema v30
+  `item_unit_prices`, synced): item form "Also sold by" (asks what 1 box
+  holds), billing tile shows every price and asks the unit on tap, items list
+  shows them.
 - Price update suggestion when cost changes.
 - Hold bill (park a bill, serve the next customer).
 

@@ -140,3 +140,27 @@ Rational priceBeforeGst(Rational inclusive, Rational gstRate) =>
 /// The price the customer pays: [beforeGst] plus GST, rounded to paise.
 Rational priceWithGst(Rational beforeGst, Rational gstRate) =>
     roundMoney(beforeGst * (one + pct(gstRate)));
+
+/// docs R1b — the shelf price of one [unit] of an item on a bill.
+/// [unitPrices]: the owner's own prices per selling unit ("1 box ₹130"),
+/// stored before GST like every price, keyed by unit (packaging units match
+/// whatever their capitals). A unit without its own price gets the stock
+/// unit's price converted exactly ([perStockUnit] = how many stock units one
+/// [unit] is, asked only then) and kept at 6 decimals (R1). Null: no price.
+Rational? unitSellingPrice({
+  required String unit,
+  required String stockUnit,
+  required Rational? stockPrice,
+  required Rational gstRate,
+  required bool withGst,
+  Map<String, Rational> unitPrices = const {},
+  required Rational Function() perStockUnit,
+}) {
+  Rational shelf(Rational before) => withGst ? priceWithGst(before, gstRate) : roundMoney(before);
+  final key = unit.trim().toLowerCase();
+  final own = unitPrices.entries.where((e) => e.key.trim().toLowerCase() == key).map((e) => e.value).firstOrNull;
+  if (own != null) return shelf(own);
+  if (stockPrice == null) return null;
+  if (unit == stockUnit) return shelf(stockPrice);
+  return roundTo(shelf(stockPrice) * perStockUnit(), unitCostScale);
+}

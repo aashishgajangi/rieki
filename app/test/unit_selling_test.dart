@@ -152,4 +152,30 @@ void main() {
     expect(p.lineCosts.single, d('67.5'));
     expect(p.invoice.beforeRoundOff, d('75.6')); // ₹48 + 5% = ₹50.40/kg × 1.5
   });
+
+  test('R1b: a second selling unit with its own price — kaju by the kg and as a 250 g box at ₹130', () async {
+    final k = store.item(kaju)!;
+    await db.saveItem(
+      ItemsCompanion(id: Value(kaju), name: Value(k.name)),
+      [conv('1', 'box', '250', 'g')],
+      prices: [ItemUnitPricesCompanion.insert(itemId: 0, unit: 'box', price: priceBeforeGst(di(130), di(5)))],
+    );
+    await settle();
+    expect(store.unitPricesOf(kaju).keys, ['box']);
+    expect(store.salesSvc.defaultPrice(store.item(kaju)!, 'box', includeTax: true), di(130)); // not ₹118.75
+    expect(store.salesSvc.defaultPrice(store.item(kaju)!, 'kg', includeTax: true), di(475)); // kg unchanged
+    final p = store.salesSvc.preview(bill(kaju, '2', 'box'));
+    expect(p.invoice.beforeRoundOff, di(260));
+    expect(p.stockQty.single, d('0.5')); // two boxes = 500 g out of the kg stock
+    expect(p.lineCosts.single, di(200)); // at ₹400/kg
+
+    // Saving the item again without prices keeps them; an empty list removes them.
+    await db.saveItem(ItemsCompanion(id: Value(kaju), name: Value(k.name)), [conv('1', 'box', '250', 'g')]);
+    await settle();
+    expect(store.unitPricesOf(kaju).keys, ['box']);
+    await db.saveItem(ItemsCompanion(id: Value(kaju), name: Value(k.name)), [conv('1', 'box', '250', 'g')], prices: const []);
+    await settle();
+    expect(store.unitPricesOf(kaju), isEmpty);
+    expect(store.salesSvc.defaultPrice(store.item(kaju)!, 'box', includeTax: true), d('118.75'));
+  });
 }

@@ -188,6 +188,12 @@ class _ItemTile extends StatelessWidget {
                         style: price == null ? strong?.copyWith(color: t.colorScheme.error) : strong,
                       ),
                     Text(' per $unit', style: muted),
+                    // Other selling units with their own price (docs R1b).
+                    for (final u in store.unitPricesOf(item.id).keys)
+                      Text(
+                        ' · ${inr(store.salesSvc.defaultPrice(item, u, includeTax: store.pricesInclGst)!)} per ${unitWord(u)}',
+                        style: muted,
+                      ),
                   ],
                 ),
               ),

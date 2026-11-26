@@ -50,6 +50,9 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
   String get seriesCode => device?.seriesCode ?? '';
   List<ItemRow> items = [];
   List<ConversionRow> conversions = [];
+
+  /// Items' own prices per selling unit (docs R1b).
+  List<UnitPriceRow> unitPrices = [];
   List<SupplierRow> suppliers = [];
   List<FormulaRow> formulas = [];
   List<FormulaLineRow> formulaLines = [];
@@ -124,6 +127,7 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
     on('paired', db.select(db.pairedDevices).watch(), (v) => pairedDevices = v);
     on('i', db.watchItems(includeArchived: true), (v) => items = v);
     on('c', db.watchConversions(), (v) => conversions = v);
+    on('up', db.watchUnitPrices(), (v) => unitPrices = v);
     on('s', db.watchSuppliers(), (v) => suppliers = v);
     on('f', db.watchFormulas(), (v) => formulas = v);
     on('l', db.watchFormulaLines(), (v) => formulaLines = v);
@@ -228,6 +232,11 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
 
   Map<int, ItemRow>? _itemById;
   ItemRow? item(int id) => (_itemById ??= {for (final i in items) i.id: i})[id];
+
+  /// An item's own prices per selling unit, before GST (docs R1b).
+  Map<String, Rational> unitPricesOf(int itemId) => {
+    for (final p in unitPrices.where((p) => p.itemId == itemId)) p.unit: p.price,
+  };
 
   List<ItemRow> get activeItems => items.where((i) => !i.archived).toList();
 

@@ -22,6 +22,17 @@ If code and this file disagree, this file wins (or is updated after the owner ag
   exactly and kept at 6 decimals — never rounded to paise per gram. ₹475/kg →
   ₹0.475/g → 250 g = **₹118.75** (R9 rounds only the line amount).
 
+## R1b. Selling units with their own price (1.3, 2026-11-26)
+- An item can be sold in more units than its stock unit, each with **its own
+  price** (kaju kept in kg: ₹475/kg, and a 250 g box at ₹130 — not the
+  ₹118.75 the conversion gives). Stored before GST like every price
+  (`item_unit_prices`); a unit without its own price follows R1.
+- The unit must convert to the stock unit (standard units, or an item
+  conversion such as `1 box = 250 g`): stock and cost of goods always move in
+  the stock unit (2 boxes = 0.5 kg out, cost 0.5 × cost per kg).
+- Example SU1 (tested; owner to confirm before it becomes golden): ₹475/kg incl. 5%, box ₹130 incl. 5%, 1 box = 250 g, cost
+  ₹400/kg → 2 boxes = **₹260.00**, stock −0.5 kg, cost of goods **₹200**.
+
 ## R2. Purchase landed cost
 For each line:
 1. `gross = qty × rate` (if the rate is tax-inclusive: `gross = qty × rate ÷ (1 + gst)`)
