@@ -80,6 +80,23 @@ and the full bill; the owner counts the shelf / records the batch, then taps
   (10/8, 172.16/12, 192.168/16, 169.254/16, fc00::/7, fe80::/10); no DNS;
   server refuses any other peer. Tests prove a public address is refused.
 - Windows will show a firewall prompt once on main ("Private networks").
+- **A computer without a camera** (2026-11-26): "Join a business" shows the
+  computer's own QR (local address, one-time secret); the main phone scans
+  it with "Computer without camera? Scan its code" and sends its one-time
+  offer there, sealed with that secret. Then pairing goes on as above.
+
+## When devices sync (2026-11-26)
+
+- A helper syncs on start, **2 s after each entry made on it**, and **as soon
+  as the main book changes**: it keeps one `/wait` call open; the main
+  answers it when its change count goes up (or after 25 s). The device list
+  (last synced, pairing) is not a change, so idle devices don't sync round
+  and round. Every 2 minutes stays as a fallback; "Sync now" stays on helpers.
+- The main only answers; it shows each device's last sync, in red after
+  10 minutes. A phone as main stops answering when Android pauses Rieki in
+  the background: a computer at the counter is the steadier main device
+  (keeping a phone serving in the background would need a foreground
+  service with a lasting notification — not built, owner to decide).
 
 ## Licence hook
 

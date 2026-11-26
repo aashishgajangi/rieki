@@ -27,6 +27,12 @@ String _ago(DateTime? t) {
   return '${t.day}/${t.month} ${t.hour}:${t.minute.toString().padLeft(2, '0')}';
 }
 
+/// A paired device that has not synced for this long gets a warning on the
+/// main device (it syncs within seconds while Rieki is open on both).
+const staleAfter = Duration(minutes: 10);
+
+bool isStale(DateTime? lastSync, DateTime now) => lastSync == null || now.difference(lastSync) > staleAfter;
+
 String defaultDeviceName() {
   final host = Platform.localHostname;
   final kind = Platform.isAndroid || Platform.isIOS ? 'Phone' : 'Computer';
@@ -184,6 +190,41 @@ class _MainPanel extends StatelessWidget {
   final DeviceRow me;
   const _MainPanel({required this.store, required this.sync, required this.me});
 
+  /// One paired device: its bill series and when it last synced, in red
+  /// with what to do when that was a while ago.
+  Widget _deviceTile(BuildContext context, PairedDeviceRow d, DateTime now) {
+    final t = Theme.of(context);
+    final stale = isStale(d.lastSync, now);
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(Icons.smartphone, color: stale ? t.colorScheme.error : null),
+      title: Text(d.name),
+      subtitle: Text(
+        'Bills ${_series(d.seriesCode)} · last synced ${_ago(d.lastSync)}'
+        '${stale ? '\nNot synced for a while: open Rieki on it, on the same Wi-Fi as this device.' : ''}',
+        style: stale ? TextStyle(color: t.colorScheme.error) : null,
+      ),
+      trailing: IconButton(
+        tooltip: 'Remove device',
+        icon: const Icon(Icons.link_off),
+        onPressed: () async {
+          final ok = await showDialog<bool>(
+            context: context,
+            builder: (c) => AlertDialog(
+              title: Text('Remove ${d.name}?'),
+              content: const Text('It stops syncing. What it already sent stays in the book.'),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+                FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Remove')),
+              ],
+            ),
+          );
+          if (ok == true) await sync.unpair(d.deviceId);
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
@@ -211,31 +252,25 @@ class _MainPanel extends StatelessWidget {
         if (others.isNotEmpty) ...[
           const SizedBox(height: 20),
           Text('Other devices', style: t.textTheme.titleMedium),
-          for (final d in others)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.smartphone),
-              title: Text(d.name),
-              subtitle: Text('Bills ${_series(d.seriesCode)} · last synced ${_ago(d.lastSync)}'),
-              trailing: IconButton(
-                tooltip: 'Remove device',
-                icon: const Icon(Icons.link_off),
-                onPressed: () async {
-                  final ok = await showDialog<bool>(
-                    context: context,
-                    builder: (c) => AlertDialog(
-                      title: Text('Remove ${d.name}?'),
-                      content: const Text('It stops syncing. What it already sent stays in the book.'),
-                      actions: [
-                        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-                        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Remove')),
-                      ],
-                    ),
-                  );
-                  if (ok == true) await sync.unpair(d.deviceId);
-                },
-              ),
-            ),
+          const SizedBox(height: 4),
+          Text(
+            'They sync on their own: a moment after each entry, and as soon as this book changes. '
+            'Nothing to press here — keep Rieki open on this main device'
+            '${Platform.isAndroid || Platform.isIOS ? ' (a phone in your pocket stops sharing; a computer at the counter makes a steadier main device)' : ''}.',
+            style: t.textTheme.bodySmall,
+          ),
+          // Redrawn every 30 s so "last synced" stays true.
+          StreamBuilder<void>(
+            stream: Stream<void>.periodic(const Duration(seconds: 30)),
+            builder: (context, _) {
+              final now = DateTime.now();
+              return Column(
+                children: [
+                  for (final d in others) _deviceTile(context, d, now),
+                ],
+              );
+            },
+          ),
         ],
         if (problems.isNotEmpty) ...[
           const SizedBox(height: 20),
@@ -363,7 +398,7 @@ class _HelperPanel extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text('Main device at ${me.mainAddress.isEmpty ? '—' : me.mainAddress}. Syncs every 2 minutes while Rieki is open on both.',
+                Text('Main device at ${me.mainAddress.isEmpty ? '—' : me.mainAddress}. Syncs on its own within seconds while Rieki is open on both.',
                     style: t.textTheme.bodySmall),
                 if (sync.lastError != null) ...[const SizedBox(height: 8), Banner2(sync.lastError!)],
                 if (sync.lastProblems.isNotEmpty) ...[

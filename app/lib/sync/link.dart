@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show TableUpdateQuery, Value;
 
 import '../data/backup_service.dart';
 import '../data/db.dart';
@@ -150,6 +150,9 @@ class SyncServer {
 
   SyncServer({required this.store, required this.onBecameHelper});
 
+  /// How long `/wait` is held when nothing changes.
+  static Duration waitFor = const Duration(seconds: 25);
+
   HttpServer? _http;
   RawDatagramSocket? _udp;
   PairingOffer? offer;
@@ -157,6 +160,21 @@ class SyncServer {
   Timer? _handoverTimer;
   Future<void> _queue = Future.value();
   int get port => _http?.port ?? 0;
+
+  /// Goes up whenever the main book changes (2026-11-26): a helper waiting
+  /// in `/wait` hears of it at once and syncs, instead of every 2 minutes.
+  /// The device list itself (last synced, pairing) is not a book change.
+  int version = 0;
+  Completer<void> _changed = Completer<void>();
+  StreamSubscription<Object?>? _changes;
+  static const _notBook = {'paired_devices', 'this_device'};
+
+  void _bump() {
+    version++;
+    final c = _changed;
+    _changed = Completer<void>();
+    c.complete();
+  }
   bool get running => _http != null;
 
   /// Set while another device is taking over as main: nothing may be
@@ -170,7 +188,15 @@ class SyncServer {
     } on SocketException {
       _http = await HttpServer.bind(InternetAddress.anyIPv4, 0); // port taken: any free one
     }
-    _http!.listen((req) => _queue = _queue.then((_) => _handle(req)).catchError((_) {}));
+    // `/wait` may be held for a while: it must not hold up real syncs.
+    _http!.listen(
+      (req) => req.uri.path == '/wait'
+          ? unawaited(_handle(req).catchError((_) {}))
+          : _queue = _queue.then((_) => _handle(req)).catchError((_) {}),
+    );
+    _changes = store().db.tableUpdates(TableUpdateQuery.any()).listen((u) {
+      if (u.any((t) => !_notBook.contains(t.table))) _bump();
+    });
     try {
       _udp = await RawDatagramSocket.bind(InternetAddress.anyIPv4, discoveryPort, reuseAddress: true);
       _udp!.listen((e) {
@@ -191,6 +217,9 @@ class SyncServer {
   Future<void> stop() async {
     _handoverTimer?.cancel();
     _handoverTo = null;
+    await _changes?.cancel();
+    _changes = null;
+    _bump(); // let any waiting helper go
     await _http?.close(force: true);
     _http = null;
     _udp?.close();
@@ -355,7 +384,14 @@ class SyncServer {
           'problems': result.problems,
           'book': _b64(gzip.encode(book)),
           'mainName': me.name,
+          'version': version,
         };
+      case '/wait':
+        // Answer when the book changes, or after a while with no change.
+        if ((msg['version'] as int? ?? -1) == version) {
+          await _changed.future.timeout(waitFor, onTimeout: () {});
+        }
+        return {'version': version};
       case '/handover/confirm':
         if (_handoverTo != from.deviceId) return {'ok': false};
         _handoverTimer?.cancel();
@@ -395,7 +431,10 @@ class SyncReply {
   final int applied;
   final List<String> problems;
   final List<int> book;
-  SyncReply(this.applied, this.problems, this.book);
+
+  /// The main book's change count this book matches (null: older main).
+  final int? version;
+  SyncReply(this.applied, this.problems, this.book, [this.version]);
 }
 
 /// The main device moved; [address] is where it is now (may be empty).
@@ -502,7 +541,15 @@ class SyncClient {
       j['applied'] as int,
       (j['problems'] as List).cast<String>(),
       gzip.decode(_unb64(j['book'] as String)),
+      j['version'] as int?,
     );
+  }
+
+  /// Waits until the main book differs from [version] (or a while passes);
+  /// returns the main's change count now.
+  static Future<int?> wait(String address, {required String deviceId, required String key, required int version}) async {
+    final j = await call(address, '/wait', deviceId: deviceId, key: key, body: {'version': version});
+    return j['version'] as int?;
   }
 
   /// Asks the local network where this business's main device is now.

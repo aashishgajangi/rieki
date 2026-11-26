@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show TableUpdateQuery, UpdateKind, Value;
 import 'package:flutter/foundation.dart';
 
 import '../data/backup_service.dart';
@@ -14,7 +14,9 @@ typedef BookSwap = Future<void> Function(File book, DeviceRow me);
 
 /// Keeps a business's devices in step over Wi-Fi (docs/07-sync-design.md).
 /// Main device: serves the link while Rieki is open. Helper: syncs on start,
-/// every two minutes, and when asked.
+/// a moment after each entry made here, as soon as the main book changes
+/// (it keeps one `/wait` call open to the main), every two minutes as a
+/// fallback, and when asked.
 class SyncController extends ChangeNotifier {
   final RiekiStore Function() store;
   final BookSwap swapBook;
@@ -24,6 +26,15 @@ class SyncController extends ChangeNotifier {
 
   late final SyncServer server = SyncServer(store: store, onBecameHelper: (_) => _becameHelper());
   Timer? _timer;
+  Timer? _soon;
+  StreamSubscription<Object?>? _outboxSub;
+  int _watchGen = 0;
+
+  /// The main book's change count this device last took in.
+  int? _mainVersion;
+
+  /// After an entry here, wait this long for more before syncing.
+  static const afterEntry = Duration(seconds: 2);
   bool busy = false;
   DateTime? lastSync;
   String? lastError;
@@ -44,12 +55,17 @@ class SyncController extends ChangeNotifier {
       await Future<void>.delayed(const Duration(milliseconds: 50));
       if (!identical(s, store())) return; // swapped again meanwhile
     }
-    _timer?.cancel();
+    _stopAuto();
     if (isHelper) {
       await server.stop();
       if (auto) {
         _timer = Timer.periodic(every, (_) => syncNow(quiet: true));
         if (syncFirst) unawaited(syncNow(quiet: true));
+        // An entry made here goes to the main a moment later.
+        _outboxSub = s.db
+            .tableUpdates(TableUpdateQuery.onTable(s.db.outbox, limitUpdateKind: UpdateKind.insert))
+            .listen((_) => _syncSoon());
+        unawaited(_watch(++_watchGen));
       }
     } else if (paired) {
       await server.start();
@@ -57,9 +73,50 @@ class SyncController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _stopAuto() {
+    _timer?.cancel();
+    _soon?.cancel();
+    _outboxSub?.cancel();
+    _outboxSub = null;
+    _watchGen++; // ends a running _watch
+  }
+
+  void _syncSoon() {
+    _soon?.cancel();
+    _soon = Timer(afterEntry, () async {
+      if (busy) return _syncSoon(); // a sync is running: right after it
+      if ((await store().sync.pending()).isNotEmpty) await syncNow(quiet: true);
+    });
+  }
+
+  /// Keeps one `/wait` call open to the main device; when the main book has
+  /// changed, syncs. Stops when [gen] is no longer current.
+  Future<void> _watch(int gen) async {
+    while (gen == _watchGen && isHelper) {
+      try {
+        final s = store();
+        final me = s.device!;
+        final key = await _myKey(s);
+        if (key == null) return;
+        final v = await SyncClient.wait(me.mainAddress, deviceId: me.deviceId, key: key, version: _mainVersion ?? -1);
+        if (gen != _watchGen) return;
+        if (v == null) return; // an older main without `/wait`: the timer syncs
+        if (v != _mainVersion) {
+          await syncNow(quiet: true);
+          // Could not sync (main busy, away…): don't ask again at once.
+          if (lastError != null) await Future<void>.delayed(const Duration(seconds: 10));
+        }
+      } catch (_) {
+        // Main not reachable now (closed, other Wi-Fi, older Rieki): the
+        // 2-minute sync finds it again; try waiting again a little later.
+        await Future<void>.delayed(const Duration(seconds: 15));
+      }
+    }
+  }
+
   @override
   void dispose() {
-    _timer?.cancel();
+    _stopAuto();
     server.stop();
     super.dispose();
   }
@@ -139,6 +196,7 @@ class SyncController extends ChangeNotifier {
       }
       lastSync = DateTime.now();
       lastProblems = reply.problems;
+      _mainVersion = reply.version;
     } catch (e) {
       lastError = '$e';
       if (!quiet) rethrow;
@@ -190,7 +248,7 @@ class SyncController extends ChangeNotifier {
   /// copy of the book and its bill series).
   Future<void> leave() async {
     final s = store();
-    _timer?.cancel();
+    _stopAuto();
     await s.db.update(s.db.thisDevice).write(
       const ThisDeviceCompanion(role: Value(DeviceRole.main), pairingId: Value(null), mainAddress: Value('')),
     );

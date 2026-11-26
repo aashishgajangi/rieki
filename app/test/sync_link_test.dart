@@ -24,7 +24,8 @@ class Device {
   late AppDatabase db;
   late RiekiStore store;
   late SyncController ctl;
-  Device(this.path);
+  final bool auto;
+  Device(this.path, {this.auto = false});
 
   Future<void> open() async {
     db = AppDatabase(NativeDatabase(File(path)));
@@ -36,7 +37,7 @@ class Device {
 
   Future<void> start() async {
     await open();
-    ctl = SyncController(store: () => store, swapBook: _swap, auto: false);
+    ctl = SyncController(store: () => store, swapBook: _swap, auto: auto);
     await ctl.attach();
   }
 
@@ -314,6 +315,72 @@ void main() {
 
     await phone.close();
     await pc.close();
+    dir.deleteSync(recursive: true);
+  });
+
+  test('instant sync: a bill on either device reaches the other in seconds; quiet when nothing changes', () async {
+    SyncServer.waitFor = const Duration(seconds: 2);
+    addTearDown(() => SyncServer.waitFor = const Duration(seconds: 25));
+    final dir = Directory.systemTemp.createTempSync('rieki_instant');
+    final phone = Device('${dir.path}/phone.sqlite'); // main
+    final pc = Device('${dir.path}/pc.sqlite', auto: true); // helper, syncs on its own
+    await phone.start();
+    await phone.db.saveBusiness(
+      BusinessesCompanion.insert(name: 'Om Mobiles', type: BusinessType.reseller, gstScheme: GstScheme.regular, stateCode: '27', packId: 'shop'),
+    );
+    final cover = await phone.db.saveItem(
+      ItemsCompanion.insert(
+        name: 'Cover',
+        kind: ItemKind.purchased,
+        stockUnit: 'pcs',
+        tracking: Tracking.none,
+        gstRate: di(5),
+        standardCost: Value(di(10)),
+        salePrice: Value(di(15)),
+      ),
+      const [],
+    );
+    await phone.db.into(phone.db.proLicence).insert(
+      ProLicenceCompanion.insert(id: const Value(1), source: 'licence', proUntil: DateTime(2099), devices: 3),
+    );
+    await settle();
+    await phone.store.stock.recordCount(cover, di(20));
+    await settle();
+
+    await pc.start();
+    final o = await phone.ctl.newOffer();
+    await pc.ctl.join(PairingOffer('127.0.0.1:${phone.ctl.server.port}', o.id, o.secret, o.business), name: 'Counter PC', safetyCopy: false);
+    await pc.ctl.attach(syncFirst: false); // what the app does once joined
+    await settle(300);
+
+    Future<void> until(bool Function() ok, String what) async {
+      final end = DateTime.now().add(const Duration(seconds: 8));
+      while (!ok()) {
+        if (DateTime.now().isAfter(end)) fail('not in time: $what');
+        await settle(100);
+      }
+    }
+
+    // A bill on the main reaches the PC without anyone pressing Sync.
+    await phone.store.salesSvc.post(cashBill(cover, 2));
+    await until(() => pc.store.sales.length == 1, 'main bill on the PC');
+    expect(pc.store.inventory.onHand('$cover'), di(18));
+
+    // A bill on the PC reaches the main a moment later.
+    await pc.store.salesSvc.post(cashBill(cover, 1));
+    await until(() => phone.store.sales.length == 2, 'PC bill on the main');
+    await until(() => pc.store.sales.length == 2, 'main book back on the PC');
+    expect(phone.store.inventory.onHand('$cover'), di(17));
+
+    // Nothing changes: no syncing round and round (only `/wait` calls).
+    await settle(1500);
+    final last = pc.ctl.lastSync;
+    await settle(4500); // two quiet waits
+    expect(pc.ctl.lastSync, last);
+    expect(pc.ctl.lastError, isNull);
+
+    await pc.close();
+    await phone.close();
     dir.deleteSync(recursive: true);
   });
 }
