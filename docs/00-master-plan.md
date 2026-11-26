@@ -32,23 +32,11 @@ data). Pixel 10 Pro = owner's phone, has a debug-signed test build of commit
 Team test APK: `~/Documents/Rieki-1.1.4-test-2a0bcd8.apk` (universal, 146 MB;
 an arm64-only APK ≈ 55 MB was offered, not built).
 
-**Pending, in suggested order:**
-1. Windows download on rieki.app (owner brings the zip; upload from Linux,
-   add to `/download` page like Linux, with SHA256).
-2. Items list for shops: show "Buy ₹6 · Sell ₹10"; move "Stock class" under
-   More options in the item form.
-3. New Play screenshots that show a shop, not only food.
-4. Besan Ladoo repair on the desktop book (99 "pcs" at ₹345 from before
-   R26) — only with the owner's yes, app closed, backup first.
-5. Sync edge cases (§6): edits during a hand-over; false "changed while
-   syncing" message.
-6. Second selling unit with its own price (sell by kg and by piece).
-7. Auto price update suggestion when cost changes.
-8. Licence v2 (Phase 1 item 7) — waits for the accountant's GST answer on
-   the new price plan (§2).
-9. **Phase 4 step 1 — permanent ids, per-entry confirmation, delta sync**
-   (no cloud yet; needed for cloud AND for staff roles/audit in Phase 2).
-10. Phases 2, 3, 5, 6 as in §5.
+**Pending:** follow the release roadmap in **§5 "Release roadmap from
+2026-11-26"** (1.2 → 1.3 → …). Next step: release 1.2 (shop polish, Windows
+download, website "Android first").
+Decided 2026-11-26: staff logins Pro only; charts later (1.7). Still open:
+the exact role list (proposed in 1.5).
 Deferred by owner: desktop photo / scanned-PDF bill reading (2026-11-26:
 Android only for now; plan if revived — Linux Tesseract, Windows built-in
 OCR, same `BillWord` → `readBill` pipeline). Guided practice tour: tried and
@@ -93,6 +81,10 @@ Do **not** advertise accuracy until Phase 0 passes.
 | 2026-11-18 | Pricing: charge for **scale, not modules** (Free already has every module on one device). Free ₹0 · Pro ₹3,499/yr (₹399/mo) · Business ₹6,999/yr (₹799/mo) · extra location +₹2,499 · extra device +₹999 — all incl. GST. Existing subscribers keep ₹1,999/₹249. **Not yet approved for release** — accountant must confirm GST position first. |
 | 2026-11-22 | Guided practice tour with example data removed; onboarding guidance stays static (setup flow + Home checklist). Released 1.1.5. |
 | 2026-11-26 | Bill reading from photos / scanned PDFs stays **Android only** for now (desktop shows "use the phone"). Code on private GitHub; Windows builds on the owner's Windows PC. |
+| 2026-11-26 | **Android first.** The phone is the main app and Play is the main way to get paid (Pro subscription already built). Windows/Linux are companions (counter / office PC) linked by Wi-Fi sync; desktop Pro by licence file issued by hand (payment by UPI/bank) until rieki.app online buying is worth building. Website and Play text say so. |
+| 2026-11-26 | **Price stays Pro ₹1,999/yr (₹249/mo), 14-day trial** for now. The 2026-11-18 Pro ₹3,499 / Business ₹6,999 plan is on hold until there are paying businesses. Ask the accountant whether ₹1,999 is GST-inclusive. |
+| 2026-11-26 | **Cloud starts on the shared VPS** (147.93.154.254: 4 vCPU, 7.8 GB, load ~0.1; disk 80% used — clean up first, with owner OK per item) with limits: own Postgres database + user, own API service with a memory cap, only Rieki's folder/nginx file, backups off the server. **Move to its own VPS** (2 vCPU / 4 GB / 80 GB, India region, e.g. DigitalOcean Bangalore) before real customer books go to the cloud, at ~200 businesses, or when RAM/disk passes 85%. Replaces "separate VPS from day one" (2026-11-18). |
+| 2026-11-26 | Staff logins / roles / delivery person are **Pro only** (Free = owner alone). Charts and dashboard move after Team and Delivery (1.7). |
 | still open | Rule 8 wording for cloud; who keeps master stock in cloud (recommended: main device); owner login (recommended: mobile OTP + QR for devices); test data only in cloud until encryption (recommended); e-way bill / IRN portal links (recommended: not now — prepare data, record numbers). |
 
 ## 3. Who we sell to (in order, each with a gate)
@@ -210,6 +202,84 @@ Billing without Stock uses non-stock lines (R11a) — never negative stock
 ## 5. Roadmap
 
 Status: ✅ done · 🔨 doing · ⏳ next · ○ later
+
+### Release roadmap from 2026-11-26 (the order to work in)
+
+Each release: tests → phone test (6a) → owner check → Play only on the
+owner's "yes, push it" → Linux/Windows packages → website update on the VPS
+(`tool/deploy_website.sh`, touches only /var/www/rieki). The phases further
+below keep the detail; this list is the order.
+
+**1.2 — Shops and Windows** ⏳ next
+- Items list for shops "Buy ₹6 · Sell ₹10"; "Stock class" under More options.
+- Sync edge cases (§6): edits during a hand-over; false "changed while syncing".
+- Besan Ladoo repair on the desktop book (owner's yes, app closed, backup first).
+- Website: "Android first" (phone is the main app, PC is the companion via
+  Wi-Fi sync) on home + download; Windows download with SHA256 (owner brings
+  the zip); pricing page confirms ₹1,999 and how desktop buyers get a licence.
+- Play: new screenshots that show a shop; listing says Android first.
+
+**1.3 — Selling better**
+- Second selling unit with its own price (kg and piece).
+- Price update suggestion when cost changes.
+- Hold bill (park a bill, serve the next customer).
+
+**1.4 — Foundation (Phase 4 step 1, no cloud)**
+- Permanent ids, per-entry confirmation, protocol version, send changes only.
+- Migration test fixture for the schema change. Needed by 1.5, 1.6 and cloud.
+
+**1.5 — Team: staff logins and rights (offline, Pro only)**
+- Staff with name + PIN + role; auto-lock; quick switch user.
+- Roles (owner can tick rights): Owner, Manager, Cashier, Store/production,
+  Delivery. Rights: bill, discount above limit, cancel/return, see cost &
+  profit, change prices/items, purchases/stock/production, reports/export,
+  settings/staff/backup/Pro. Above a cashier's limit → asks owner PIN.
+- Audit log: who did what and when, on every device.
+- Licence v2: devices + staff in the licence (old licences stay valid).
+  Staff logins are **Pro only** (owner 2026-11-26): Free = the owner alone.
+
+**1.6 — Delivery and cash on delivery**
+- Order for delivery from a bill: customer, address, phone, amount to collect.
+- Delivery person (role from 1.5) sees only their own orders: address, call,
+  map link, amount; marks Delivered / Not delivered / part returned; records
+  what was collected (cash or UPI).
+- **COD cash is "with the delivery person"** until handed over: the bill is
+  paid by the customer, but the cash sits in a per-person *cash in hand*
+  balance. At handover the owner/cashier counts it and confirms → moves to
+  the shop's cash; short/excess shown and recorded, never silently fixed.
+- Delivery report: per person per day — orders, delivered, collected,
+  handed over, still to hand over.
+- Without cloud the delivery phone syncs when back on the shop Wi-Fi; live
+  status while out needs cloud (2.x).
+
+**1.7 — See your business (charts and reports)** (owner 2026-11-26: later, after delivery)
+- Home dashboard: today's sales, profit, cash / UPI / credit; 7-day trend.
+- Reports with charts: sales by product (donut), payment modes (donut),
+  where money goes (materials / expenses / GST), top 10 by profit (bars),
+  monthly sales vs expenses (bars), stock value, who owes most (oldest first).
+- One Reports page: Today / Week / Month / custom; PDF/share per report.
+- Numbers from `rieki_core` only; charts drawn on the device (`fl_chart`,
+  offline, no network). Mock-up page for the owner first.
+
+**2.0 — Cloud, step by step** (only after the owner's 5 cloud decisions, §2)
+- Rule 8, privacy page, Play Data safety, website, in-app notice change in the
+  same release; cloud is opt-in, offline stays free and default.
+- Server on the shared VPS with limits (§2, 2026-11-26): own database + user,
+  API with memory cap, disk cleanup first, backups off the server.
+- Owner account by mobile OTP; one owner → several businesses (each GSTIN /
+  shop fully separate, `business_id` on every row); devices join by QR from
+  the main device; staff keep device PINs (no cloud accounts).
+- Order: encrypted cloud backup → owner phone view (reports from anywhere,
+  staff activity) → full cloud sync (delivery phones live while out).
+- Move to its own VPS before real customer books are in the cloud.
+
+**Later** ○ — counter hardware (weighing scale, Bluetooth printer), CMP-08;
+maker strength (Phase 3); locations (Phase 5); online Pro buying on
+rieki.app (Razorpay → licence by email); iOS after Android has paying users;
+other countries (Phase 6).
+
+**Business track (alongside)** — accountant: is ₹1,999 GST-inclusive, who
+remits GST on Play sales; first 5 paying businesses; owner interviews.
 
 ### Phase 0 — Accuracy and safety (🔨 doing)
 1. ✅ Safety net: real books from releases 1.1.3 (v23) and 1.1.4 (v26) upgrade to exactly today's tables with data kept (`test/migration_releases_test.dart`; add a fixture per schema-changing release); ledger check inside the sync stress test.

@@ -40,7 +40,7 @@ stay *provably* true, so it is enforced in the build, not just promised:
 | Businesses | **Small food makers** (bakery, sweets, snacks, dry fruits, cloud kitchens) and **small traders**: businesses that buy, make from recipes, and sell. Not for now: restaurants with tables/KOT, pharmacies, jewellery, services. |
 | Language | **English.** Hindi and Marathi next, so screen text should move into translation files before the app grows much more. |
 | Size | One business, one owner, 1–3 devices. Staff logins and branches later. |
-| Platforms | **Android, Windows, Linux.** Apple later (see below). |
+| Platforms | **Android first** (main app, paid through Play), Windows and Linux as companions linked by Wi-Fi sync (owner, 2026-11-26). Apple later (see below). |
 
 Rieki's edge over billing apps (Vyapar, myBillBook): recipe costing,
 production batches, true profit per product, and reading supplier bills from
