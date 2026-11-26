@@ -236,7 +236,13 @@ below keep the detail; this list is the order.
 - ✅ (2026-11-26, deployed) Website: "Android first" (phone is the main app, PC is the companion via
   Wi-Fi sync) on home + download; Windows download with SHA256 (owner brings
   the zip); pricing page confirms ₹1,999 and how desktop buyers get a licence.
-- Play: new screenshots that show a shop; listing says Android first.
+- ✅ Play: 8 screenshots led by a shop (Shree Traders), feature graphic for
+  small businesses, listing text + 1.2 release notes in branding/play/LISTING.md
+  (not uploaded).
+- ✅ Version 1.2.0 (build 8): Play bundle (upload key) and Linux packages
+  built in app/build — **not uploaded / not published**; waits for the owner's
+  walk-through and "yes, push it". Still open: Windows zip (owner's Windows
+  PC), 6a update, GitHub push (owner said not now).
 
 **1.3 — Selling better**
 - Second selling unit with its own price (kg and piece).
