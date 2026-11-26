@@ -24,18 +24,24 @@ rieki.app/downloads, website deployed. **Windows build works** on the owner's
 Windows PC (not published yet). Code on GitHub (see CLAUDE.md).
 Phase 0 is done; Phase 1 is done except Licence v2.
 
-**Devices:** desktop Linux = main book (real data; it was told to restart
-into 1.1.5 first). Pixel 6a = test phone (book "Gupta Stationers", test
-data). Pixel 10 Pro = owner's phone, has a debug-signed test build of commit
+**Devices (2026-11-26):** Pixel 6a = **main** (book "Gupta Stationers", test
+data) with the 1.2 work in progress; desktop Linux = **helper**, set up fresh
+and paired with the 6a by the PC's own QR (its old book "Nisargalahari",
+5 items / 1 sale, moved to `~/Documents/rieki-desktop-before-fresh-2026-11-26_*`).
+A power cut on 2026-11-26 lost one commit (items list) — redone; git fsck
+clean; damaged analyzer cache moved to `~/.dartServer.broken-2026-11-26`. Pixel 10 Pro = owner's phone, has a debug-signed test build of commit
 2a0bcd8 (shows 1.1.4, same features as 1.1.5; empty book; backup in
 ~/Documents). Phones with test builds do not get Play updates.
 Team test APK: `~/Documents/Rieki-1.1.4-test-2a0bcd8.apk` (universal, 146 MB;
 an arm64-only APK ≈ 55 MB was offered, not built).
 
 **Pending:** follow the release roadmap in **§5 "Release roadmap from
-2026-11-26"** (1.2 → 1.3 → …). Next step: release 1.2 — start with business
-switches (docs/04 design, owner to check), then shop polish, Windows
-download, website "Android first".
+2026-11-26"** (1.2 → 1.3 → …). Release 1.2 so far: business switches (no
+industry list) in setup, item form, items list and Settings → Features;
+schema v29; items list "Buy · Sell"; pairing a computer without a camera;
+sync within seconds (`/wait`). Next: phone tests on the 6a
+(`tool/phone_test.sh`), owner walk-through, website "Android first",
+Play shop screenshots, Windows download, then release 1.2 (owner's "yes").
 Decided 2026-11-26: staff logins Pro only; charts later (1.7). Still open:
 the exact role list (proposed in 1.5).
 Deferred by owner: desktop photo / scanned-PDF bill reading (2026-11-26:
@@ -213,11 +219,15 @@ owner's "yes, push it" → Linux/Windows packages → website update on the VPS
 below keep the detail; this list is the order.
 
 **1.2 — Shops and Windows** ⏳ next
-- **Business switches instead of industries** (docs/04): core switches +
+- ✅ **Business switches instead of industries** (docs/04): core switches +
   item types + word choice (tests) → schema v29 + migration test (a book
   from each old pack) → one-screen setup → item form "What is this item?"
   (stock class under More options) → Settings → Features switches + words.
-- Items list for shops "Buy ₹6 · Sell ₹10".
+- ✅ Items list for shops "Buy ₹6 · Sell ₹10".
+- ✅ Pairing a computer without a camera (it shows its QR, the main phone scans).
+- ✅ Sync within seconds: after each helper entry, and when the main book
+  changes (`/wait`); main shows last sync per device (docs/07).
+- Phone tests on the 6a + owner walk-through of setup / item form / Features.
 - Sync edge cases (§6): edits during a hand-over; false "changed while syncing".
 - Besan Ladoo repair on the desktop book (owner's yes, app closed, backup first).
 - Website: "Android first" (phone is the main app, PC is the companion via

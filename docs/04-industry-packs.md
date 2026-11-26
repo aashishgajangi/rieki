@@ -11,7 +11,8 @@ old pack gives the same behaviour); schema v29 `businesses.switches` done
 (null = from the old industry; 1.1.3–1.1.5 books tested); setup screen done
 (4 steps: business + how you work → what applies → GST → start; saves the
 switches and the closest old `packId` for devices on an older Rieki).
-Item form and Settings → Features next.
+Item form ("What is this item?") and Settings → Features (switches,
+words; industry dropdown removed) done. Phone tests and owner check next.
 
 ## 1. Modules (unchanged, `rieki_core/lib/src/modules.dart`)
 Billing (always offered) · Stock · Making · Costing · Labels · Credit.
