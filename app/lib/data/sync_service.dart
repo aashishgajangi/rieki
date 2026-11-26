@@ -534,7 +534,9 @@ class SyncService {
   /// inside the same transaction: then nothing changes and [SyncChanged] is
   /// thrown — the entry stays and goes with the next sync (2026-11-26).
   Future<bool> takeInPlace(File book, String mainAddress, {int? sentUpTo}) async {
-    const own = {'this_device', 'outbox', 'sync_log'};
+    // This device's own: identity, entries not yet sent, and bills parked
+    // at this counter (never synced).
+    const own = {'this_device', 'outbox', 'sync_log', 'held_bills'};
     Future<int> version(String schema) async =>
         (await db.customSelect('PRAGMA $schema.user_version').getSingle()).data.values.first as int;
     Future<List<String>> columns(String schema, String t) async =>
@@ -646,6 +648,10 @@ Map<String, Object?> saleDraftToJson(SaleDraft d) => {
   'channelId': d.channelId,
   'incl': d.pricesIncludeTax,
   'notes': d.notes,
+  // Bill discount (docs R9a). Missing before 1.3: a helper's bill reached the
+  // main without it (2026-11-26). Older devices send none: read as zero.
+  'billDisc': rs(d.discount),
+  'billDiscPct': d.discountPercent,
   'lines': [
     for (final l in d.lines)
       {'item': l.itemId, 'qty': rs(l.qty), 'unit': l.unit, 'price': rs(l.price), 'disc': rs(l.discount), 'gst': rs(l.gstRate)},
@@ -659,7 +665,9 @@ SaleDraft saleDraftFromJson(Map<String, Object?> j) {
     ..date = DateTime.parse(j['date'] as String)
     ..channelId = j['channelId'] as int?
     ..pricesIncludeTax = j['incl'] as bool
-    ..notes = j['notes'] as String? ?? '';
+    ..notes = j['notes'] as String? ?? ''
+    ..discount = r(j['billDisc']) ?? zero
+    ..discountPercent = j['billDiscPct'] as bool? ?? false;
   for (final l in (j['lines'] as List).cast<Map<String, Object?>>()) {
     d.lines.add(
       SaleLineDraft()

@@ -255,7 +255,13 @@ below keep the detail; this list is the order.
 - ✅ Price update suggestion when cost goes up (docs R8a): after posting a
   purchase, "Costs went up — check your prices" for bought items and the
   products made from them; keeps the margin, rounds up; owner ticks.
-- Hold bill (park a bill, serve the next customer).
+- ✅ Hold bill: "Hold" parks the bill on this device (schema v31
+  `held_bills`, never synced, kept through take-ins), "Held (n)" resumes or
+  deletes; resuming holds the open bill first.
+- ✅ Fix (bug since bill discounts, R9a): a helper's bill-level discount was
+  not in the sync format, so the main took the bill in without it. Now sent
+  (`billDisc`, `billDiscPct`); older devices send none = as before.
+  **Update the main device first.**
 
 **1.4 — Foundation (Phase 4 step 1, no cloud)**
 - Permanent ids, per-entry confirmation, protocol version, send changes only.

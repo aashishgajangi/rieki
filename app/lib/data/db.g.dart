@@ -700,6 +700,300 @@ class CountersCompanion extends UpdateCompanion<CounterRow> {
   }
 }
 
+class $HeldBillsTable extends HeldBills
+    with TableInfo<$HeldBillsTable, HeldBillRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HeldBillsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _heldAtMeta = const VerificationMeta('heldAt');
+  @override
+  late final GeneratedColumn<DateTime> heldAt = GeneratedColumn<DateTime>(
+    'held_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  @override
+  late final GeneratedColumn<String> label = GeneratedColumn<String>(
+    'label',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _draftMeta = const VerificationMeta('draft');
+  @override
+  late final GeneratedColumn<String> draft = GeneratedColumn<String>(
+    'draft',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, heldAt, label, draft];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'held_bills';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HeldBillRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('held_at')) {
+      context.handle(
+        _heldAtMeta,
+        heldAt.isAcceptableOrUnknown(data['held_at']!, _heldAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_heldAtMeta);
+    }
+    if (data.containsKey('label')) {
+      context.handle(
+        _labelMeta,
+        label.isAcceptableOrUnknown(data['label']!, _labelMeta),
+      );
+    }
+    if (data.containsKey('draft')) {
+      context.handle(
+        _draftMeta,
+        draft.isAcceptableOrUnknown(data['draft']!, _draftMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_draftMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  HeldBillRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HeldBillRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      heldAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}held_at'],
+      )!,
+      label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}label'],
+      )!,
+      draft: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}draft'],
+      )!,
+    );
+  }
+
+  @override
+  $HeldBillsTable createAlias(String alias) {
+    return $HeldBillsTable(attachedDatabase, alias);
+  }
+}
+
+class HeldBillRow extends DataClass implements Insertable<HeldBillRow> {
+  final int id;
+  final DateTime heldAt;
+  final String label;
+
+  /// The bill as JSON (saleDraftToJson).
+  final String draft;
+  const HeldBillRow({
+    required this.id,
+    required this.heldAt,
+    required this.label,
+    required this.draft,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['held_at'] = Variable<DateTime>(heldAt);
+    map['label'] = Variable<String>(label);
+    map['draft'] = Variable<String>(draft);
+    return map;
+  }
+
+  HeldBillsCompanion toCompanion(bool nullToAbsent) {
+    return HeldBillsCompanion(
+      id: Value(id),
+      heldAt: Value(heldAt),
+      label: Value(label),
+      draft: Value(draft),
+    );
+  }
+
+  factory HeldBillRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HeldBillRow(
+      id: serializer.fromJson<int>(json['id']),
+      heldAt: serializer.fromJson<DateTime>(json['heldAt']),
+      label: serializer.fromJson<String>(json['label']),
+      draft: serializer.fromJson<String>(json['draft']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'heldAt': serializer.toJson<DateTime>(heldAt),
+      'label': serializer.toJson<String>(label),
+      'draft': serializer.toJson<String>(draft),
+    };
+  }
+
+  HeldBillRow copyWith({
+    int? id,
+    DateTime? heldAt,
+    String? label,
+    String? draft,
+  }) => HeldBillRow(
+    id: id ?? this.id,
+    heldAt: heldAt ?? this.heldAt,
+    label: label ?? this.label,
+    draft: draft ?? this.draft,
+  );
+  HeldBillRow copyWithCompanion(HeldBillsCompanion data) {
+    return HeldBillRow(
+      id: data.id.present ? data.id.value : this.id,
+      heldAt: data.heldAt.present ? data.heldAt.value : this.heldAt,
+      label: data.label.present ? data.label.value : this.label,
+      draft: data.draft.present ? data.draft.value : this.draft,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeldBillRow(')
+          ..write('id: $id, ')
+          ..write('heldAt: $heldAt, ')
+          ..write('label: $label, ')
+          ..write('draft: $draft')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, heldAt, label, draft);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HeldBillRow &&
+          other.id == this.id &&
+          other.heldAt == this.heldAt &&
+          other.label == this.label &&
+          other.draft == this.draft);
+}
+
+class HeldBillsCompanion extends UpdateCompanion<HeldBillRow> {
+  final Value<int> id;
+  final Value<DateTime> heldAt;
+  final Value<String> label;
+  final Value<String> draft;
+  const HeldBillsCompanion({
+    this.id = const Value.absent(),
+    this.heldAt = const Value.absent(),
+    this.label = const Value.absent(),
+    this.draft = const Value.absent(),
+  });
+  HeldBillsCompanion.insert({
+    this.id = const Value.absent(),
+    required DateTime heldAt,
+    this.label = const Value.absent(),
+    required String draft,
+  }) : heldAt = Value(heldAt),
+       draft = Value(draft);
+  static Insertable<HeldBillRow> custom({
+    Expression<int>? id,
+    Expression<DateTime>? heldAt,
+    Expression<String>? label,
+    Expression<String>? draft,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (heldAt != null) 'held_at': heldAt,
+      if (label != null) 'label': label,
+      if (draft != null) 'draft': draft,
+    });
+  }
+
+  HeldBillsCompanion copyWith({
+    Value<int>? id,
+    Value<DateTime>? heldAt,
+    Value<String>? label,
+    Value<String>? draft,
+  }) {
+    return HeldBillsCompanion(
+      id: id ?? this.id,
+      heldAt: heldAt ?? this.heldAt,
+      label: label ?? this.label,
+      draft: draft ?? this.draft,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (heldAt.present) {
+      map['held_at'] = Variable<DateTime>(heldAt.value);
+    }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
+    if (draft.present) {
+      map['draft'] = Variable<String>(draft.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeldBillsCompanion(')
+          ..write('id: $id, ')
+          ..write('heldAt: $heldAt, ')
+          ..write('label: $label, ')
+          ..write('draft: $draft')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $ThisDeviceTable extends ThisDevice
     with TableInfo<$ThisDeviceTable, DeviceRow> {
   @override
@@ -21186,6 +21480,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $ProLicenceTable proLicence = $ProLicenceTable(this);
   late final $CountersTable counters = $CountersTable(this);
+  late final $HeldBillsTable heldBills = $HeldBillsTable(this);
   late final $ThisDeviceTable thisDevice = $ThisDeviceTable(this);
   late final $OutboxTable outbox = $OutboxTable(this);
   late final $SyncLogTable syncLog = $SyncLogTable(this);
@@ -21237,6 +21532,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     proLicence,
     counters,
+    heldBills,
     thisDevice,
     outbox,
     syncLog,
@@ -21711,6 +22007,188 @@ typedef $$CountersTableProcessedTableManager =
       $$CountersTableUpdateCompanionBuilder,
       (CounterRow, BaseReferences<_$AppDatabase, $CountersTable, CounterRow>),
       CounterRow,
+      PrefetchHooks Function()
+    >;
+typedef $$HeldBillsTableCreateCompanionBuilder = HeldBillsCompanion Function({
+  Value<int> id,
+  required DateTime heldAt,
+  Value<String> label,
+  required String draft,
+});
+typedef $$HeldBillsTableUpdateCompanionBuilder = HeldBillsCompanion Function({
+  Value<int> id,
+  Value<DateTime> heldAt,
+  Value<String> label,
+  Value<String> draft,
+});
+
+class $$HeldBillsTableFilterComposer
+    extends Composer<_$AppDatabase, $HeldBillsTable> {
+  $$HeldBillsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get heldAt => $composableBuilder(
+    column: $table.heldAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get draft => $composableBuilder(
+    column: $table.draft,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$HeldBillsTableOrderingComposer
+    extends Composer<_$AppDatabase, $HeldBillsTable> {
+  $$HeldBillsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get heldAt => $composableBuilder(
+    column: $table.heldAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get draft => $composableBuilder(
+    column: $table.draft,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$HeldBillsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HeldBillsTable> {
+  $$HeldBillsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get heldAt =>
+      $composableBuilder(column: $table.heldAt, builder: (column) => column);
+
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
+
+  GeneratedColumn<String> get draft =>
+      $composableBuilder(column: $table.draft, builder: (column) => column);
+}
+
+class $$HeldBillsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HeldBillsTable,
+          HeldBillRow,
+          $$HeldBillsTableFilterComposer,
+          $$HeldBillsTableOrderingComposer,
+          $$HeldBillsTableAnnotationComposer,
+          $$HeldBillsTableCreateCompanionBuilder,
+          $$HeldBillsTableUpdateCompanionBuilder,
+          (
+            HeldBillRow,
+            BaseReferences<_$AppDatabase, $HeldBillsTable, HeldBillRow>,
+          ),
+          HeldBillRow,
+          PrefetchHooks Function()
+        > {
+  $$HeldBillsTableTableManager(_$AppDatabase db, $HeldBillsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HeldBillsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HeldBillsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HeldBillsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<DateTime> heldAt = const Value.absent(),
+                Value<String> label = const Value.absent(),
+                Value<String> draft = const Value.absent(),
+              }) => HeldBillsCompanion(
+                id: id,
+                heldAt: heldAt,
+                label: label,
+                draft: draft,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required DateTime heldAt,
+                Value<String> label = const Value.absent(),
+                required String draft,
+              }) => HeldBillsCompanion.insert(
+                id: id,
+                heldAt: heldAt,
+                label: label,
+                draft: draft,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$HeldBillsTable, HeldBillRow>(table),
+                  BaseReferences<_$AppDatabase, $HeldBillsTable, HeldBillRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$HeldBillsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HeldBillsTable,
+      HeldBillRow,
+      $$HeldBillsTableFilterComposer,
+      $$HeldBillsTableOrderingComposer,
+      $$HeldBillsTableAnnotationComposer,
+      $$HeldBillsTableCreateCompanionBuilder,
+      $$HeldBillsTableUpdateCompanionBuilder,
+      (
+        HeldBillRow,
+        BaseReferences<_$AppDatabase, $HeldBillsTable, HeldBillRow>,
+      ),
+      HeldBillRow,
       PrefetchHooks Function()
     >;
 typedef $$ThisDeviceTableCreateCompanionBuilder = ThisDeviceCompanion Function({
@@ -38719,6 +39197,8 @@ class $AppDatabaseManager {
       $$ProLicenceTableTableManager(_db, _db.proLicence);
   $$CountersTableTableManager get counters =>
       $$CountersTableTableManager(_db, _db.counters);
+  $$HeldBillsTableTableManager get heldBills =>
+      $$HeldBillsTableTableManager(_db, _db.heldBills);
   $$ThisDeviceTableTableManager get thisDevice =>
       $$ThisDeviceTableTableManager(_db, _db.thisDevice);
   $$OutboxTableTableManager get outbox =>

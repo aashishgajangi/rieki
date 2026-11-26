@@ -51,6 +51,9 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
   List<ItemRow> items = [];
   List<ConversionRow> conversions = [];
 
+  /// Bills parked at this counter (1.3 "Hold"), oldest first.
+  List<HeldBillRow> heldBills = [];
+
   /// Items' own prices per selling unit (docs R1b).
   List<UnitPriceRow> unitPrices = [];
   List<SupplierRow> suppliers = [];
@@ -128,6 +131,7 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
     on('i', db.watchItems(includeArchived: true), (v) => items = v);
     on('c', db.watchConversions(), (v) => conversions = v);
     on('up', db.watchUnitPrices(), (v) => unitPrices = v);
+    on('held', db.watchHeldBills(), (v) => heldBills = v);
     on('s', db.watchSuppliers(), (v) => suppliers = v);
     on('f', db.watchFormulas(), (v) => formulas = v);
     on('l', db.watchFormulaLines(), (v) => formulaLines = v);

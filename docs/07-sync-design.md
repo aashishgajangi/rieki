@@ -98,6 +98,10 @@ and the full bill; the owner counts the shelf / records the batch, then taps
 - `have`: the helper sends the main's change token it holds; with nothing to
   send and nothing changed, the main answers "same" without the book.
 - Device names are set on the main (tap a name) and travel with the book.
+- A sale entry carries the bill discount (`billDisc`, `billDiscPct`, 1.3);
+  before that a helper's bill discount was lost on the main.
+- Bills parked with "Hold" (`held_bills`) belong to the device: not synced,
+  kept when a helper takes in the main book (like `outbox`).
 - The main only answers; it shows each device's last sync, in red after
   10 minutes. A phone as main stops answering when Android pauses Rieki in
   the background: a computer at the counter is the steadier main device

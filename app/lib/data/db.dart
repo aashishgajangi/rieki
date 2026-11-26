@@ -753,10 +753,23 @@ class Counters extends Table {
   Set<Column> get primaryKey => {key};
 }
 
+/// A bill parked at the counter ("Hold", 1.3): kept on this device only —
+/// not synced, and kept when a helper takes in the main book. Schema v31.
+@DataClassName('HeldBillRow')
+class HeldBills extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  DateTimeColumn get heldAt => dateTime()();
+  TextColumn get label => text().withDefault(const Constant(''))();
+
+  /// The bill as JSON (saleDraftToJson).
+  TextColumn get draft => text()();
+}
+
 @DriftDatabase(
   tables: [
     ProLicence,
     Counters,
+    HeldBills,
     ThisDevice,
     Outbox,
     SyncLog,
@@ -838,7 +851,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 30;
+  int get schemaVersion => 31;
 
   /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
   /// add a column only if it is not there yet.
@@ -866,6 +879,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
+      }
+      if (from < 31) {
+        final has = await customSelect("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'held_bills'").get();
+        if (has.isEmpty) await m.createTable(heldBills);
       }
       if (from < 30) {
         final has = await customSelect("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'item_unit_prices'").get();
@@ -1092,6 +1109,7 @@ class AppDatabase extends _$AppDatabase {
 
   Stream<List<ConversionRow>> watchConversions() => select(itemConversions).watch();
   Stream<List<UnitPriceRow>> watchUnitPrices() => select(itemUnitPrices).watch();
+  Stream<List<HeldBillRow>> watchHeldBills() => (select(heldBills)..orderBy([(h) => OrderingTerm.asc(h.heldAt)])).watch();
 
   Future<List<ConversionRow>> conversionsFor(int itemId) =>
       (select(itemConversions)..where((c) => c.itemId.equals(itemId))).get();

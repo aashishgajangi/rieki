@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 
 import '../../widgets/barcode_scan.dart';
@@ -14,6 +17,7 @@ import '../items/set_price_dialog.dart';
 import '../production/production_screen.dart' show RunEditor;
 import '../purchase/purchase_screen.dart' show PurchaseEditor;
 import '../../data/stock_service.dart' show PurchaseDraft;
+import '../../data/sync_service.dart' show saleDraftToJson, saleDraftFromJson;
 import 'customers_screen.dart' show CustomerEditor;
 import 'invoice_pdf.dart';
 import 'sales_list.dart';
@@ -326,6 +330,125 @@ class _BillingScreenState extends State<BillingScreen> {
     ),
   );
 
+  /// A fresh bill, keeping the channel and the GST style.
+  void _clearBill() {
+    draft = SaleDraft()
+      ..channelId = draft.channelId
+      ..pricesIncludeTax = draft.pricesIncludeTax;
+    payMode = PayMode.cash;
+    split = false;
+    reviewing = false;
+    query = '';
+    _search.clear();
+    error = null;
+    gen++;
+  }
+
+  /// "Hold": parks this bill on this device and starts a fresh one (1.3).
+  Future<void> _hold(RiekiStore store, {bool quiet = false}) async {
+    if (draft.lines.isEmpty) return;
+    final now = DateTime.now();
+    final label = store.salesSvc.customer(draft.customerId)?.name ??
+        'Bill held at ${now.hour}:${now.minute.toString().padLeft(2, '0')}';
+    await store.db.into(store.db.heldBills).insert(
+      HeldBillsCompanion.insert(heldAt: now, label: Value(label), draft: jsonEncode(saleDraftToJson(draft))),
+    );
+    if (!mounted) return;
+    setState(_clearBill);
+    if (!quiet) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('Held: $label. Resume it from “Held” at the top.')));
+    }
+  }
+
+  /// Back to a held bill; the bill open now is held first, so none is lost.
+  Future<void> _resume(RiekiStore store, HeldBillRow h) async {
+    if (draft.lines.isNotEmpty) await _hold(store, quiet: true);
+    final back = _heldDraft(store, h);
+    await (store.db.delete(store.db.heldBills)..where((x) => x.id.equals(h.id))).go();
+    if (!mounted) return;
+    setState(() {
+      _clearBill();
+      draft = back;
+    });
+  }
+
+  /// A held bill back, without lines of items deleted since; dated now.
+  SaleDraft _heldDraft(RiekiStore store, HeldBillRow h) {
+    final d = saleDraftFromJson(jsonDecode(h.draft) as Map<String, Object?>)
+      ..date = DateTime.now()
+      ..paid.clear();
+    d.lines.removeWhere((l) => store.item(l.itemId!) == null);
+    return d;
+  }
+
+  /// Total of a held bill for the list ('—' when it cannot be worked out now).
+  String _heldTotal(RiekiStore store, HeldBillRow h) {
+    try {
+      final d = _heldDraft(store, h);
+      return inr(store.salesSvc.preview(d).total);
+    } catch (_) {
+      return '—';
+    }
+  }
+
+  Future<void> _showHeld(RiekiStore store) async {
+    final pick = await showModalBottomSheet<(HeldBillRow, bool)>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+              child: Text('Held bills', style: Theme.of(c).textTheme.titleMedium),
+            ),
+            if (draft.lines.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text('The bill open now will be held when you resume another.', style: Theme.of(c).textTheme.bodySmall),
+              ),
+            for (final h in store.heldBills)
+              ListTile(
+                leading: const Icon(Icons.pause_circle_outline),
+                title: Text(h.label),
+                subtitle: Text(
+                  '${(jsonDecode(h.draft)['lines'] as List).length} items · held ${h.heldAt.hour}:${h.heldAt.minute.toString().padLeft(2, '0')}',
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_heldTotal(store, h), style: Theme.of(c).textTheme.titleSmall),
+                    IconButton(tooltip: 'Delete held bill', icon: const Icon(Icons.delete_outline), onPressed: () => Navigator.pop(c, (h, false))),
+                  ],
+                ),
+                onTap: () => Navigator.pop(c, (h, true)),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (pick == null || !mounted) return;
+    final (h, resume) = pick;
+    if (resume) return _resume(store, h);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Delete “${h.label}”?'),
+        content: const Text('The held bill is removed. Nothing was sold, so stock does not change.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (ok == true) await (store.db.delete(store.db.heldBills)..where((x) => x.id.equals(h.id))).go();
+  }
+
   /// Adds one [unit] of [item] (default: its stock unit), or one more to its line.
   void _add(RiekiStore store, ItemRow item, {String? unit}) {
     final u = unit ?? item.stockUnit;
@@ -517,16 +640,8 @@ class _BillingScreenState extends State<BillingScreen> {
       final sale = await (store.db.select(store.db.sales)..where((s) => s.id.equals(id))).getSingleOrNull();
       if (!mounted) return;
       setState(() {
-        draft = SaleDraft()
-          ..channelId = draft.channelId
-          ..pricesIncludeTax = draft.pricesIncludeTax;
-        payMode = PayMode.cash;
-        split = false;
-        reviewing = false;
+        _clearBill();
         posting = false;
-        query = '';
-        _search.clear();
-        gen++;
       });
       if (!mounted) return;
       showDialog(
@@ -599,6 +714,18 @@ class _BillingScreenState extends State<BillingScreen> {
           title: Text(title),
           actions: [
             if (editing == null) ...[
+              if (draft.lines.isNotEmpty)
+                IconButton(
+                  tooltip: 'Hold this bill (serve the next customer)',
+                  onPressed: () => _hold(store),
+                  icon: const Icon(Icons.pause_circle_outline),
+                ),
+              if (store.heldBills.isNotEmpty)
+                TextButton.icon(
+                  onPressed: () => _showHeld(store),
+                  icon: const Icon(Icons.playlist_play),
+                  label: Text('Held (${store.heldBills.length})'),
+                ),
               IconButton(
                 tooltip: 'How does this work?',
                 onPressed: () => showHelp(context, 'Billing', Help.billing),

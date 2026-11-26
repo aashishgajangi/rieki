@@ -479,6 +479,34 @@ void main() {
     expect(phone.store.unitPricesOf(cover), {'box': di(140)});
     expect(phone.store.converter(cover).toStock(one, Units.parse('box')), di(10));
 
+    // 6. A bill parked on the helper (1.3 "Hold") stays there through a sync
+    //    and never reaches the main.
+    await pc.db.into(pc.db.heldBills).insert(HeldBillsCompanion.insert(heldAt: DateTime.now(), draft: '{"lines":[]}'));
+    await settle();
+    phone.ctl.server.changed();
+    await pc.ctl.syncNow();
+    await settle();
+    expect(pc.ctl.lastError, isNull);
+    expect(pc.store.heldBills.length, 1);
+    expect(phone.store.heldBills, isEmpty);
+
+    // 7. A bill with a bill discount made on a helper reaches the main with
+    //    the same total (the discount was lost before 1.3).
+    final off = cashBill(cover, 4)
+      ..discount = di(10)
+      ..discountPercent = true;
+    off.paid[PayMode.cash] = pc.store.salesSvc.preview(off).total;
+    final offId = await pc.store.salesSvc.post(off);
+    await settle();
+    final mine = await (pc.db.select(pc.db.sales)..where((x) => x.id.equals(offId))).getSingle();
+    await pc.ctl.syncNow();
+    await settle();
+    expect(pc.ctl.lastProblems, isEmpty);
+    final theirs = phone.store.sales.firstWhere((x) => x.invoiceNo == mine.invoiceNo);
+    expect(theirs.total, mine.total);
+    expect(theirs.taxable, mine.taxable);
+    expect(theirs.total, di(54)); // 4 × ₹15 = ₹60, 10% off
+
     await pc.close();
     await phone.close();
     dir.deleteSync(recursive: true);
