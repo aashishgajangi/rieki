@@ -6,7 +6,8 @@ business switches, item types and units** — all general. Industry names exist
 only in marketing (website pages per trade for search), never in the app.
 Rule 5 still holds: no `if (industry == …)` anywhere.
 
-Status: design for release 1.2 — not built yet.
+Status: release 1.2 — core done (`business_switches.dart`, tests prove every
+old pack gives the same behaviour); app screens next.
 
 ## 1. Modules (unchanged, `rieki_core/lib/src/modules.dart`)
 Billing (always offered) · Stock · Making · Costing · Labels · Credit.
@@ -65,7 +66,9 @@ General dimensions: weight (mg, g, kg, quintal, tonne), volume (ml, l), count
 (pcs, dozen), length (mm, cm, m, inch, ft), area (sq m, sq ft), and per-item
 pack units (box = 12 pcs, bag = 50 kg). Each item has one base (stock) unit;
 the unit list in the item form shows the common ones first (pcs, kg, g, l,
-ml, m, box) — no per-industry list. Second selling unit with its own price:
+ml, m; a maker that sells food starts with kg, everyone else with pcs) — no
+per-industry list. Makers' new items keep batches; sellers' don't (expiry
+works without). Second selling unit with its own price:
 release 1.3.
 
 ## 6. Setup (one screen, replaces "What do you do?" + "Which industry?")
@@ -84,7 +87,7 @@ turned **once** into switches; nothing else in the book changes:
 | Old pack | Switches |
 |---|---|
 | food | I sell food, expiry, words = Recipe |
-| retail (Food & grocery shop) | I sell food, expiry, words = Recipe |
+| retail (Food & grocery shop) | I sell food, expiry, warranty, words = Recipe |
 | shop | warranty, words = Recipe |
 | electronics | serial, warranty, words = Bill of materials |
 
