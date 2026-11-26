@@ -511,4 +511,47 @@ void main() {
     await phone.close();
     dir.deleteSync(recursive: true);
   });
+
+  test('permanent ids filled on a helper do not flood its outbox (docs/08)', () async {
+    final dir = Directory.systemTemp.createTempSync('rieki_uid');
+    final phone = Device('${dir.path}/phone.sqlite');
+    final pc = Device('${dir.path}/pc.sqlite');
+    await phone.start();
+    await phone.db.saveBusiness(
+      BusinessesCompanion.insert(name: 'Om Mobiles', type: BusinessType.reseller, gstScheme: GstScheme.regular, stateCode: '27', packId: 'shop'),
+    );
+    for (final n in ['Cover', 'Charger', 'Cable']) {
+      await phone.db.saveItem(
+        ItemsCompanion.insert(name: n, kind: ItemKind.purchased, stockUnit: 'pcs', tracking: Tracking.none, gstRate: di(18)),
+        const [],
+      );
+    }
+    await phone.db.into(phone.db.proLicence).insert(
+      ProLicenceCompanion.insert(id: const Value(1), source: 'licence', proUntil: DateTime(2099), devices: 3),
+    );
+    await settle();
+    await pc.start();
+    final o = await phone.ctl.newOffer();
+    await pc.ctl.join(PairingOffer('127.0.0.1:${phone.ctl.server.port}', o.id, o.secret, o.business), name: 'PC', safetyCopy: false);
+    await settle();
+    // The same item has the same permanent id on both devices.
+    String uidOf(Device dv, String name) => dv.store.items.firstWhere((i) => i.name == name).uid!;
+    expect(uidOf(pc, 'Charger'), uidOf(phone, 'Charger'));
+
+    // A helper book with ids missing (as right after the upgrade).
+    await pc.db.syncTriggers(helper: false);
+    await pc.db.customStatement('UPDATE items SET uid = NULL');
+    await pc.db.syncTriggers(helper: true);
+    final before = (await pc.store.sync.pending()).length;
+    pc.ctl.dispose();
+    pc.store.dispose();
+    await pc.db.close();
+    await pc.open();
+    expect(pc.store.items.every((i) => i.uid != null), isTrue);
+    expect((await pc.store.sync.pending()).length, before); // no fake edits
+    await phone.close();
+    pc.store.dispose();
+    await pc.db.close();
+    dir.deleteSync(recursive: true);
+  });
 }

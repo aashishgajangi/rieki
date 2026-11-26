@@ -15,6 +15,7 @@ const fixtures = {
   'book-v23-r1.1.3.sqlite': 23,
   'book-v26-r1.1.4.sqlite': 26,
   'book-v28-r1.1.5.sqlite': 28, // 1.1.5 code upgrading the 1.1.4 book
+  'book-v31-r1.3.0.sqlite': 31, // 1.3.0 code upgrading the 1.1.5 book
 };
 
 Future<Map<String, Set<String>>> shape(AppDatabase db) async {
@@ -73,6 +74,25 @@ void main() {
       expect(store.pack.formulaTerm, 'Recipe');
       expect(store.pack.production, isTrue);
       expect(store.modules, defaultModules(foodPack));
+
+      // Permanent ids (docs/08, v32): every travelling row has one, none twice.
+      for (final t in db.allTables) {
+        if (!t.$columns.any((c) => c.name == 'uid') || t.actualTableName == 'outbox') continue;
+        final n = t.actualTableName;
+        final r = (await db.customSelect('SELECT count(*) AS a, count(DISTINCT uid) AS b, sum(uid IS NULL) AS c FROM $n').getSingle()).data;
+        expect(r['c'] ?? 0, 0, reason: '$n: rows without uid');
+        expect(r['a'], r['b'], reason: '$n: repeated uid');
+      }
+      final ladooUid = (await db.customSelect("SELECT uid FROM items WHERE name = 'Ladoo'").getSingle()).read<String>('uid');
+      expect(ladooUid, matches(RegExp(r'^[0-9a-f]{24}$')));
+      // A new row gets its own id.
+      final id = await db.saveItem(
+        ItemsCompanion.insert(name: 'Barfi', kind: ItemKind.manufactured, stockUnit: 'pcs', tracking: Tracking.batch, gstRate: di(5)),
+        const [],
+      );
+      final barfi = await (db.select(db.items)..where((i) => i.id.equals(id))).getSingle();
+      expect(barfi.uid, matches(RegExp(r'^[0-9a-f]{24}$')));
+      expect(barfi.uid, isNot(ladooUid));
 
       // And it still works: one more bill.
       store.dispose();

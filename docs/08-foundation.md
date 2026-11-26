@@ -1,6 +1,8 @@
 # 08 — Foundation for staff, delivery and cloud (release 1.4)
 
-Status: design, 2026-11-26 — owner to check before code. No new screens for
+Status: building (owner said go 2026-11-26). Step 1 done: `uid` on 28 tables
++ `made_on` on 9 document tables (schema v32), filled at open with change
+notes off, unique index; fixtures 1.1.3–1.3.0 upgrade. No new screens for
 the owner except "Made on …" on bills and entries.
 
 ## Why

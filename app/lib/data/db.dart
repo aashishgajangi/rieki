@@ -19,6 +19,23 @@ class RationalConverter extends TypeConverter<Rational, String> {
 
 const _r = RationalConverter();
 
+final _rand = Random.secure();
+
+/// A permanent id (docs/08): 24 random hex characters, made once, the same
+/// on every device, never reused.
+String newUid() => [for (var i = 0; i < 12; i++) _rand.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
+
+/// Every record that travels between devices (docs/08 A, schema v32).
+mixin Uid on Table {
+  TextColumn get uid => text().nullable().clientDefault(newUid)();
+}
+
+/// Documents: the device the entry was made on (docs/08 D, schema v32);
+/// null for entries made before 1.4.
+mixin MadeOn on Table {
+  TextColumn get madeOn => text().nullable()();
+}
+
 /// Single row (id = 1): the business profile chosen in the setup wizard.
 @DataClassName('BusinessRow')
 class Businesses extends Table {
@@ -85,7 +102,7 @@ enum FoodMark { veg, nonVeg }
 enum SoldAs { packed, loose, both }
 
 @DataClassName('ItemRow')
-class Items extends Table {
+class Items extends Table with Uid {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text().withLength(min: 1, max: 120)();
   TextColumn get kind => textEnum<ItemKind>()();
@@ -147,7 +164,7 @@ class Items extends Table {
 }
 
 @DataClassName('ConversionRow')
-class ItemConversions extends Table {
+class ItemConversions extends Table with Uid {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get itemId => integer().references(Items, #id, onDelete: KeyAction.cascade)();
   TextColumn get fromQty => text().map(_r)();
@@ -160,7 +177,7 @@ class ItemConversions extends Table {
 /// for kaju kept in kg), before GST like every price. Schema v30. A unit
 /// without a row here sells at the stock price converted (R1).
 @DataClassName('UnitPriceRow')
-class ItemUnitPrices extends Table {
+class ItemUnitPrices extends Table with Uid {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get itemId => integer().references(Items, #id, onDelete: KeyAction.cascade)();
   TextColumn get unit => text()();
@@ -168,7 +185,7 @@ class ItemUnitPrices extends Table {
 }
 
 @DataClassName('SupplierRow')
-class Suppliers extends Table {
+class Suppliers extends Table with Uid {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text().withLength(min: 1, max: 120)();
   TextColumn get phone => text().withDefault(const Constant(''))();
@@ -184,7 +201,7 @@ class Suppliers extends Table {
 }
 
 @DataClassName('FormulaRow')
-class Formulas extends Table {
+class Formulas extends Table with Uid {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get outputItemId => integer().unique().references(Items, #id, onDelete: KeyAction.cascade)();
   TextColumn get outputQty => text().map(_r)();
@@ -206,7 +223,7 @@ class Formulas extends Table {
 enum OutputMode { fromIngredients, weighed, counted }
 
 @DataClassName('FormulaLineRow')
-class FormulaLines extends Table {
+class FormulaLines extends Table with Uid {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get formulaId => integer().references(Formulas, #id, onDelete: KeyAction.cascade)();
   IntColumn get sortOrder => integer()();
@@ -217,7 +234,7 @@ class FormulaLines extends Table {
 }
 
 @DataClassName('DirectCostRow')
-class FormulaDirectCosts extends Table {
+class FormulaDirectCosts extends Table with Uid {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get formulaId => integer().references(Formulas, #id, onDelete: KeyAction.cascade)();
   IntColumn get sortOrder => integer()();
@@ -229,7 +246,7 @@ class FormulaDirectCosts extends Table {
 // ---------------- M2: purchases & stock (schema v3) ----------------
 
 @DataClassName('PurchaseBillRow')
-class PurchaseBills extends Table {
+class PurchaseBills extends Table with Uid, MadeOn {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get supplierId => integer().nullable().references(Suppliers, #id)();
   TextColumn get billNo => text().withDefault(const Constant(''))();
@@ -257,7 +274,7 @@ class PurchaseBills extends Table {
 }
 
 @DataClassName('PurchaseLineRow')
-class PurchaseBillLines extends Table {
+class PurchaseBillLines extends Table with Uid {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get billId => integer().references(PurchaseBills, #id)();
   IntColumn get itemId => integer().references(Items, #id)();
@@ -276,7 +293,7 @@ class PurchaseBillLines extends Table {
 }
 
 @DataClassName('PurchaseChargeRow')
-class PurchaseCharges extends Table {
+class PurchaseCharges extends Table with Uid {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get billId => integer().references(PurchaseBills, #id)();
   TextColumn get name => text()();
@@ -286,7 +303,7 @@ class PurchaseCharges extends Table {
 /// A batch / lot of stock. Balances are never stored — they are derived
 /// from [StockMovements] (append-only ledger, docs R3).
 @DataClassName('LotRow')
-class Lots extends Table {
+class Lots extends Table with Uid {
   TextColumn get id => text()();
   IntColumn get itemId => integer().references(Items, #id)();
   DateTimeColumn get receivedAt => dateTime()();
@@ -300,7 +317,7 @@ class Lots extends Table {
 
 /// Append-only. Never updated or deleted; corrections are reversal rows.
 @DataClassName('MovementRow')
-class StockMovements extends Table {
+class StockMovements extends Table with Uid {
   /// Equals the engine sequence number (assigned by the engine, not SQLite).
   IntColumn get id => integer()();
   IntColumn get itemId => integer().references(Items, #id)();
@@ -328,7 +345,7 @@ class StockMovements extends Table {
 /// helper's entry that reaches main late but happened before a count here is
 /// already in what was counted (docs R22a).
 @DataClassName('StockCountRow')
-class StockCounts extends Table {
+class StockCounts extends Table with Uid, MadeOn {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get itemId => integer().references(Items, #id)();
 
@@ -341,7 +358,7 @@ class StockCounts extends Table {
 // ---------------- M3: production (schema v4) ----------------
 
 @DataClassName('RunRow')
-class ProductionRuns extends Table {
+class ProductionRuns extends Table with Uid, MadeOn {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get formulaId => integer().nullable()();
   IntColumn get outputItemId => integer().references(Items, #id)();
@@ -365,7 +382,7 @@ class ProductionRuns extends Table {
 }
 
 @DataClassName('RunLineRow')
-class ProductionRunLines extends Table {
+class ProductionRunLines extends Table with Uid {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get runId => integer().references(ProductionRuns, #id)();
   IntColumn get itemId => integer().references(Items, #id)();
@@ -385,7 +402,7 @@ enum PayMode { cash, upi, card, bank }
 enum SaleChannel { counter, dealer, swiggy, zomato, website, order }
 
 @DataClassName('CustomerRow')
-class Customers extends Table {
+class Customers extends Table with Uid {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text().withLength(min: 1, max: 120)();
   TextColumn get phone => text().withDefault(const Constant(''))();
@@ -401,7 +418,7 @@ class Customers extends Table {
 }
 
 @DataClassName('SaleRow')
-class Sales extends Table {
+class Sales extends Table with Uid, MadeOn {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get invoiceNo => text().unique()();
   DateTimeColumn get date => dateTime()();
@@ -430,7 +447,7 @@ class Sales extends Table {
 }
 
 @DataClassName('SaleLineRow')
-class SaleLines extends Table {
+class SaleLines extends Table with Uid {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get saleId => integer().references(Sales, #id)();
   IntColumn get itemId => integer().references(Items, #id)();
@@ -455,7 +472,7 @@ class SaleLines extends Table {
 
 /// Money received: at billing time (saleId set) or later against dues.
 @DataClassName('PaymentRow')
-class Payments extends Table {
+class Payments extends Table with Uid, MadeOn {
   IntColumn get id => integer().autoIncrement()();
   DateTimeColumn get date => dateTime()();
   IntColumn get customerId => integer().nullable().references(Customers, #id)();
@@ -471,7 +488,7 @@ class Payments extends Table {
 enum ExpenseKind { expense, investment }
 
 @DataClassName('ExpenseRow')
-class Expenses extends Table {
+class Expenses extends Table with Uid, MadeOn {
   IntColumn get id => integer().autoIncrement()();
   DateTimeColumn get date => dateTime()();
   TextColumn get kind => textEnum<ExpenseKind>()();
@@ -485,7 +502,7 @@ class Expenses extends Table {
 // ---------------- Configurable sales channels (schema v8) ----------------
 
 @DataClassName('ChannelRow')
-class SalesChannels extends Table {
+class SalesChannels extends Table with Uid {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text().withLength(min: 1, max: 60)();
 
@@ -502,7 +519,7 @@ class SalesChannels extends Table {
 // ---------------- Sales returns / credit notes (schema v10) ----------------
 
 @DataClassName('CreditNoteRow')
-class CreditNotes extends Table {
+class CreditNotes extends Table with Uid, MadeOn {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get noteNo => text().unique()();
   DateTimeColumn get date => dateTime()();
@@ -525,7 +542,7 @@ class CreditNotes extends Table {
 }
 
 @DataClassName('CreditNoteLineRow')
-class CreditNoteLines extends Table {
+class CreditNoteLines extends Table with Uid {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get noteId => integer().references(CreditNotes, #id)();
   IntColumn get saleLineId => integer().references(SaleLines, #id)();
@@ -547,7 +564,7 @@ class CreditNoteLines extends Table {
 // ---------------- Purchase returns / debit notes (schema v11) ----------------
 
 @DataClassName('DebitNoteRow')
-class DebitNotes extends Table {
+class DebitNotes extends Table with Uid, MadeOn {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get noteNo => text().unique()();
   DateTimeColumn get date => dateTime()();
@@ -570,7 +587,7 @@ class DebitNotes extends Table {
 }
 
 @DataClassName('DebitNoteLineRow')
-class DebitNoteLines extends Table {
+class DebitNoteLines extends Table with Uid {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get noteId => integer().references(DebitNotes, #id)();
   IntColumn get billLineId => integer().references(PurchaseBillLines, #id)();
@@ -586,7 +603,7 @@ class DebitNoteLines extends Table {
 
 /// Money paid to suppliers: at purchase time (billId set) or later.
 @DataClassName('SupplierPaymentRow')
-class SupplierPayments extends Table {
+class SupplierPayments extends Table with Uid, MadeOn {
   IntColumn get id => integer().autoIncrement()();
   DateTimeColumn get date => dateTime()();
   IntColumn get supplierId => integer().nullable().references(Suppliers, #id)();
@@ -600,7 +617,7 @@ class SupplierPayments extends Table {
 /// Edit history (schema v14): a snapshot of a bill before each edit. Bills
 /// are edited in place (same number); the stock ledger gets reversals.
 @DataClassName('RevisionRow')
-class Revisions extends Table {
+class Revisions extends Table with Uid {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get kind => text()(); // 'sale' | 'purchase'
   IntColumn get docId => integer()();
@@ -617,7 +634,7 @@ class Revisions extends Table {
 /// a bill read from a PDF or photo is posted (docs R21). supplierId null =
 /// learned without a supplier.
 @DataClassName('ItemAliasRow')
-class ItemAliases extends Table {
+class ItemAliases extends Table with Uid {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get supplierId => integer().nullable()();
 
@@ -851,7 +868,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 31;
+  int get schemaVersion => 32;
 
   /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
   /// add a column only if it is not there yet.
@@ -879,6 +896,14 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
+      }
+      if (from < 32) {
+        // Permanent ids and "made on" (docs/08): ids are filled in beforeOpen.
+        for (final t in allTables) {
+          for (final c in t.$columns) {
+            if (c.name == 'uid' || c.name == 'made_on') await _addColumnIfMissing(m, t, c);
+          }
+        }
       }
       if (from < 31) {
         final has = await customSelect("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'held_bills'").get();
@@ -1025,6 +1050,10 @@ class AppDatabase extends _$AppDatabase {
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
       final me = await ensureDevice();
+      // Fill missing permanent ids with this device's change notes off, so a
+      // helper's outbox does not take every filled row for an edit.
+      await syncTriggers(helper: false);
+      await _ensureUids();
       await syncTriggers(helper: me.role == DeviceRole.helper);
       // Default channels the owner can rename, change or switch off.
       if ((await select(salesChannels).get()).isEmpty) {
@@ -1040,6 +1069,18 @@ class AppDatabase extends _$AppDatabase {
       }
     },
   );
+
+  /// Every row that travels has a permanent id, and no id is used twice
+  /// (docs/08 A). Safe to run at every open: only empty ids are filled.
+  Future<void> _ensureUids() async {
+    for (final t in allTables) {
+      if (!t.$columns.any((c) => c.name == 'uid')) continue;
+      final name = t.actualTableName;
+      if (name == 'outbox') continue; // has its own uid
+      await customStatement("UPDATE $name SET uid = lower(hex(randomblob(12))) WHERE uid IS NULL OR uid = ''");
+      await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS ux_${name}_uid ON $name (uid)');
+    }
+  }
 
   // ---------- this device (Wi-Fi sync) ----------
   /// Creates this installation's row on first open: a random id, main role.
