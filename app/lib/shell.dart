@@ -1,7 +1,8 @@
+import 'features/team/team_screens.dart' show PersonButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemNavigator;
 
-import 'package:rieki_core/rieki_core.dart' show Module;
+import 'package:rieki_core/rieki_core.dart' show Module, Right;
 
 import 'data/store.dart';
 import 'features/billing/billing_screen.dart';
@@ -31,40 +32,45 @@ class _Destination {
 
 List<_Destination> _destinations(RiekiStore store) => [
   _Destination('Home', Icons.space_dashboard_outlined, Icons.space_dashboard, (_) => const DashboardScreen(), group: 0),
-  if (store.uses(Module.billing))
+  // Each section shows only for people with the right to use it (docs/09).
+  if (store.uses(Module.billing) && store.may(Right.bill))
     _Destination('Billing', Icons.point_of_sale_outlined, Icons.point_of_sale, (_) => const BillingScreen()),
-  if (store.uses(Module.making))
+  if (store.uses(Module.making) && store.may(Right.stock))
     _Destination(
       'Production',
       Icons.precision_manufacturing_outlined,
       Icons.precision_manufacturing,
       (_) => const ProductionScreen(),
     ),
-  if (store.uses(Module.stock)) ...[
+  if (store.uses(Module.stock) && store.may(Right.purchases))
     _Destination('Purchase', Icons.receipt_long_outlined, Icons.receipt_long, (_) => const PurchaseScreen()),
+  if (store.uses(Module.stock) && store.may(Right.stock))
     _Destination('Stock', Icons.inventory_2_outlined, Icons.inventory_2, (_) => const StockScreen()),
-  ],
-  if (store.uses(Module.making))
+  if (store.uses(Module.making) && store.may(Right.editItems))
     _Destination(
       '${store.pack.formulaTerm}s',
       Icons.science_outlined,
       Icons.science,
       (_) => const RecipeCostingScreen(),
     ),
-  if (store.uses(Module.billing) || store.uses(Module.credit))
+  if ((store.uses(Module.billing) || store.uses(Module.credit)) && store.may(Right.bill))
     _Destination('Customers', Icons.people_outline, Icons.people, (_) => const CustomersScreen(), group: 2),
-  _Destination('Items', Icons.category_outlined, Icons.category, (_) => const ItemsScreen(), group: 2),
-  if (store.uses(Module.stock))
+  if (store.may(Right.editItems))
+    _Destination('Items', Icons.category_outlined, Icons.category, (_) => const ItemsScreen(), group: 2),
+  if (store.uses(Module.stock) && store.may(Right.purchases))
     _Destination('Suppliers', Icons.local_shipping_outlined, Icons.local_shipping, (_) => const SuppliersScreen(), group: 2),
-  _Destination('Reports', Icons.insights_outlined, Icons.insights, (_) => const ReportsScreen(), group: 3),
-  _Destination(
+  if (store.may(Right.reports))
+    _Destination('Reports', Icons.insights_outlined, Icons.insights, (_) => const ReportsScreen(), group: 3),
+  if (store.may(Right.reports))
+    _Destination(
     'Expenses',
     Icons.account_balance_wallet_outlined,
     Icons.account_balance_wallet,
     (_) => const ExpensesScreen(),
     group: 3,
   ),
-  _Destination('Settings', Icons.settings_outlined, Icons.settings, (_) => const SettingsScreen(), group: 3),
+  if (store.may(Right.settings))
+    _Destination('Settings', Icons.settings_outlined, Icons.settings, (_) => const SettingsScreen(), group: 3),
 ];
 
 /// Lets any screen switch the main section, e.g. ShellNav.go(context, 'Billing').
@@ -185,7 +191,12 @@ class _AppShellState extends State<AppShell> {
                 builder: (c) => SafeArea(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-                    child: GridView.count(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    // Who is using Rieki (docs/09): switch person / lock.
+                    const PersonButton(),
+                    GridView.count(
                       crossAxisCount: 4,
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
@@ -216,6 +227,8 @@ class _AppShellState extends State<AppShell> {
                               ],
                             ),
                           ),
+                      ],
+                    ),
                       ],
                     ),
                   ),
@@ -252,12 +265,18 @@ class _AppShellState extends State<AppShell> {
               labelType: NavigationRailLabelType.all,
               leading: Padding(
                 padding: const EdgeInsets.only(top: 12, bottom: 12),
-                child: Tooltip(
-                  message: store.business?.name ?? 'Rieki',
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Image.asset('assets/icon.png', width: 46, height: 46, semanticLabel: 'Rieki'),
-                  ),
+                child: Column(
+                  children: [
+                    Tooltip(
+                      message: store.business?.name ?? 'Rieki',
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.asset('assets/icon.png', width: 46, height: 46, semanticLabel: 'Rieki'),
+                      ),
+                    ),
+                    // Who is using Rieki (docs/09): switch person / lock.
+                    const PersonButton(compact: true),
+                  ],
                 ),
               ),
               destinations: [

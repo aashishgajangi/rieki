@@ -26,7 +26,7 @@ class CustomersScreen extends StatelessWidget {
         PageHeader(
           help: Help.customers,
           title: 'Customers',
-          subtitle: 'Dealers, shops and regulars — with credit (udhaar) dues',
+          subtitle: 'Dealers, shops and regulars — with what they owe on credit',
           action: FilledButton.icon(
             onPressed: () => showEditor(context, const CustomerEditor()),
             icon: const Icon(Icons.person_add_alt),

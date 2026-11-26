@@ -256,7 +256,7 @@ void main() {
       await settleDb(50);
     }
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Namaste, Sai Bakers'), findsOneWidget);
+    expect(find.text('Welcome, Sai Bakers'), findsOneWidget);
     expect(store.business!.diet, Diet.veg);
     expect(store.business!.modules, 'billing,stock,making,costing,labels,credit');
     expect(store.business!.switches, 'food,expiry,words=recipe');

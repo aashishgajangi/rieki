@@ -415,7 +415,7 @@ class _SetupWizardState extends State<SetupWizard> {
           (v) => wantLabels = v,
         ),
         ask(
-          'Do customers or suppliers pay later (udhaar)?',
+          'Do customers or suppliers pay later (on credit)?',
           'Track who owes you and whom you owe',
           wantCredit,
           (v) => wantCredit = v,

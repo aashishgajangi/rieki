@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'features/team/team_screens.dart' show TeamGate;
 import 'import/ocr.dart';
 
 import 'data/backup_service.dart';
@@ -128,7 +129,8 @@ class _Root extends StatelessWidget {
     }
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 300),
-      child: store.business == null ? const SetupWizard() : const AppShell(),
+      // With a team (docs/09), nobody uses Rieki without saying who they are.
+      child: store.business == null ? const SetupWizard() : const TeamGate(child: AppShell()),
     );
   }
 }

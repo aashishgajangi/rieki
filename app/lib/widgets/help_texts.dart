@@ -75,13 +75,13 @@ class Help {
 
   static const billing = [
     ('Add products', 'Search or tap products on the list. Tap again to add one more.'),
-    ('Customer', 'Walk-in for counter sales. Choose or add a customer to give credit (udhaar).'),
+    ('Customer', 'Walk-in for counter sales. Choose or add a customer to give credit.'),
     ('Payment', 'Cash is filled automatically. Change it for UPI/card, or leave some unpaid as credit.'),
     ('Share', 'After saving, share the bill as PDF on WhatsApp or print it.'),
   ];
 
   static const customers = [
-    ('Who owes you', 'Customers with credit (udhaar) show "Owes" in red.'),
+    ('Who owes you', 'Customers on credit show "Owes" in red.'),
     ('Receive payment', 'Open the customer and tap Receive payment when they pay.'),
     ('Ledger', 'Every bill and payment with the running balance.'),
   ];

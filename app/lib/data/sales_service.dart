@@ -310,7 +310,7 @@ class SalesService {
     };
     final credit = creditPart(p.total, paidModes.values);
     if (credit > zero && d.customerId == null) {
-      throw ArgumentError('Unpaid ${inr(credit)}: choose a customer to put it on credit (udhaar).');
+      throw ArgumentError('Unpaid ${inr(credit)}: choose a customer to put it on credit.');
     }
     if (sumOf(paidModes.values) > p.total) {
       throw ArgumentError('Paid ${inr(sumOf(paidModes.values))} is more than the bill ${inr(p.total)}');

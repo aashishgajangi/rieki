@@ -124,7 +124,7 @@ void main() {
     await tapText(t, 'Explore with a sample bakery first');
     await tapText(t, 'Start using Rieki');
     await settle(t, 2000);
-    expect(find.text('Namaste, E2E Bakery'), findsOneWidget);
+    expect(find.text('Welcome, E2E Bakery'), findsOneWidget);
     expect(find.text('Getting started'), findsOneWidget);
     expect(find.text('2 of 7 done'), findsOneWidget);
 
@@ -434,7 +434,7 @@ void main() {
     expect(store.inventory.onHand('$cocoaId'), di(2));
     await t.binding.handlePopRoute(); // Back from any section → Home
     await settle(t);
-    expect(find.textContaining('Namaste'), findsOneWidget);
+    expect(find.textContaining('Welcome, '), findsOneWidget);
     await t.binding.handlePopRoute(); // on Home → asks to press again
     await settle(t, 300);
     expect(find.text('Press back again to exit'), findsOneWidget);

@@ -1,3 +1,4 @@
+import '../team/team_screens.dart' show TeamScreen;
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:rieki_core/rieki_core.dart';
@@ -391,6 +392,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FeaturesScreen())),
+              ),
+              section('Team'),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.badge_outlined),
+                title: const Text('Staff logins and rights'),
+                subtitle: Text(store.teamOn
+                    ? '${store.staff.where((s) => s.active).length} people · each logs in with a PIN'
+                    : 'Each person logs in with a PIN; every bill says who made it (Rieki Pro)'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TeamScreen())),
               ),
               section('Rieki Pro'),
               ListTile(

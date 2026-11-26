@@ -52,7 +52,7 @@ class HowItWorks extends StatelessWidget {
       (
         Icons.point_of_sale_outlined,
         'Sell with a bill',
-        'A bill in seconds. ${stock || makes ? 'Stock goes down by itself.' : 'Share or print it.'}${credit ? ' Unpaid amount goes to udhaar.' : ''}',
+        'A bill in seconds. ${stock || makes ? 'Stock goes down by itself.' : 'Share or print it.'}${credit ? ' Unpaid amount goes on credit.' : ''}',
       ),
       if (profit) (Icons.trending_up, 'See your profit', 'Cost, selling price and margin for every product, every day.'),
     ];

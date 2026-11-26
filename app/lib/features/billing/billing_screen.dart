@@ -1145,7 +1145,7 @@ class _BillingScreenState extends State<BillingScreen> {
                 ),
               if (store.uses(Module.credit) || payMode == null)
               ChoiceChip(
-                label: const Text('Credit (udhaar)'),
+                label: const Text('On credit'),
                 selected: !split && payMode == null,
                 onSelected: (_) async {
                   if (draft.customerId == null) {
@@ -1206,7 +1206,7 @@ class _BillingScreenState extends State<BillingScreen> {
             Pill(
               draft.customerId == null
                   ? 'Unpaid ${inr(credit)} — choose a customer to give credit'
-                  : 'On credit (udhaar): ${inr(credit)}',
+                  : 'On credit: ${inr(credit)}',
               color: RiekiColors.loss,
             )
           else if (credit < zero)
