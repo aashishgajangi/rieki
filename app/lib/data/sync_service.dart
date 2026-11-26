@@ -42,6 +42,8 @@ class SyncService {
     if (!isHelper) return;
     if (lines != null) data['lineIds'] = await _ids(lines.$1, lines.$2, lines.$3);
     data['_at'] = DateTime.now().millisecondsSinceEpoch;
+    // Who made it (docs/09): the main records the same person.
+    if (store.currentStaff?.uid case final by?) data['_by'] = by;
     await db.into(db.outbox).insert(OutboxCompanion.insert(kind: kind, payload: jsonEncode(data), docNo: Value(docNo)));
   }
 
@@ -55,8 +57,14 @@ class SyncService {
   /// While a helper's entry is applied: when it really happened there.
   DateTime? _replayAt;
 
-  /// While a helper's entry is applied on the main: that helper's device.
+  /// While a helper's entry is applied on the main: that helper's device,
+  /// and the person who made it there.
   String? _replayDevice;
+  String? _replayBy;
+
+  /// Who made an entry (docs/09): the person logged in here, or — while the
+  /// main takes in a helper's entry — the person who made it there.
+  String? madeBy() => _replayDevice != null ? _replayBy : store.currentStaff?.uid;
 
   /// The device an entry is made on (docs/08 D): this one, or the helper
   /// whose entry the main is taking in.
@@ -255,6 +263,7 @@ class SyncService {
       try {
         final v0 = store.version;
         _replayDevice = fromDevice;
+        _replayBy = data['_by'] as String?;
         await db.transaction(() async {
           final puts = _puts = {};
           try {
@@ -274,8 +283,10 @@ class SyncService {
         result.applied++;
         result.taken.addAll([row.uid, ...alsoUids]);
         _replayDevice = null;
+        _replayBy = null;
       } catch (e) {
         _replayDevice = null;
+        _replayBy = null;
         final msg = _message(e);
         await _log(key, row, data, msg);
         result.problems.add('${_label(row)}: $msg');
@@ -295,6 +306,7 @@ class SyncService {
         final ids = <String, Map<int, int>>{};
         final device = r.key.substring(0, r.key.lastIndexOf(':'));
         _replayDevice = device;
+        _replayBy = data['_by'] as String?;
         for (final u in (data['also'] as List?)?.cast<String>() ?? const <String>[]) {
           _merge(ids, await _doneIds('$device:$u'));
         }
@@ -313,6 +325,7 @@ class SyncService {
         result.problems.add('${r.kind} ${r.docNo}: ${_message(e)}');
       } finally {
         _replayDevice = null;
+        _replayBy = null;
       }
     }
     return result;

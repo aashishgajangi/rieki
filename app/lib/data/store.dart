@@ -12,6 +12,7 @@ import 'payables_service.dart';
 import 'purchase_returns_service.dart';
 import 'returns_service.dart';
 import 'sales_service.dart';
+import 'staff_service.dart';
 import 'sync_service.dart';
 import 'stock_service.dart';
 
@@ -50,6 +51,42 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
   String get seriesCode => device?.seriesCode ?? '';
   List<ItemRow> items = [];
   List<ConversionRow> conversions = [];
+
+  /// The team (docs/09): people who log in, and approvals given.
+  List<StaffRow> staff = [];
+  List<ApprovalRow> approvals = [];
+
+  /// Who is using Rieki on this device now (never synced). Null: nobody
+  /// logged in — with a team on, the app asks "Who is using Rieki?".
+  StaffRow? currentStaff;
+
+  /// Staff logins are on: Rieki Pro and an owner plus at least one other
+  /// active person. Off: the app works as the owner, as before 1.5.
+  bool get teamOn => pro.isPro && staff.where((s) => s.active).length >= 2 && staff.any((s) => s.active && s.role == Role.owner);
+
+  StaffRow? get owner => staff.where((s) => s.active && s.role == Role.owner).firstOrNull;
+
+  Set<Right> rightsOf(StaffRow s) => s.role == Role.owner ? Right.values.toSet() : rightsFromText(s.rights);
+
+  /// May the person using Rieki now do [right]? (Team off: yes.)
+  Access can(Right right) {
+    if (!teamOn) return Access.yes;
+    final s = currentStaff;
+    if (s == null) return Access.no;
+    return access(s.role, rightsOf(s), right);
+  }
+
+  bool may(Right right) => can(right) == Access.yes;
+
+  void logIn(StaffRow s) {
+    currentStaff = s;
+    notifyListeners();
+  }
+
+  void logOut() {
+    currentStaff = null;
+    notifyListeners();
+  }
 
   /// Bills parked at this counter (1.3 "Hold"), oldest first.
   List<HeldBillRow> heldBills = [];
@@ -93,6 +130,7 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
   late final production = ProductionService(db, this);
   late final salesSvc = SalesService(db, this);
   late final sync = SyncService(db, this);
+  late final team = StaffService(this);
   late final labels = LabelService(this);
   late final reports = ReportsService(this);
   late final returns = ReturnsService(db, this);
@@ -132,6 +170,16 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
     on('c', db.watchConversions(), (v) => conversions = v);
     on('up', db.watchUnitPrices(), (v) => unitPrices = v);
     on('held', db.watchHeldBills(), (v) => heldBills = v);
+    on('staff', db.select(db.staff).watch(), (v) {
+      staff = v;
+      // A person removed or changed elsewhere: use the fresh row.
+      final c = currentStaff;
+      if (c != null) {
+        final fresh = v.where((s) => s.id == c.id && s.active).firstOrNull;
+        currentStaff = fresh;
+      }
+    });
+    on('approvals', db.select(db.approvals).watch(), (v) => approvals = v);
     on('s', db.watchSuppliers(), (v) => suppliers = v);
     on('f', db.watchFormulas(), (v) => formulas = v);
     on('l', db.watchFormulaLines(), (v) => formulaLines = v);

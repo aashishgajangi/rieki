@@ -255,6 +255,7 @@ class SalesService {
         .insert(
           SalesCompanion.insert(
             madeOn: Value(store.sync.madeOn()),
+            madeBy: Value(store.sync.madeBy()),
             invoiceNo: no,
             date: d.date,
             customerId: Value(d.customerId),
@@ -354,6 +355,7 @@ class SalesService {
           .insert(
             PaymentsCompanion.insert(
             madeOn: Value(store.sync.madeOn()),
+            madeBy: Value(store.sync.madeBy()),
               date: d.date,
               customerId: Value(d.customerId),
               saleId: Value(saleId),
@@ -540,6 +542,7 @@ class SalesService {
           .insert(
             PaymentsCompanion.insert(
             madeOn: Value(store.sync.madeOn()),
+            madeBy: Value(store.sync.madeBy()),
               date: at,
               customerId: Value(customerId),
               amount: amount,

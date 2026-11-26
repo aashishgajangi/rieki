@@ -55,6 +55,7 @@ class PayablesService {
         .insert(
           SupplierPaymentsCompanion.insert(
             madeOn: Value(store.sync.madeOn()),
+            madeBy: Value(store.sync.madeBy()),
             date: date ?? DateTime.now(),
             supplierId: Value(supplierId),
             billId: Value(billId),

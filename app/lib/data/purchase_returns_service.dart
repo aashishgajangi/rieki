@@ -146,6 +146,7 @@ class PurchaseReturnsService {
         .insert(
           DebitNotesCompanion.insert(
             madeOn: Value(store.sync.madeOn()),
+            madeBy: Value(store.sync.madeBy()),
             noteNo: no,
             date: d.date,
             billId: p.bill.id,

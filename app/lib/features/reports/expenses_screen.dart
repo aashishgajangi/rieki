@@ -220,6 +220,7 @@ class _ExpenseDialogState extends State<ExpenseDialog> {
                       .insert(
                         ExpensesCompanion.insert(
                           madeOn: Value(AppScope.read(context).sync.madeOn()),
+                          madeBy: Value(AppScope.read(context).sync.madeBy()),
                           date: date,
                           kind: kind,
                           category: category!,

@@ -34,6 +34,10 @@ mixin Uid on Table {
 /// null for entries made before 1.4.
 mixin MadeOn on Table {
   TextColumn get madeOn => text().nullable()();
+
+  /// Who made it: the staff member's uid (docs/09, schema v33); null when
+  /// the business has no team or before 1.5.
+  TextColumn get madeBy => text().nullable()();
 }
 
 /// Single row (id = 1): the business profile chosen in the setup wizard.
@@ -82,6 +86,12 @@ class Businesses extends Table {
   /// Selling prices are typed including GST (schema v28, docs R26a). They
   /// are still stored before GST; only typing and showing change.
   BoolColumn get pricesInclGst => boolean().withDefault(const Constant(true))();
+
+  /// Team (docs/09, schema v33): a discount above this % needs approval
+  /// for staff without that right; minutes idle before "Who is using
+  /// Rieki?" again (0 = never).
+  TextColumn get teamDiscountLimit => text().map(_r).withDefault(const Constant('5'))();
+  IntColumn get teamIdleMinutes => integer().withDefault(const Constant(5))();
 
   /// Business switches + chosen words, "food,expiry,words=recipe" (schema
   /// v29, docs/04). Null = never saved: worked out once from [packId], so
@@ -728,6 +738,36 @@ class SyncLog extends Table {
 /// Every device of this business, the main one included (schema v19). Kept
 /// in the book, so whichever device becomes main knows all the others.
 /// `key` is the device's own secret (base64) for its encrypted messages.
+/// A person who uses Rieki (docs/09, Rieki Pro). Synced, so anyone can log
+/// in on any of the business's devices. The PIN is kept only as a salted,
+/// slow hash.
+@DataClassName('StaffRow')
+class Staff extends Table with Uid {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().withLength(min: 1, max: 60)();
+  TextColumn get role => textEnum<Role>()();
+
+  /// Rights as text ("bill,stock"); the owner always has all.
+  TextColumn get rights => text()();
+  TextColumn get pinHash => text()();
+  TextColumn get pinSalt => text()();
+  BoolColumn get active => boolean().withDefault(const Constant(true))();
+}
+
+/// "Ask the owner" allowed once (docs/09): who allowed what, for whom.
+@DataClassName('ApprovalRow')
+class Approvals extends Table with Uid {
+  IntColumn get id => integer().autoIncrement()();
+  DateTimeColumn get at => dateTime()();
+  TextColumn get rightName => text()();
+
+  /// Staff uids: who asked, who approved.
+  TextColumn get forStaff => text()();
+  TextColumn get byStaff => text()();
+  TextColumn get detail => text().withDefault(const Constant(''))();
+  TextColumn get madeOn => text().nullable()();
+}
+
 @DataClassName('PairedDeviceRow')
 class PairedDevices extends Table {
   TextColumn get deviceId => text()();
@@ -787,6 +827,8 @@ class HeldBills extends Table {
     ProLicence,
     Counters,
     HeldBills,
+    Staff,
+    Approvals,
     ThisDevice,
     Outbox,
     SyncLog,
@@ -868,7 +910,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 32;
+  int get schemaVersion => 33;
 
   /// Upgrade steps must be safe to re-run (e.g. after an interrupted update):
   /// add a column only if it is not there yet.
@@ -896,6 +938,19 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.createTable(productionRuns);
         await m.createTable(productionRunLines);
+      }
+      if (from < 33) {
+        for (final TableInfo t in [staff, approvals]) {
+          final has = await customSelect("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", variables: [Variable.withString(t.actualTableName)]).get();
+          if (has.isEmpty) await m.createTable(t);
+        }
+        await _addColumnIfMissing(m, businesses, businesses.teamDiscountLimit);
+        await _addColumnIfMissing(m, businesses, businesses.teamIdleMinutes);
+        for (final t in allTables) {
+          for (final c in t.$columns) {
+            if (c.name == 'made_by') await _addColumnIfMissing(m, t, c);
+          }
+        }
       }
       if (from < 32) {
         // Permanent ids and "made on" (docs/08): ids are filled in beforeOpen.
@@ -1108,6 +1163,8 @@ class AppDatabase extends _$AppDatabase {
     'formula_direct_costs',
     'item_aliases',
     'sales_channels',
+    'staff',
+    'approvals',
     'expenses',
     'pro_licence',
   ];

@@ -618,4 +618,46 @@ void main() {
     await phone.close();
     dir.deleteSync(recursive: true);
   });
+
+  test('team across devices (docs/09): people reach the helper; a bill there says who made it on main', () async {
+    final dir = Directory.systemTemp.createTempSync('rieki_team');
+    final phone = Device('${dir.path}/phone.sqlite'); // main
+    final pc = Device('${dir.path}/pc.sqlite'); // helper
+    await phone.start();
+    await phone.db.saveBusiness(
+      BusinessesCompanion.insert(name: 'Om Mobiles', type: BusinessType.reseller, gstScheme: GstScheme.regular, stateCode: '27', packId: 'shop'),
+    );
+    final cover = await phone.db.saveItem(
+      ItemsCompanion.insert(name: 'Cover', kind: ItemKind.purchased, stockUnit: 'pcs', tracking: Tracking.none, gstRate: di(5),
+          trackStock: const Value(false), salePrice: Value(di(15))),
+      const [],
+    );
+    await phone.db.into(phone.db.proLicence).insert(
+      ProLicenceCompanion.insert(id: const Value(1), source: 'licence', proUntil: DateTime(2099), devices: 3),
+    );
+    await phone.store.team.add(name: 'Aashish', role: Role.owner, pin: '7305');
+    await phone.store.team.add(name: 'Ravi', role: Role.cashier, pin: '4821');
+    await settle();
+    await pc.start();
+    final o = await phone.ctl.newOffer();
+    await pc.ctl.join(PairingOffer('127.0.0.1:${phone.ctl.server.port}', o.id, o.secret, o.business), name: 'PC', safetyCopy: false);
+    await settle();
+
+    // The team is on the helper too, with the same people and PINs.
+    expect(pc.store.teamOn, isTrue);
+    final ravi = pc.store.staff.firstWhere((x) => x.name == 'Ravi');
+    expect(pc.store.team.checkPin(ravi, '4821'), isNull);
+    pc.store.logIn(ravi);
+    await pc.store.salesSvc.post(cashBill(cover, 2));
+    await settle();
+    await pc.ctl.syncNow();
+    await settle(150);
+    final onMain = phone.store.sales.single;
+    expect(onMain.madeBy, ravi.uid);
+    expect(onMain.madeOn, pc.store.device!.deviceId);
+
+    await pc.close();
+    await phone.close();
+    dir.deleteSync(recursive: true);
+  });
 }

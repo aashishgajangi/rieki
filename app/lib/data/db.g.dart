@@ -994,6 +994,985 @@ class HeldBillsCompanion extends UpdateCompanion<HeldBillRow> {
   }
 }
 
+class $StaffTable extends Staff with TableInfo<$StaffTable, StaffRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $StaffTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _uidMeta = const VerificationMeta('uid');
+  @override
+  late final GeneratedColumn<String> uid = GeneratedColumn<String>(
+    'uid',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: newUid,
+  );
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 60,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Role, String> role =
+      GeneratedColumn<String>(
+        'role',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<Role>($StaffTable.$converterrole);
+  static const VerificationMeta _rightsMeta = const VerificationMeta('rights');
+  @override
+  late final GeneratedColumn<String> rights = GeneratedColumn<String>(
+    'rights',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pinHashMeta = const VerificationMeta(
+    'pinHash',
+  );
+  @override
+  late final GeneratedColumn<String> pinHash = GeneratedColumn<String>(
+    'pin_hash',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pinSaltMeta = const VerificationMeta(
+    'pinSalt',
+  );
+  @override
+  late final GeneratedColumn<String> pinSalt = GeneratedColumn<String>(
+    'pin_salt',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _activeMeta = const VerificationMeta('active');
+  @override
+  late final GeneratedColumn<bool> active = GeneratedColumn<bool>(
+    'active',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("active" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    uid,
+    id,
+    name,
+    role,
+    rights,
+    pinHash,
+    pinSalt,
+    active,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'staff';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<StaffRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('uid')) {
+      context.handle(
+        _uidMeta,
+        uid.isAcceptableOrUnknown(data['uid']!, _uidMeta),
+      );
+    }
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('rights')) {
+      context.handle(
+        _rightsMeta,
+        rights.isAcceptableOrUnknown(data['rights']!, _rightsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_rightsMeta);
+    }
+    if (data.containsKey('pin_hash')) {
+      context.handle(
+        _pinHashMeta,
+        pinHash.isAcceptableOrUnknown(data['pin_hash']!, _pinHashMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pinHashMeta);
+    }
+    if (data.containsKey('pin_salt')) {
+      context.handle(
+        _pinSaltMeta,
+        pinSalt.isAcceptableOrUnknown(data['pin_salt']!, _pinSaltMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pinSaltMeta);
+    }
+    if (data.containsKey('active')) {
+      context.handle(
+        _activeMeta,
+        active.isAcceptableOrUnknown(data['active']!, _activeMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  StaffRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return StaffRow(
+      uid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}uid'],
+      ),
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      role: $StaffTable.$converterrole.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}role'],
+        )!,
+      ),
+      rights: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}rights'],
+      )!,
+      pinHash: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pin_hash'],
+      )!,
+      pinSalt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pin_salt'],
+      )!,
+      active: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}active'],
+      )!,
+    );
+  }
+
+  @override
+  $StaffTable createAlias(String alias) {
+    return $StaffTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<Role, String, String> $converterrole =
+      const EnumNameConverter<Role>(Role.values);
+}
+
+class StaffRow extends DataClass implements Insertable<StaffRow> {
+  final String? uid;
+  final int id;
+  final String name;
+  final Role role;
+
+  /// Rights as text ("bill,stock"); the owner always has all.
+  final String rights;
+  final String pinHash;
+  final String pinSalt;
+  final bool active;
+  const StaffRow({
+    this.uid,
+    required this.id,
+    required this.name,
+    required this.role,
+    required this.rights,
+    required this.pinHash,
+    required this.pinSalt,
+    required this.active,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (!nullToAbsent || uid != null) {
+      map['uid'] = Variable<String>(uid);
+    }
+    map['id'] = Variable<int>(id);
+    map['name'] = Variable<String>(name);
+    {
+      map['role'] = Variable<String>($StaffTable.$converterrole.toSql(role));
+    }
+    map['rights'] = Variable<String>(rights);
+    map['pin_hash'] = Variable<String>(pinHash);
+    map['pin_salt'] = Variable<String>(pinSalt);
+    map['active'] = Variable<bool>(active);
+    return map;
+  }
+
+  StaffCompanion toCompanion(bool nullToAbsent) {
+    return StaffCompanion(
+      uid: uid == null && nullToAbsent ? const Value.absent() : Value(uid),
+      id: Value(id),
+      name: Value(name),
+      role: Value(role),
+      rights: Value(rights),
+      pinHash: Value(pinHash),
+      pinSalt: Value(pinSalt),
+      active: Value(active),
+    );
+  }
+
+  factory StaffRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return StaffRow(
+      uid: serializer.fromJson<String?>(json['uid']),
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      role: $StaffTable.$converterrole.fromJson(
+        serializer.fromJson<String>(json['role']),
+      ),
+      rights: serializer.fromJson<String>(json['rights']),
+      pinHash: serializer.fromJson<String>(json['pinHash']),
+      pinSalt: serializer.fromJson<String>(json['pinSalt']),
+      active: serializer.fromJson<bool>(json['active']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'uid': serializer.toJson<String?>(uid),
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+      'role': serializer.toJson<String>(
+        $StaffTable.$converterrole.toJson(role),
+      ),
+      'rights': serializer.toJson<String>(rights),
+      'pinHash': serializer.toJson<String>(pinHash),
+      'pinSalt': serializer.toJson<String>(pinSalt),
+      'active': serializer.toJson<bool>(active),
+    };
+  }
+
+  StaffRow copyWith({
+    Value<String?> uid = const Value.absent(),
+    int? id,
+    String? name,
+    Role? role,
+    String? rights,
+    String? pinHash,
+    String? pinSalt,
+    bool? active,
+  }) => StaffRow(
+    uid: uid.present ? uid.value : this.uid,
+    id: id ?? this.id,
+    name: name ?? this.name,
+    role: role ?? this.role,
+    rights: rights ?? this.rights,
+    pinHash: pinHash ?? this.pinHash,
+    pinSalt: pinSalt ?? this.pinSalt,
+    active: active ?? this.active,
+  );
+  StaffRow copyWithCompanion(StaffCompanion data) {
+    return StaffRow(
+      uid: data.uid.present ? data.uid.value : this.uid,
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      role: data.role.present ? data.role.value : this.role,
+      rights: data.rights.present ? data.rights.value : this.rights,
+      pinHash: data.pinHash.present ? data.pinHash.value : this.pinHash,
+      pinSalt: data.pinSalt.present ? data.pinSalt.value : this.pinSalt,
+      active: data.active.present ? data.active.value : this.active,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StaffRow(')
+          ..write('uid: $uid, ')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('role: $role, ')
+          ..write('rights: $rights, ')
+          ..write('pinHash: $pinHash, ')
+          ..write('pinSalt: $pinSalt, ')
+          ..write('active: $active')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(uid, id, name, role, rights, pinHash, pinSalt, active);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is StaffRow &&
+          other.uid == this.uid &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.role == this.role &&
+          other.rights == this.rights &&
+          other.pinHash == this.pinHash &&
+          other.pinSalt == this.pinSalt &&
+          other.active == this.active);
+}
+
+class StaffCompanion extends UpdateCompanion<StaffRow> {
+  final Value<String?> uid;
+  final Value<int> id;
+  final Value<String> name;
+  final Value<Role> role;
+  final Value<String> rights;
+  final Value<String> pinHash;
+  final Value<String> pinSalt;
+  final Value<bool> active;
+  const StaffCompanion({
+    this.uid = const Value.absent(),
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.role = const Value.absent(),
+    this.rights = const Value.absent(),
+    this.pinHash = const Value.absent(),
+    this.pinSalt = const Value.absent(),
+    this.active = const Value.absent(),
+  });
+  StaffCompanion.insert({
+    this.uid = const Value.absent(),
+    this.id = const Value.absent(),
+    required String name,
+    required Role role,
+    required String rights,
+    required String pinHash,
+    required String pinSalt,
+    this.active = const Value.absent(),
+  }) : name = Value(name),
+       role = Value(role),
+       rights = Value(rights),
+       pinHash = Value(pinHash),
+       pinSalt = Value(pinSalt);
+  static Insertable<StaffRow> custom({
+    Expression<String>? uid,
+    Expression<int>? id,
+    Expression<String>? name,
+    Expression<String>? role,
+    Expression<String>? rights,
+    Expression<String>? pinHash,
+    Expression<String>? pinSalt,
+    Expression<bool>? active,
+  }) {
+    return RawValuesInsertable({
+      if (uid != null) 'uid': uid,
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (role != null) 'role': role,
+      if (rights != null) 'rights': rights,
+      if (pinHash != null) 'pin_hash': pinHash,
+      if (pinSalt != null) 'pin_salt': pinSalt,
+      if (active != null) 'active': active,
+    });
+  }
+
+  StaffCompanion copyWith({
+    Value<String?>? uid,
+    Value<int>? id,
+    Value<String>? name,
+    Value<Role>? role,
+    Value<String>? rights,
+    Value<String>? pinHash,
+    Value<String>? pinSalt,
+    Value<bool>? active,
+  }) {
+    return StaffCompanion(
+      uid: uid ?? this.uid,
+      id: id ?? this.id,
+      name: name ?? this.name,
+      role: role ?? this.role,
+      rights: rights ?? this.rights,
+      pinHash: pinHash ?? this.pinHash,
+      pinSalt: pinSalt ?? this.pinSalt,
+      active: active ?? this.active,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (uid.present) {
+      map['uid'] = Variable<String>(uid.value);
+    }
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (role.present) {
+      map['role'] = Variable<String>(
+        $StaffTable.$converterrole.toSql(role.value),
+      );
+    }
+    if (rights.present) {
+      map['rights'] = Variable<String>(rights.value);
+    }
+    if (pinHash.present) {
+      map['pin_hash'] = Variable<String>(pinHash.value);
+    }
+    if (pinSalt.present) {
+      map['pin_salt'] = Variable<String>(pinSalt.value);
+    }
+    if (active.present) {
+      map['active'] = Variable<bool>(active.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StaffCompanion(')
+          ..write('uid: $uid, ')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('role: $role, ')
+          ..write('rights: $rights, ')
+          ..write('pinHash: $pinHash, ')
+          ..write('pinSalt: $pinSalt, ')
+          ..write('active: $active')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ApprovalsTable extends Approvals
+    with TableInfo<$ApprovalsTable, ApprovalRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ApprovalsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _uidMeta = const VerificationMeta('uid');
+  @override
+  late final GeneratedColumn<String> uid = GeneratedColumn<String>(
+    'uid',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: newUid,
+  );
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _atMeta = const VerificationMeta('at');
+  @override
+  late final GeneratedColumn<DateTime> at = GeneratedColumn<DateTime>(
+    'at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _rightNameMeta = const VerificationMeta(
+    'rightName',
+  );
+  @override
+  late final GeneratedColumn<String> rightName = GeneratedColumn<String>(
+    'right_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _forStaffMeta = const VerificationMeta(
+    'forStaff',
+  );
+  @override
+  late final GeneratedColumn<String> forStaff = GeneratedColumn<String>(
+    'for_staff',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _byStaffMeta = const VerificationMeta(
+    'byStaff',
+  );
+  @override
+  late final GeneratedColumn<String> byStaff = GeneratedColumn<String>(
+    'by_staff',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _detailMeta = const VerificationMeta('detail');
+  @override
+  late final GeneratedColumn<String> detail = GeneratedColumn<String>(
+    'detail',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _madeOnMeta = const VerificationMeta('madeOn');
+  @override
+  late final GeneratedColumn<String> madeOn = GeneratedColumn<String>(
+    'made_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    uid,
+    id,
+    at,
+    rightName,
+    forStaff,
+    byStaff,
+    detail,
+    madeOn,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'approvals';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ApprovalRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('uid')) {
+      context.handle(
+        _uidMeta,
+        uid.isAcceptableOrUnknown(data['uid']!, _uidMeta),
+      );
+    }
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('at')) {
+      context.handle(_atMeta, at.isAcceptableOrUnknown(data['at']!, _atMeta));
+    } else if (isInserting) {
+      context.missing(_atMeta);
+    }
+    if (data.containsKey('right_name')) {
+      context.handle(
+        _rightNameMeta,
+        rightName.isAcceptableOrUnknown(data['right_name']!, _rightNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_rightNameMeta);
+    }
+    if (data.containsKey('for_staff')) {
+      context.handle(
+        _forStaffMeta,
+        forStaff.isAcceptableOrUnknown(data['for_staff']!, _forStaffMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_forStaffMeta);
+    }
+    if (data.containsKey('by_staff')) {
+      context.handle(
+        _byStaffMeta,
+        byStaff.isAcceptableOrUnknown(data['by_staff']!, _byStaffMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_byStaffMeta);
+    }
+    if (data.containsKey('detail')) {
+      context.handle(
+        _detailMeta,
+        detail.isAcceptableOrUnknown(data['detail']!, _detailMeta),
+      );
+    }
+    if (data.containsKey('made_on')) {
+      context.handle(
+        _madeOnMeta,
+        madeOn.isAcceptableOrUnknown(data['made_on']!, _madeOnMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ApprovalRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ApprovalRow(
+      uid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}uid'],
+      ),
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      at: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}at'],
+      )!,
+      rightName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}right_name'],
+      )!,
+      forStaff: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}for_staff'],
+      )!,
+      byStaff: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}by_staff'],
+      )!,
+      detail: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}detail'],
+      )!,
+      madeOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}made_on'],
+      ),
+    );
+  }
+
+  @override
+  $ApprovalsTable createAlias(String alias) {
+    return $ApprovalsTable(attachedDatabase, alias);
+  }
+}
+
+class ApprovalRow extends DataClass implements Insertable<ApprovalRow> {
+  final String? uid;
+  final int id;
+  final DateTime at;
+  final String rightName;
+
+  /// Staff uids: who asked, who approved.
+  final String forStaff;
+  final String byStaff;
+  final String detail;
+  final String? madeOn;
+  const ApprovalRow({
+    this.uid,
+    required this.id,
+    required this.at,
+    required this.rightName,
+    required this.forStaff,
+    required this.byStaff,
+    required this.detail,
+    this.madeOn,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (!nullToAbsent || uid != null) {
+      map['uid'] = Variable<String>(uid);
+    }
+    map['id'] = Variable<int>(id);
+    map['at'] = Variable<DateTime>(at);
+    map['right_name'] = Variable<String>(rightName);
+    map['for_staff'] = Variable<String>(forStaff);
+    map['by_staff'] = Variable<String>(byStaff);
+    map['detail'] = Variable<String>(detail);
+    if (!nullToAbsent || madeOn != null) {
+      map['made_on'] = Variable<String>(madeOn);
+    }
+    return map;
+  }
+
+  ApprovalsCompanion toCompanion(bool nullToAbsent) {
+    return ApprovalsCompanion(
+      uid: uid == null && nullToAbsent ? const Value.absent() : Value(uid),
+      id: Value(id),
+      at: Value(at),
+      rightName: Value(rightName),
+      forStaff: Value(forStaff),
+      byStaff: Value(byStaff),
+      detail: Value(detail),
+      madeOn: madeOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(madeOn),
+    );
+  }
+
+  factory ApprovalRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ApprovalRow(
+      uid: serializer.fromJson<String?>(json['uid']),
+      id: serializer.fromJson<int>(json['id']),
+      at: serializer.fromJson<DateTime>(json['at']),
+      rightName: serializer.fromJson<String>(json['rightName']),
+      forStaff: serializer.fromJson<String>(json['forStaff']),
+      byStaff: serializer.fromJson<String>(json['byStaff']),
+      detail: serializer.fromJson<String>(json['detail']),
+      madeOn: serializer.fromJson<String?>(json['madeOn']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'uid': serializer.toJson<String?>(uid),
+      'id': serializer.toJson<int>(id),
+      'at': serializer.toJson<DateTime>(at),
+      'rightName': serializer.toJson<String>(rightName),
+      'forStaff': serializer.toJson<String>(forStaff),
+      'byStaff': serializer.toJson<String>(byStaff),
+      'detail': serializer.toJson<String>(detail),
+      'madeOn': serializer.toJson<String?>(madeOn),
+    };
+  }
+
+  ApprovalRow copyWith({
+    Value<String?> uid = const Value.absent(),
+    int? id,
+    DateTime? at,
+    String? rightName,
+    String? forStaff,
+    String? byStaff,
+    String? detail,
+    Value<String?> madeOn = const Value.absent(),
+  }) => ApprovalRow(
+    uid: uid.present ? uid.value : this.uid,
+    id: id ?? this.id,
+    at: at ?? this.at,
+    rightName: rightName ?? this.rightName,
+    forStaff: forStaff ?? this.forStaff,
+    byStaff: byStaff ?? this.byStaff,
+    detail: detail ?? this.detail,
+    madeOn: madeOn.present ? madeOn.value : this.madeOn,
+  );
+  ApprovalRow copyWithCompanion(ApprovalsCompanion data) {
+    return ApprovalRow(
+      uid: data.uid.present ? data.uid.value : this.uid,
+      id: data.id.present ? data.id.value : this.id,
+      at: data.at.present ? data.at.value : this.at,
+      rightName: data.rightName.present ? data.rightName.value : this.rightName,
+      forStaff: data.forStaff.present ? data.forStaff.value : this.forStaff,
+      byStaff: data.byStaff.present ? data.byStaff.value : this.byStaff,
+      detail: data.detail.present ? data.detail.value : this.detail,
+      madeOn: data.madeOn.present ? data.madeOn.value : this.madeOn,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ApprovalRow(')
+          ..write('uid: $uid, ')
+          ..write('id: $id, ')
+          ..write('at: $at, ')
+          ..write('rightName: $rightName, ')
+          ..write('forStaff: $forStaff, ')
+          ..write('byStaff: $byStaff, ')
+          ..write('detail: $detail, ')
+          ..write('madeOn: $madeOn')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(uid, id, at, rightName, forStaff, byStaff, detail, madeOn);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ApprovalRow &&
+          other.uid == this.uid &&
+          other.id == this.id &&
+          other.at == this.at &&
+          other.rightName == this.rightName &&
+          other.forStaff == this.forStaff &&
+          other.byStaff == this.byStaff &&
+          other.detail == this.detail &&
+          other.madeOn == this.madeOn);
+}
+
+class ApprovalsCompanion extends UpdateCompanion<ApprovalRow> {
+  final Value<String?> uid;
+  final Value<int> id;
+  final Value<DateTime> at;
+  final Value<String> rightName;
+  final Value<String> forStaff;
+  final Value<String> byStaff;
+  final Value<String> detail;
+  final Value<String?> madeOn;
+  const ApprovalsCompanion({
+    this.uid = const Value.absent(),
+    this.id = const Value.absent(),
+    this.at = const Value.absent(),
+    this.rightName = const Value.absent(),
+    this.forStaff = const Value.absent(),
+    this.byStaff = const Value.absent(),
+    this.detail = const Value.absent(),
+    this.madeOn = const Value.absent(),
+  });
+  ApprovalsCompanion.insert({
+    this.uid = const Value.absent(),
+    this.id = const Value.absent(),
+    required DateTime at,
+    required String rightName,
+    required String forStaff,
+    required String byStaff,
+    this.detail = const Value.absent(),
+    this.madeOn = const Value.absent(),
+  }) : at = Value(at),
+       rightName = Value(rightName),
+       forStaff = Value(forStaff),
+       byStaff = Value(byStaff);
+  static Insertable<ApprovalRow> custom({
+    Expression<String>? uid,
+    Expression<int>? id,
+    Expression<DateTime>? at,
+    Expression<String>? rightName,
+    Expression<String>? forStaff,
+    Expression<String>? byStaff,
+    Expression<String>? detail,
+    Expression<String>? madeOn,
+  }) {
+    return RawValuesInsertable({
+      if (uid != null) 'uid': uid,
+      if (id != null) 'id': id,
+      if (at != null) 'at': at,
+      if (rightName != null) 'right_name': rightName,
+      if (forStaff != null) 'for_staff': forStaff,
+      if (byStaff != null) 'by_staff': byStaff,
+      if (detail != null) 'detail': detail,
+      if (madeOn != null) 'made_on': madeOn,
+    });
+  }
+
+  ApprovalsCompanion copyWith({
+    Value<String?>? uid,
+    Value<int>? id,
+    Value<DateTime>? at,
+    Value<String>? rightName,
+    Value<String>? forStaff,
+    Value<String>? byStaff,
+    Value<String>? detail,
+    Value<String?>? madeOn,
+  }) {
+    return ApprovalsCompanion(
+      uid: uid ?? this.uid,
+      id: id ?? this.id,
+      at: at ?? this.at,
+      rightName: rightName ?? this.rightName,
+      forStaff: forStaff ?? this.forStaff,
+      byStaff: byStaff ?? this.byStaff,
+      detail: detail ?? this.detail,
+      madeOn: madeOn ?? this.madeOn,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (uid.present) {
+      map['uid'] = Variable<String>(uid.value);
+    }
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (at.present) {
+      map['at'] = Variable<DateTime>(at.value);
+    }
+    if (rightName.present) {
+      map['right_name'] = Variable<String>(rightName.value);
+    }
+    if (forStaff.present) {
+      map['for_staff'] = Variable<String>(forStaff.value);
+    }
+    if (byStaff.present) {
+      map['by_staff'] = Variable<String>(byStaff.value);
+    }
+    if (detail.present) {
+      map['detail'] = Variable<String>(detail.value);
+    }
+    if (madeOn.present) {
+      map['made_on'] = Variable<String>(madeOn.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ApprovalsCompanion(')
+          ..write('uid: $uid, ')
+          ..write('id: $id, ')
+          ..write('at: $at, ')
+          ..write('rightName: $rightName, ')
+          ..write('forStaff: $forStaff, ')
+          ..write('byStaff: $byStaff, ')
+          ..write('detail: $detail, ')
+          ..write('madeOn: $madeOn')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $ThisDeviceTable extends ThisDevice
     with TableInfo<$ThisDeviceTable, DeviceRow> {
   @override
@@ -3088,6 +4067,28 @@ class $BusinessesTable extends Businesses
     ),
     defaultValue: const Constant(true),
   );
+  @override
+  late final GeneratedColumnWithTypeConverter<Rational, String>
+  teamDiscountLimit = GeneratedColumn<String>(
+    'team_discount_limit',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('5'),
+  ).withConverter<Rational>($BusinessesTable.$converterteamDiscountLimit);
+  static const VerificationMeta _teamIdleMinutesMeta = const VerificationMeta(
+    'teamIdleMinutes',
+  );
+  @override
+  late final GeneratedColumn<int> teamIdleMinutes = GeneratedColumn<int>(
+    'team_idle_minutes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(5),
+  );
   static const VerificationMeta _switchesMeta = const VerificationMeta(
     'switches',
   );
@@ -3121,6 +4122,8 @@ class $BusinessesTable extends Businesses
     soldAs,
     modules,
     pricesInclGst,
+    teamDiscountLimit,
+    teamIdleMinutes,
     switches,
   ];
   @override
@@ -3243,6 +4246,15 @@ class $BusinessesTable extends Businesses
         ),
       );
     }
+    if (data.containsKey('team_idle_minutes')) {
+      context.handle(
+        _teamIdleMinutesMeta,
+        teamIdleMinutes.isAcceptableOrUnknown(
+          data['team_idle_minutes']!,
+          _teamIdleMinutesMeta,
+        ),
+      );
+    }
     if (data.containsKey('switches')) {
       context.handle(
         _switchesMeta,
@@ -3346,6 +4358,16 @@ class $BusinessesTable extends Businesses
         DriftSqlType.bool,
         data['${effectivePrefix}prices_incl_gst'],
       )!,
+      teamDiscountLimit: $BusinessesTable.$converterteamDiscountLimit.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}team_discount_limit'],
+        )!,
+      ),
+      teamIdleMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}team_idle_minutes'],
+      )!,
       switches: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}switches'],
@@ -3368,6 +4390,7 @@ class $BusinessesTable extends Businesses
       JsonTypeConverter2.asNullable($converterdiet);
   static JsonTypeConverter2<SoldAs, String, String> $convertersoldAs =
       const EnumNameConverter<SoldAs>(SoldAs.values);
+  static TypeConverter<Rational, String> $converterteamDiscountLimit = _r;
 }
 
 class BusinessRow extends DataClass implements Insertable<BusinessRow> {
@@ -3415,6 +4438,12 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
   /// are still stored before GST; only typing and showing change.
   final bool pricesInclGst;
 
+  /// Team (docs/09, schema v33): a discount above this % needs approval
+  /// for staff without that right; minutes idle before "Who is using
+  /// Rieki?" again (0 = never).
+  final Rational teamDiscountLimit;
+  final int teamIdleMinutes;
+
   /// Business switches + chosen words, "food,expiry,words=recipe" (schema
   /// v29, docs/04). Null = never saved: worked out once from [packId], so
   /// older books keep exactly what they had.
@@ -3440,6 +4469,8 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     required this.soldAs,
     this.modules,
     required this.pricesInclGst,
+    required this.teamDiscountLimit,
+    required this.teamIdleMinutes,
     this.switches,
   });
   @override
@@ -3485,6 +4516,12 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
       map['modules'] = Variable<String>(modules);
     }
     map['prices_incl_gst'] = Variable<bool>(pricesInclGst);
+    {
+      map['team_discount_limit'] = Variable<String>(
+        $BusinessesTable.$converterteamDiscountLimit.toSql(teamDiscountLimit),
+      );
+    }
+    map['team_idle_minutes'] = Variable<int>(teamIdleMinutes);
     if (!nullToAbsent || switches != null) {
       map['switches'] = Variable<String>(switches);
     }
@@ -3517,6 +4554,8 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
           ? const Value.absent()
           : Value(modules),
       pricesInclGst: Value(pricesInclGst),
+      teamDiscountLimit: Value(teamDiscountLimit),
+      teamIdleMinutes: Value(teamIdleMinutes),
       switches: switches == null && nullToAbsent
           ? const Value.absent()
           : Value(switches),
@@ -3557,6 +4596,10 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
       ),
       modules: serializer.fromJson<String?>(json['modules']),
       pricesInclGst: serializer.fromJson<bool>(json['pricesInclGst']),
+      teamDiscountLimit: serializer.fromJson<Rational>(
+        json['teamDiscountLimit'],
+      ),
+      teamIdleMinutes: serializer.fromJson<int>(json['teamIdleMinutes']),
       switches: serializer.fromJson<String?>(json['switches']),
     );
   }
@@ -3592,6 +4635,8 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
       ),
       'modules': serializer.toJson<String?>(modules),
       'pricesInclGst': serializer.toJson<bool>(pricesInclGst),
+      'teamDiscountLimit': serializer.toJson<Rational>(teamDiscountLimit),
+      'teamIdleMinutes': serializer.toJson<int>(teamIdleMinutes),
       'switches': serializer.toJson<String?>(switches),
     };
   }
@@ -3617,6 +4662,8 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     SoldAs? soldAs,
     Value<String?> modules = const Value.absent(),
     bool? pricesInclGst,
+    Rational? teamDiscountLimit,
+    int? teamIdleMinutes,
     Value<String?> switches = const Value.absent(),
   }) => BusinessRow(
     id: id ?? this.id,
@@ -3639,6 +4686,8 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     soldAs: soldAs ?? this.soldAs,
     modules: modules.present ? modules.value : this.modules,
     pricesInclGst: pricesInclGst ?? this.pricesInclGst,
+    teamDiscountLimit: teamDiscountLimit ?? this.teamDiscountLimit,
+    teamIdleMinutes: teamIdleMinutes ?? this.teamIdleMinutes,
     switches: switches.present ? switches.value : this.switches,
   );
   BusinessRow copyWithCompanion(BusinessesCompanion data) {
@@ -3669,6 +4718,12 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
       pricesInclGst: data.pricesInclGst.present
           ? data.pricesInclGst.value
           : this.pricesInclGst,
+      teamDiscountLimit: data.teamDiscountLimit.present
+          ? data.teamDiscountLimit.value
+          : this.teamDiscountLimit,
+      teamIdleMinutes: data.teamIdleMinutes.present
+          ? data.teamIdleMinutes.value
+          : this.teamIdleMinutes,
       switches: data.switches.present ? data.switches.value : this.switches,
     );
   }
@@ -3696,6 +4751,8 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
           ..write('soldAs: $soldAs, ')
           ..write('modules: $modules, ')
           ..write('pricesInclGst: $pricesInclGst, ')
+          ..write('teamDiscountLimit: $teamDiscountLimit, ')
+          ..write('teamIdleMinutes: $teamIdleMinutes, ')
           ..write('switches: $switches')
           ..write(')'))
         .toString();
@@ -3723,6 +4780,8 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
     soldAs,
     modules,
     pricesInclGst,
+    teamDiscountLimit,
+    teamIdleMinutes,
     switches,
   ]);
   @override
@@ -3749,6 +4808,8 @@ class BusinessRow extends DataClass implements Insertable<BusinessRow> {
           other.soldAs == this.soldAs &&
           other.modules == this.modules &&
           other.pricesInclGst == this.pricesInclGst &&
+          other.teamDiscountLimit == this.teamDiscountLimit &&
+          other.teamIdleMinutes == this.teamIdleMinutes &&
           other.switches == this.switches);
 }
 
@@ -3773,6 +4834,8 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
   final Value<SoldAs> soldAs;
   final Value<String?> modules;
   final Value<bool> pricesInclGst;
+  final Value<Rational> teamDiscountLimit;
+  final Value<int> teamIdleMinutes;
   final Value<String?> switches;
   const BusinessesCompanion({
     this.id = const Value.absent(),
@@ -3795,6 +4858,8 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     this.soldAs = const Value.absent(),
     this.modules = const Value.absent(),
     this.pricesInclGst = const Value.absent(),
+    this.teamDiscountLimit = const Value.absent(),
+    this.teamIdleMinutes = const Value.absent(),
     this.switches = const Value.absent(),
   });
   BusinessesCompanion.insert({
@@ -3818,6 +4883,8 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     this.soldAs = const Value.absent(),
     this.modules = const Value.absent(),
     this.pricesInclGst = const Value.absent(),
+    this.teamDiscountLimit = const Value.absent(),
+    this.teamIdleMinutes = const Value.absent(),
     this.switches = const Value.absent(),
   }) : name = Value(name),
        type = Value(type),
@@ -3845,6 +4912,8 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     Expression<String>? soldAs,
     Expression<String>? modules,
     Expression<bool>? pricesInclGst,
+    Expression<String>? teamDiscountLimit,
+    Expression<int>? teamIdleMinutes,
     Expression<String>? switches,
   }) {
     return RawValuesInsertable({
@@ -3868,6 +4937,8 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
       if (soldAs != null) 'sold_as': soldAs,
       if (modules != null) 'modules': modules,
       if (pricesInclGst != null) 'prices_incl_gst': pricesInclGst,
+      if (teamDiscountLimit != null) 'team_discount_limit': teamDiscountLimit,
+      if (teamIdleMinutes != null) 'team_idle_minutes': teamIdleMinutes,
       if (switches != null) 'switches': switches,
     });
   }
@@ -3893,6 +4964,8 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     Value<SoldAs>? soldAs,
     Value<String?>? modules,
     Value<bool>? pricesInclGst,
+    Value<Rational>? teamDiscountLimit,
+    Value<int>? teamIdleMinutes,
     Value<String?>? switches,
   }) {
     return BusinessesCompanion(
@@ -3916,6 +4989,8 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
       soldAs: soldAs ?? this.soldAs,
       modules: modules ?? this.modules,
       pricesInclGst: pricesInclGst ?? this.pricesInclGst,
+      teamDiscountLimit: teamDiscountLimit ?? this.teamDiscountLimit,
+      teamIdleMinutes: teamIdleMinutes ?? this.teamIdleMinutes,
       switches: switches ?? this.switches,
     );
   }
@@ -3991,6 +5066,16 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
     if (pricesInclGst.present) {
       map['prices_incl_gst'] = Variable<bool>(pricesInclGst.value);
     }
+    if (teamDiscountLimit.present) {
+      map['team_discount_limit'] = Variable<String>(
+        $BusinessesTable.$converterteamDiscountLimit.toSql(
+          teamDiscountLimit.value,
+        ),
+      );
+    }
+    if (teamIdleMinutes.present) {
+      map['team_idle_minutes'] = Variable<int>(teamIdleMinutes.value);
+    }
     if (switches.present) {
       map['switches'] = Variable<String>(switches.value);
     }
@@ -4020,6 +5105,8 @@ class BusinessesCompanion extends UpdateCompanion<BusinessRow> {
           ..write('soldAs: $soldAs, ')
           ..write('modules: $modules, ')
           ..write('pricesInclGst: $pricesInclGst, ')
+          ..write('teamDiscountLimit: $teamDiscountLimit, ')
+          ..write('teamIdleMinutes: $teamIdleMinutes, ')
           ..write('switches: $switches')
           ..write(')'))
         .toString();
@@ -8484,6 +9571,15 @@ class $PurchaseBillsTable extends PurchaseBills
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _madeByMeta = const VerificationMeta('madeBy');
+  @override
+  late final GeneratedColumn<String> madeBy = GeneratedColumn<String>(
+    'made_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<int> id = GeneratedColumn<int>(
@@ -8676,6 +9772,7 @@ class $PurchaseBillsTable extends PurchaseBills
   List<GeneratedColumn> get $columns => [
     uid,
     madeOn,
+    madeBy,
     id,
     supplierId,
     billNo,
@@ -8716,6 +9813,12 @@ class $PurchaseBillsTable extends PurchaseBills
       context.handle(
         _madeOnMeta,
         madeOn.isAcceptableOrUnknown(data['made_on']!, _madeOnMeta),
+      );
+    }
+    if (data.containsKey('made_by')) {
+      context.handle(
+        _madeByMeta,
+        madeBy.isAcceptableOrUnknown(data['made_by']!, _madeByMeta),
       );
     }
     if (data.containsKey('id')) {
@@ -8793,6 +9896,10 @@ class $PurchaseBillsTable extends PurchaseBills
       madeOn: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}made_on'],
+      ),
+      madeBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}made_by'],
       ),
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
@@ -8899,6 +10006,10 @@ class $PurchaseBillsTable extends PurchaseBills
 class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
   final String? uid;
   final String? madeOn;
+
+  /// Who made it: the staff member's uid (docs/09, schema v33); null when
+  /// the business has no team or before 1.5.
+  final String? madeBy;
   final int id;
   final int? supplierId;
   final String billNo;
@@ -8926,6 +10037,7 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
   const PurchaseBillRow({
     this.uid,
     this.madeOn,
+    this.madeBy,
     required this.id,
     this.supplierId,
     required this.billNo,
@@ -8952,6 +10064,9 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
     }
     if (!nullToAbsent || madeOn != null) {
       map['made_on'] = Variable<String>(madeOn);
+    }
+    if (!nullToAbsent || madeBy != null) {
+      map['made_by'] = Variable<String>(madeBy);
     }
     map['id'] = Variable<int>(id);
     if (!nullToAbsent || supplierId != null) {
@@ -9011,6 +10126,9 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
       madeOn: madeOn == null && nullToAbsent
           ? const Value.absent()
           : Value(madeOn),
+      madeBy: madeBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(madeBy),
       id: Value(id),
       supplierId: supplierId == null && nullToAbsent
           ? const Value.absent()
@@ -9043,6 +10161,7 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
     return PurchaseBillRow(
       uid: serializer.fromJson<String?>(json['uid']),
       madeOn: serializer.fromJson<String?>(json['madeOn']),
+      madeBy: serializer.fromJson<String?>(json['madeBy']),
       id: serializer.fromJson<int>(json['id']),
       supplierId: serializer.fromJson<int?>(json['supplierId']),
       billNo: serializer.fromJson<String>(json['billNo']),
@@ -9070,6 +10189,7 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
     return <String, dynamic>{
       'uid': serializer.toJson<String?>(uid),
       'madeOn': serializer.toJson<String?>(madeOn),
+      'madeBy': serializer.toJson<String?>(madeBy),
       'id': serializer.toJson<int>(id),
       'supplierId': serializer.toJson<int?>(supplierId),
       'billNo': serializer.toJson<String>(billNo),
@@ -9095,6 +10215,7 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
   PurchaseBillRow copyWith({
     Value<String?> uid = const Value.absent(),
     Value<String?> madeOn = const Value.absent(),
+    Value<String?> madeBy = const Value.absent(),
     int? id,
     Value<int?> supplierId = const Value.absent(),
     String? billNo,
@@ -9115,6 +10236,7 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
   }) => PurchaseBillRow(
     uid: uid.present ? uid.value : this.uid,
     madeOn: madeOn.present ? madeOn.value : this.madeOn,
+    madeBy: madeBy.present ? madeBy.value : this.madeBy,
     id: id ?? this.id,
     supplierId: supplierId.present ? supplierId.value : this.supplierId,
     billNo: billNo ?? this.billNo,
@@ -9139,6 +10261,7 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
     return PurchaseBillRow(
       uid: data.uid.present ? data.uid.value : this.uid,
       madeOn: data.madeOn.present ? data.madeOn.value : this.madeOn,
+      madeBy: data.madeBy.present ? data.madeBy.value : this.madeBy,
       id: data.id.present ? data.id.value : this.id,
       supplierId: data.supplierId.present
           ? data.supplierId.value
@@ -9172,6 +10295,7 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
     return (StringBuffer('PurchaseBillRow(')
           ..write('uid: $uid, ')
           ..write('madeOn: $madeOn, ')
+          ..write('madeBy: $madeBy, ')
           ..write('id: $id, ')
           ..write('supplierId: $supplierId, ')
           ..write('billNo: $billNo, ')
@@ -9197,6 +10321,7 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
   int get hashCode => Object.hash(
     uid,
     madeOn,
+    madeBy,
     id,
     supplierId,
     billNo,
@@ -9221,6 +10346,7 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
       (other is PurchaseBillRow &&
           other.uid == this.uid &&
           other.madeOn == this.madeOn &&
+          other.madeBy == this.madeBy &&
           other.id == this.id &&
           other.supplierId == this.supplierId &&
           other.billNo == this.billNo &&
@@ -9243,6 +10369,7 @@ class PurchaseBillRow extends DataClass implements Insertable<PurchaseBillRow> {
 class PurchaseBillsCompanion extends UpdateCompanion<PurchaseBillRow> {
   final Value<String?> uid;
   final Value<String?> madeOn;
+  final Value<String?> madeBy;
   final Value<int> id;
   final Value<int?> supplierId;
   final Value<String> billNo;
@@ -9263,6 +10390,7 @@ class PurchaseBillsCompanion extends UpdateCompanion<PurchaseBillRow> {
   const PurchaseBillsCompanion({
     this.uid = const Value.absent(),
     this.madeOn = const Value.absent(),
+    this.madeBy = const Value.absent(),
     this.id = const Value.absent(),
     this.supplierId = const Value.absent(),
     this.billNo = const Value.absent(),
@@ -9284,6 +10412,7 @@ class PurchaseBillsCompanion extends UpdateCompanion<PurchaseBillRow> {
   PurchaseBillsCompanion.insert({
     this.uid = const Value.absent(),
     this.madeOn = const Value.absent(),
+    this.madeBy = const Value.absent(),
     this.id = const Value.absent(),
     this.supplierId = const Value.absent(),
     this.billNo = const Value.absent(),
@@ -9310,6 +10439,7 @@ class PurchaseBillsCompanion extends UpdateCompanion<PurchaseBillRow> {
   static Insertable<PurchaseBillRow> custom({
     Expression<String>? uid,
     Expression<String>? madeOn,
+    Expression<String>? madeBy,
     Expression<int>? id,
     Expression<int>? supplierId,
     Expression<String>? billNo,
@@ -9331,6 +10461,7 @@ class PurchaseBillsCompanion extends UpdateCompanion<PurchaseBillRow> {
     return RawValuesInsertable({
       if (uid != null) 'uid': uid,
       if (madeOn != null) 'made_on': madeOn,
+      if (madeBy != null) 'made_by': madeBy,
       if (id != null) 'id': id,
       if (supplierId != null) 'supplier_id': supplierId,
       if (billNo != null) 'bill_no': billNo,
@@ -9354,6 +10485,7 @@ class PurchaseBillsCompanion extends UpdateCompanion<PurchaseBillRow> {
   PurchaseBillsCompanion copyWith({
     Value<String?>? uid,
     Value<String?>? madeOn,
+    Value<String?>? madeBy,
     Value<int>? id,
     Value<int?>? supplierId,
     Value<String>? billNo,
@@ -9375,6 +10507,7 @@ class PurchaseBillsCompanion extends UpdateCompanion<PurchaseBillRow> {
     return PurchaseBillsCompanion(
       uid: uid ?? this.uid,
       madeOn: madeOn ?? this.madeOn,
+      madeBy: madeBy ?? this.madeBy,
       id: id ?? this.id,
       supplierId: supplierId ?? this.supplierId,
       billNo: billNo ?? this.billNo,
@@ -9403,6 +10536,9 @@ class PurchaseBillsCompanion extends UpdateCompanion<PurchaseBillRow> {
     }
     if (madeOn.present) {
       map['made_on'] = Variable<String>(madeOn.value);
+    }
+    if (madeBy.present) {
+      map['made_by'] = Variable<String>(madeBy.value);
     }
     if (id.present) {
       map['id'] = Variable<int>(id.value);
@@ -9477,6 +10613,7 @@ class PurchaseBillsCompanion extends UpdateCompanion<PurchaseBillRow> {
     return (StringBuffer('PurchaseBillsCompanion(')
           ..write('uid: $uid, ')
           ..write('madeOn: $madeOn, ')
+          ..write('madeBy: $madeBy, ')
           ..write('id: $id, ')
           ..write('supplierId: $supplierId, ')
           ..write('billNo: $billNo, ')
@@ -11953,6 +13090,15 @@ class $StockCountsTable extends StockCounts
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _madeByMeta = const VerificationMeta('madeBy');
+  @override
+  late final GeneratedColumn<String> madeBy = GeneratedColumn<String>(
+    'made_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<int> id = GeneratedColumn<int>(
@@ -12012,6 +13158,7 @@ class $StockCountsTable extends StockCounts
   List<GeneratedColumn> get $columns => [
     uid,
     madeOn,
+    madeBy,
     id,
     itemId,
     countedAt,
@@ -12040,6 +13187,12 @@ class $StockCountsTable extends StockCounts
       context.handle(
         _madeOnMeta,
         madeOn.isAcceptableOrUnknown(data['made_on']!, _madeOnMeta),
+      );
+    }
+    if (data.containsKey('made_by')) {
+      context.handle(
+        _madeByMeta,
+        madeBy.isAcceptableOrUnknown(data['made_by']!, _madeByMeta),
       );
     }
     if (data.containsKey('id')) {
@@ -12084,6 +13237,10 @@ class $StockCountsTable extends StockCounts
         DriftSqlType.string,
         data['${effectivePrefix}made_on'],
       ),
+      madeBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}made_by'],
+      ),
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}id'],
@@ -12120,6 +13277,10 @@ class $StockCountsTable extends StockCounts
 class StockCountRow extends DataClass implements Insertable<StockCountRow> {
   final String? uid;
   final String? madeOn;
+
+  /// Who made it: the staff member's uid (docs/09, schema v33); null when
+  /// the business has no team or before 1.5.
+  final String? madeBy;
   final int id;
   final int itemId;
 
@@ -12130,6 +13291,7 @@ class StockCountRow extends DataClass implements Insertable<StockCountRow> {
   const StockCountRow({
     this.uid,
     this.madeOn,
+    this.madeBy,
     required this.id,
     required this.itemId,
     required this.countedAt,
@@ -12144,6 +13306,9 @@ class StockCountRow extends DataClass implements Insertable<StockCountRow> {
     }
     if (!nullToAbsent || madeOn != null) {
       map['made_on'] = Variable<String>(madeOn);
+    }
+    if (!nullToAbsent || madeBy != null) {
+      map['made_by'] = Variable<String>(madeBy);
     }
     map['id'] = Variable<int>(id);
     map['item_id'] = Variable<int>(itemId);
@@ -12163,6 +13328,9 @@ class StockCountRow extends DataClass implements Insertable<StockCountRow> {
       madeOn: madeOn == null && nullToAbsent
           ? const Value.absent()
           : Value(madeOn),
+      madeBy: madeBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(madeBy),
       id: Value(id),
       itemId: Value(itemId),
       countedAt: Value(countedAt),
@@ -12179,6 +13347,7 @@ class StockCountRow extends DataClass implements Insertable<StockCountRow> {
     return StockCountRow(
       uid: serializer.fromJson<String?>(json['uid']),
       madeOn: serializer.fromJson<String?>(json['madeOn']),
+      madeBy: serializer.fromJson<String?>(json['madeBy']),
       id: serializer.fromJson<int>(json['id']),
       itemId: serializer.fromJson<int>(json['itemId']),
       countedAt: serializer.fromJson<int>(json['countedAt']),
@@ -12192,6 +13361,7 @@ class StockCountRow extends DataClass implements Insertable<StockCountRow> {
     return <String, dynamic>{
       'uid': serializer.toJson<String?>(uid),
       'madeOn': serializer.toJson<String?>(madeOn),
+      'madeBy': serializer.toJson<String?>(madeBy),
       'id': serializer.toJson<int>(id),
       'itemId': serializer.toJson<int>(itemId),
       'countedAt': serializer.toJson<int>(countedAt),
@@ -12203,6 +13373,7 @@ class StockCountRow extends DataClass implements Insertable<StockCountRow> {
   StockCountRow copyWith({
     Value<String?> uid = const Value.absent(),
     Value<String?> madeOn = const Value.absent(),
+    Value<String?> madeBy = const Value.absent(),
     int? id,
     int? itemId,
     int? countedAt,
@@ -12211,6 +13382,7 @@ class StockCountRow extends DataClass implements Insertable<StockCountRow> {
   }) => StockCountRow(
     uid: uid.present ? uid.value : this.uid,
     madeOn: madeOn.present ? madeOn.value : this.madeOn,
+    madeBy: madeBy.present ? madeBy.value : this.madeBy,
     id: id ?? this.id,
     itemId: itemId ?? this.itemId,
     countedAt: countedAt ?? this.countedAt,
@@ -12221,6 +13393,7 @@ class StockCountRow extends DataClass implements Insertable<StockCountRow> {
     return StockCountRow(
       uid: data.uid.present ? data.uid.value : this.uid,
       madeOn: data.madeOn.present ? data.madeOn.value : this.madeOn,
+      madeBy: data.madeBy.present ? data.madeBy.value : this.madeBy,
       id: data.id.present ? data.id.value : this.id,
       itemId: data.itemId.present ? data.itemId.value : this.itemId,
       countedAt: data.countedAt.present ? data.countedAt.value : this.countedAt,
@@ -12234,6 +13407,7 @@ class StockCountRow extends DataClass implements Insertable<StockCountRow> {
     return (StringBuffer('StockCountRow(')
           ..write('uid: $uid, ')
           ..write('madeOn: $madeOn, ')
+          ..write('madeBy: $madeBy, ')
           ..write('id: $id, ')
           ..write('itemId: $itemId, ')
           ..write('countedAt: $countedAt, ')
@@ -12245,13 +13419,14 @@ class StockCountRow extends DataClass implements Insertable<StockCountRow> {
 
   @override
   int get hashCode =>
-      Object.hash(uid, madeOn, id, itemId, countedAt, counted, note);
+      Object.hash(uid, madeOn, madeBy, id, itemId, countedAt, counted, note);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is StockCountRow &&
           other.uid == this.uid &&
           other.madeOn == this.madeOn &&
+          other.madeBy == this.madeBy &&
           other.id == this.id &&
           other.itemId == this.itemId &&
           other.countedAt == this.countedAt &&
@@ -12262,6 +13437,7 @@ class StockCountRow extends DataClass implements Insertable<StockCountRow> {
 class StockCountsCompanion extends UpdateCompanion<StockCountRow> {
   final Value<String?> uid;
   final Value<String?> madeOn;
+  final Value<String?> madeBy;
   final Value<int> id;
   final Value<int> itemId;
   final Value<int> countedAt;
@@ -12270,6 +13446,7 @@ class StockCountsCompanion extends UpdateCompanion<StockCountRow> {
   const StockCountsCompanion({
     this.uid = const Value.absent(),
     this.madeOn = const Value.absent(),
+    this.madeBy = const Value.absent(),
     this.id = const Value.absent(),
     this.itemId = const Value.absent(),
     this.countedAt = const Value.absent(),
@@ -12279,6 +13456,7 @@ class StockCountsCompanion extends UpdateCompanion<StockCountRow> {
   StockCountsCompanion.insert({
     this.uid = const Value.absent(),
     this.madeOn = const Value.absent(),
+    this.madeBy = const Value.absent(),
     this.id = const Value.absent(),
     required int itemId,
     required int countedAt,
@@ -12290,6 +13468,7 @@ class StockCountsCompanion extends UpdateCompanion<StockCountRow> {
   static Insertable<StockCountRow> custom({
     Expression<String>? uid,
     Expression<String>? madeOn,
+    Expression<String>? madeBy,
     Expression<int>? id,
     Expression<int>? itemId,
     Expression<int>? countedAt,
@@ -12299,6 +13478,7 @@ class StockCountsCompanion extends UpdateCompanion<StockCountRow> {
     return RawValuesInsertable({
       if (uid != null) 'uid': uid,
       if (madeOn != null) 'made_on': madeOn,
+      if (madeBy != null) 'made_by': madeBy,
       if (id != null) 'id': id,
       if (itemId != null) 'item_id': itemId,
       if (countedAt != null) 'counted_at': countedAt,
@@ -12310,6 +13490,7 @@ class StockCountsCompanion extends UpdateCompanion<StockCountRow> {
   StockCountsCompanion copyWith({
     Value<String?>? uid,
     Value<String?>? madeOn,
+    Value<String?>? madeBy,
     Value<int>? id,
     Value<int>? itemId,
     Value<int>? countedAt,
@@ -12319,6 +13500,7 @@ class StockCountsCompanion extends UpdateCompanion<StockCountRow> {
     return StockCountsCompanion(
       uid: uid ?? this.uid,
       madeOn: madeOn ?? this.madeOn,
+      madeBy: madeBy ?? this.madeBy,
       id: id ?? this.id,
       itemId: itemId ?? this.itemId,
       countedAt: countedAt ?? this.countedAt,
@@ -12335,6 +13517,9 @@ class StockCountsCompanion extends UpdateCompanion<StockCountRow> {
     }
     if (madeOn.present) {
       map['made_on'] = Variable<String>(madeOn.value);
+    }
+    if (madeBy.present) {
+      map['made_by'] = Variable<String>(madeBy.value);
     }
     if (id.present) {
       map['id'] = Variable<int>(id.value);
@@ -12361,6 +13546,7 @@ class StockCountsCompanion extends UpdateCompanion<StockCountRow> {
     return (StringBuffer('StockCountsCompanion(')
           ..write('uid: $uid, ')
           ..write('madeOn: $madeOn, ')
+          ..write('madeBy: $madeBy, ')
           ..write('id: $id, ')
           ..write('itemId: $itemId, ')
           ..write('countedAt: $countedAt, ')
@@ -12391,6 +13577,15 @@ class $ProductionRunsTable extends ProductionRuns
   @override
   late final GeneratedColumn<String> madeOn = GeneratedColumn<String>(
     'made_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _madeByMeta = const VerificationMeta('madeBy');
+  @override
+  late final GeneratedColumn<String> madeBy = GeneratedColumn<String>(
+    'made_by',
     aliasedName,
     true,
     type: DriftSqlType.string,
@@ -12589,6 +13784,7 @@ class $ProductionRunsTable extends ProductionRuns
   List<GeneratedColumn> get $columns => [
     uid,
     madeOn,
+    madeBy,
     id,
     formulaId,
     outputItemId,
@@ -12630,6 +13826,12 @@ class $ProductionRunsTable extends ProductionRuns
       context.handle(
         _madeOnMeta,
         madeOn.isAcceptableOrUnknown(data['made_on']!, _madeOnMeta),
+      );
+    }
+    if (data.containsKey('made_by')) {
+      context.handle(
+        _madeByMeta,
+        madeBy.isAcceptableOrUnknown(data['made_by']!, _madeByMeta),
       );
     }
     if (data.containsKey('id')) {
@@ -12719,6 +13921,10 @@ class $ProductionRunsTable extends ProductionRuns
       madeOn: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}made_on'],
+      ),
+      madeBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}made_by'],
       ),
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
@@ -12829,6 +14035,10 @@ class $ProductionRunsTable extends ProductionRuns
 class RunRow extends DataClass implements Insertable<RunRow> {
   final String? uid;
   final String? madeOn;
+
+  /// Who made it: the staff member's uid (docs/09, schema v33); null when
+  /// the business has no team or before 1.5.
+  final String? madeBy;
   final int id;
   final int? formulaId;
   final int outputItemId;
@@ -12852,6 +14062,7 @@ class RunRow extends DataClass implements Insertable<RunRow> {
   const RunRow({
     this.uid,
     this.madeOn,
+    this.madeBy,
     required this.id,
     this.formulaId,
     required this.outputItemId,
@@ -12879,6 +14090,9 @@ class RunRow extends DataClass implements Insertable<RunRow> {
     }
     if (!nullToAbsent || madeOn != null) {
       map['made_on'] = Variable<String>(madeOn);
+    }
+    if (!nullToAbsent || madeBy != null) {
+      map['made_by'] = Variable<String>(madeBy);
     }
     map['id'] = Variable<int>(id);
     if (!nullToAbsent || formulaId != null) {
@@ -12943,6 +14157,9 @@ class RunRow extends DataClass implements Insertable<RunRow> {
       madeOn: madeOn == null && nullToAbsent
           ? const Value.absent()
           : Value(madeOn),
+      madeBy: madeBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(madeBy),
       id: Value(id),
       formulaId: formulaId == null && nullToAbsent
           ? const Value.absent()
@@ -12976,6 +14193,7 @@ class RunRow extends DataClass implements Insertable<RunRow> {
     return RunRow(
       uid: serializer.fromJson<String?>(json['uid']),
       madeOn: serializer.fromJson<String?>(json['madeOn']),
+      madeBy: serializer.fromJson<String?>(json['madeBy']),
       id: serializer.fromJson<int>(json['id']),
       formulaId: serializer.fromJson<int?>(json['formulaId']),
       outputItemId: serializer.fromJson<int>(json['outputItemId']),
@@ -13002,6 +14220,7 @@ class RunRow extends DataClass implements Insertable<RunRow> {
     return <String, dynamic>{
       'uid': serializer.toJson<String?>(uid),
       'madeOn': serializer.toJson<String?>(madeOn),
+      'madeBy': serializer.toJson<String?>(madeBy),
       'id': serializer.toJson<int>(id),
       'formulaId': serializer.toJson<int?>(formulaId),
       'outputItemId': serializer.toJson<int>(outputItemId),
@@ -13026,6 +14245,7 @@ class RunRow extends DataClass implements Insertable<RunRow> {
   RunRow copyWith({
     Value<String?> uid = const Value.absent(),
     Value<String?> madeOn = const Value.absent(),
+    Value<String?> madeBy = const Value.absent(),
     int? id,
     Value<int?> formulaId = const Value.absent(),
     int? outputItemId,
@@ -13047,6 +14267,7 @@ class RunRow extends DataClass implements Insertable<RunRow> {
   }) => RunRow(
     uid: uid.present ? uid.value : this.uid,
     madeOn: madeOn.present ? madeOn.value : this.madeOn,
+    madeBy: madeBy.present ? madeBy.value : this.madeBy,
     id: id ?? this.id,
     formulaId: formulaId.present ? formulaId.value : this.formulaId,
     outputItemId: outputItemId ?? this.outputItemId,
@@ -13070,6 +14291,7 @@ class RunRow extends DataClass implements Insertable<RunRow> {
     return RunRow(
       uid: data.uid.present ? data.uid.value : this.uid,
       madeOn: data.madeOn.present ? data.madeOn.value : this.madeOn,
+      madeBy: data.madeBy.present ? data.madeBy.value : this.madeBy,
       id: data.id.present ? data.id.value : this.id,
       formulaId: data.formulaId.present ? data.formulaId.value : this.formulaId,
       outputItemId: data.outputItemId.present
@@ -13112,6 +14334,7 @@ class RunRow extends DataClass implements Insertable<RunRow> {
     return (StringBuffer('RunRow(')
           ..write('uid: $uid, ')
           ..write('madeOn: $madeOn, ')
+          ..write('madeBy: $madeBy, ')
           ..write('id: $id, ')
           ..write('formulaId: $formulaId, ')
           ..write('outputItemId: $outputItemId, ')
@@ -13135,9 +14358,10 @@ class RunRow extends DataClass implements Insertable<RunRow> {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     uid,
     madeOn,
+    madeBy,
     id,
     formulaId,
     outputItemId,
@@ -13156,13 +14380,14 @@ class RunRow extends DataClass implements Insertable<RunRow> {
     notes,
     reversed,
     createdAt,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is RunRow &&
           other.uid == this.uid &&
           other.madeOn == this.madeOn &&
+          other.madeBy == this.madeBy &&
           other.id == this.id &&
           other.formulaId == this.formulaId &&
           other.outputItemId == this.outputItemId &&
@@ -13186,6 +14411,7 @@ class RunRow extends DataClass implements Insertable<RunRow> {
 class ProductionRunsCompanion extends UpdateCompanion<RunRow> {
   final Value<String?> uid;
   final Value<String?> madeOn;
+  final Value<String?> madeBy;
   final Value<int> id;
   final Value<int?> formulaId;
   final Value<int> outputItemId;
@@ -13207,6 +14433,7 @@ class ProductionRunsCompanion extends UpdateCompanion<RunRow> {
   const ProductionRunsCompanion({
     this.uid = const Value.absent(),
     this.madeOn = const Value.absent(),
+    this.madeBy = const Value.absent(),
     this.id = const Value.absent(),
     this.formulaId = const Value.absent(),
     this.outputItemId = const Value.absent(),
@@ -13229,6 +14456,7 @@ class ProductionRunsCompanion extends UpdateCompanion<RunRow> {
   ProductionRunsCompanion.insert({
     this.uid = const Value.absent(),
     this.madeOn = const Value.absent(),
+    this.madeBy = const Value.absent(),
     this.id = const Value.absent(),
     this.formulaId = const Value.absent(),
     required int outputItemId,
@@ -13262,6 +14490,7 @@ class ProductionRunsCompanion extends UpdateCompanion<RunRow> {
   static Insertable<RunRow> custom({
     Expression<String>? uid,
     Expression<String>? madeOn,
+    Expression<String>? madeBy,
     Expression<int>? id,
     Expression<int>? formulaId,
     Expression<int>? outputItemId,
@@ -13284,6 +14513,7 @@ class ProductionRunsCompanion extends UpdateCompanion<RunRow> {
     return RawValuesInsertable({
       if (uid != null) 'uid': uid,
       if (madeOn != null) 'made_on': madeOn,
+      if (madeBy != null) 'made_by': madeBy,
       if (id != null) 'id': id,
       if (formulaId != null) 'formula_id': formulaId,
       if (outputItemId != null) 'output_item_id': outputItemId,
@@ -13308,6 +14538,7 @@ class ProductionRunsCompanion extends UpdateCompanion<RunRow> {
   ProductionRunsCompanion copyWith({
     Value<String?>? uid,
     Value<String?>? madeOn,
+    Value<String?>? madeBy,
     Value<int>? id,
     Value<int?>? formulaId,
     Value<int>? outputItemId,
@@ -13330,6 +14561,7 @@ class ProductionRunsCompanion extends UpdateCompanion<RunRow> {
     return ProductionRunsCompanion(
       uid: uid ?? this.uid,
       madeOn: madeOn ?? this.madeOn,
+      madeBy: madeBy ?? this.madeBy,
       id: id ?? this.id,
       formulaId: formulaId ?? this.formulaId,
       outputItemId: outputItemId ?? this.outputItemId,
@@ -13359,6 +14591,9 @@ class ProductionRunsCompanion extends UpdateCompanion<RunRow> {
     }
     if (madeOn.present) {
       map['made_on'] = Variable<String>(madeOn.value);
+    }
+    if (madeBy.present) {
+      map['made_by'] = Variable<String>(madeBy.value);
     }
     if (id.present) {
       map['id'] = Variable<int>(id.value);
@@ -13444,6 +14679,7 @@ class ProductionRunsCompanion extends UpdateCompanion<RunRow> {
     return (StringBuffer('ProductionRunsCompanion(')
           ..write('uid: $uid, ')
           ..write('madeOn: $madeOn, ')
+          ..write('madeBy: $madeBy, ')
           ..write('id: $id, ')
           ..write('formulaId: $formulaId, ')
           ..write('outputItemId: $outputItemId, ')
@@ -14646,6 +15882,15 @@ class $SalesTable extends Sales with TableInfo<$SalesTable, SaleRow> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _madeByMeta = const VerificationMeta('madeBy');
+  @override
+  late final GeneratedColumn<String> madeBy = GeneratedColumn<String>(
+    'made_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<int> id = GeneratedColumn<int>(
@@ -14877,6 +16122,7 @@ class $SalesTable extends Sales with TableInfo<$SalesTable, SaleRow> {
   List<GeneratedColumn> get $columns => [
     uid,
     madeOn,
+    madeBy,
     id,
     invoiceNo,
     date,
@@ -14921,6 +16167,12 @@ class $SalesTable extends Sales with TableInfo<$SalesTable, SaleRow> {
       context.handle(
         _madeOnMeta,
         madeOn.isAcceptableOrUnknown(data['made_on']!, _madeOnMeta),
+      );
+    }
+    if (data.containsKey('made_by')) {
+      context.handle(
+        _madeByMeta,
+        madeBy.isAcceptableOrUnknown(data['made_by']!, _madeByMeta),
       );
     }
     if (data.containsKey('id')) {
@@ -15028,6 +16280,10 @@ class $SalesTable extends Sales with TableInfo<$SalesTable, SaleRow> {
       madeOn: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}made_on'],
+      ),
+      madeBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}made_by'],
       ),
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
@@ -15154,6 +16410,10 @@ class $SalesTable extends Sales with TableInfo<$SalesTable, SaleRow> {
 class SaleRow extends DataClass implements Insertable<SaleRow> {
   final String? uid;
   final String? madeOn;
+
+  /// Who made it: the staff member's uid (docs/09, schema v33); null when
+  /// the business has no team or before 1.5.
+  final String? madeBy;
   final int id;
   final String invoiceNo;
   final DateTime date;
@@ -15182,6 +16442,7 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
   const SaleRow({
     this.uid,
     this.madeOn,
+    this.madeBy,
     required this.id,
     required this.invoiceNo,
     required this.date,
@@ -15212,6 +16473,9 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
     }
     if (!nullToAbsent || madeOn != null) {
       map['made_on'] = Variable<String>(madeOn);
+    }
+    if (!nullToAbsent || madeBy != null) {
+      map['made_by'] = Variable<String>(madeBy);
     }
     map['id'] = Variable<int>(id);
     map['invoice_no'] = Variable<String>(invoiceNo);
@@ -15275,6 +16539,9 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
       madeOn: madeOn == null && nullToAbsent
           ? const Value.absent()
           : Value(madeOn),
+      madeBy: madeBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(madeBy),
       id: Value(id),
       invoiceNo: Value(invoiceNo),
       date: Value(date),
@@ -15311,6 +16578,7 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
     return SaleRow(
       uid: serializer.fromJson<String?>(json['uid']),
       madeOn: serializer.fromJson<String?>(json['madeOn']),
+      madeBy: serializer.fromJson<String?>(json['madeBy']),
       id: serializer.fromJson<int>(json['id']),
       invoiceNo: serializer.fromJson<String>(json['invoiceNo']),
       date: serializer.fromJson<DateTime>(json['date']),
@@ -15342,6 +16610,7 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
     return <String, dynamic>{
       'uid': serializer.toJson<String?>(uid),
       'madeOn': serializer.toJson<String?>(madeOn),
+      'madeBy': serializer.toJson<String?>(madeBy),
       'id': serializer.toJson<int>(id),
       'invoiceNo': serializer.toJson<String>(invoiceNo),
       'date': serializer.toJson<DateTime>(date),
@@ -15371,6 +16640,7 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
   SaleRow copyWith({
     Value<String?> uid = const Value.absent(),
     Value<String?> madeOn = const Value.absent(),
+    Value<String?> madeBy = const Value.absent(),
     int? id,
     String? invoiceNo,
     DateTime? date,
@@ -15395,6 +16665,7 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
   }) => SaleRow(
     uid: uid.present ? uid.value : this.uid,
     madeOn: madeOn.present ? madeOn.value : this.madeOn,
+    madeBy: madeBy.present ? madeBy.value : this.madeBy,
     id: id ?? this.id,
     invoiceNo: invoiceNo ?? this.invoiceNo,
     date: date ?? this.date,
@@ -15423,6 +16694,7 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
     return SaleRow(
       uid: data.uid.present ? data.uid.value : this.uid,
       madeOn: data.madeOn.present ? data.madeOn.value : this.madeOn,
+      madeBy: data.madeBy.present ? data.madeBy.value : this.madeBy,
       id: data.id.present ? data.id.value : this.id,
       invoiceNo: data.invoiceNo.present ? data.invoiceNo.value : this.invoiceNo,
       date: data.date.present ? data.date.value : this.date,
@@ -15468,6 +16740,7 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
     return (StringBuffer('SaleRow(')
           ..write('uid: $uid, ')
           ..write('madeOn: $madeOn, ')
+          ..write('madeBy: $madeBy, ')
           ..write('id: $id, ')
           ..write('invoiceNo: $invoiceNo, ')
           ..write('date: $date, ')
@@ -15497,6 +16770,7 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
   int get hashCode => Object.hashAll([
     uid,
     madeOn,
+    madeBy,
     id,
     invoiceNo,
     date,
@@ -15525,6 +16799,7 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
       (other is SaleRow &&
           other.uid == this.uid &&
           other.madeOn == this.madeOn &&
+          other.madeBy == this.madeBy &&
           other.id == this.id &&
           other.invoiceNo == this.invoiceNo &&
           other.date == this.date &&
@@ -15551,6 +16826,7 @@ class SaleRow extends DataClass implements Insertable<SaleRow> {
 class SalesCompanion extends UpdateCompanion<SaleRow> {
   final Value<String?> uid;
   final Value<String?> madeOn;
+  final Value<String?> madeBy;
   final Value<int> id;
   final Value<String> invoiceNo;
   final Value<DateTime> date;
@@ -15575,6 +16851,7 @@ class SalesCompanion extends UpdateCompanion<SaleRow> {
   const SalesCompanion({
     this.uid = const Value.absent(),
     this.madeOn = const Value.absent(),
+    this.madeBy = const Value.absent(),
     this.id = const Value.absent(),
     this.invoiceNo = const Value.absent(),
     this.date = const Value.absent(),
@@ -15600,6 +16877,7 @@ class SalesCompanion extends UpdateCompanion<SaleRow> {
   SalesCompanion.insert({
     this.uid = const Value.absent(),
     this.madeOn = const Value.absent(),
+    this.madeBy = const Value.absent(),
     this.id = const Value.absent(),
     required String invoiceNo,
     required DateTime date,
@@ -15636,6 +16914,7 @@ class SalesCompanion extends UpdateCompanion<SaleRow> {
   static Insertable<SaleRow> custom({
     Expression<String>? uid,
     Expression<String>? madeOn,
+    Expression<String>? madeBy,
     Expression<int>? id,
     Expression<String>? invoiceNo,
     Expression<DateTime>? date,
@@ -15661,6 +16940,7 @@ class SalesCompanion extends UpdateCompanion<SaleRow> {
     return RawValuesInsertable({
       if (uid != null) 'uid': uid,
       if (madeOn != null) 'made_on': madeOn,
+      if (madeBy != null) 'made_by': madeBy,
       if (id != null) 'id': id,
       if (invoiceNo != null) 'invoice_no': invoiceNo,
       if (date != null) 'date': date,
@@ -15688,6 +16968,7 @@ class SalesCompanion extends UpdateCompanion<SaleRow> {
   SalesCompanion copyWith({
     Value<String?>? uid,
     Value<String?>? madeOn,
+    Value<String?>? madeBy,
     Value<int>? id,
     Value<String>? invoiceNo,
     Value<DateTime>? date,
@@ -15713,6 +16994,7 @@ class SalesCompanion extends UpdateCompanion<SaleRow> {
     return SalesCompanion(
       uid: uid ?? this.uid,
       madeOn: madeOn ?? this.madeOn,
+      madeBy: madeBy ?? this.madeBy,
       id: id ?? this.id,
       invoiceNo: invoiceNo ?? this.invoiceNo,
       date: date ?? this.date,
@@ -15745,6 +17027,9 @@ class SalesCompanion extends UpdateCompanion<SaleRow> {
     }
     if (madeOn.present) {
       map['made_on'] = Variable<String>(madeOn.value);
+    }
+    if (madeBy.present) {
+      map['made_by'] = Variable<String>(madeBy.value);
     }
     if (id.present) {
       map['id'] = Variable<int>(id.value);
@@ -15835,6 +17120,7 @@ class SalesCompanion extends UpdateCompanion<SaleRow> {
     return (StringBuffer('SalesCompanion(')
           ..write('uid: $uid, ')
           ..write('madeOn: $madeOn, ')
+          ..write('madeBy: $madeBy, ')
           ..write('id: $id, ')
           ..write('invoiceNo: $invoiceNo, ')
           ..write('date: $date, ')
@@ -16863,6 +18149,15 @@ class $PaymentsTable extends Payments
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _madeByMeta = const VerificationMeta('madeBy');
+  @override
+  late final GeneratedColumn<String> madeBy = GeneratedColumn<String>(
+    'made_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<int> id = GeneratedColumn<int>(
@@ -16958,6 +18253,7 @@ class $PaymentsTable extends Payments
   List<GeneratedColumn> get $columns => [
     uid,
     madeOn,
+    madeBy,
     id,
     date,
     customerId,
@@ -16989,6 +18285,12 @@ class $PaymentsTable extends Payments
       context.handle(
         _madeOnMeta,
         madeOn.isAcceptableOrUnknown(data['made_on']!, _madeOnMeta),
+      );
+    }
+    if (data.containsKey('made_by')) {
+      context.handle(
+        _madeByMeta,
+        madeBy.isAcceptableOrUnknown(data['made_by']!, _madeByMeta),
       );
     }
     if (data.containsKey('id')) {
@@ -17043,6 +18345,10 @@ class $PaymentsTable extends Payments
         DriftSqlType.string,
         data['${effectivePrefix}made_on'],
       ),
+      madeBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}made_by'],
+      ),
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}id'],
@@ -17095,6 +18401,10 @@ class $PaymentsTable extends Payments
 class PaymentRow extends DataClass implements Insertable<PaymentRow> {
   final String? uid;
   final String? madeOn;
+
+  /// Who made it: the staff member's uid (docs/09, schema v33); null when
+  /// the business has no team or before 1.5.
+  final String? madeBy;
   final int id;
   final DateTime date;
   final int? customerId;
@@ -17106,6 +18416,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
   const PaymentRow({
     this.uid,
     this.madeOn,
+    this.madeBy,
     required this.id,
     required this.date,
     this.customerId,
@@ -17123,6 +18434,9 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     }
     if (!nullToAbsent || madeOn != null) {
       map['made_on'] = Variable<String>(madeOn);
+    }
+    if (!nullToAbsent || madeBy != null) {
+      map['made_by'] = Variable<String>(madeBy);
     }
     map['id'] = Variable<int>(id);
     map['date'] = Variable<DateTime>(date);
@@ -17151,6 +18465,9 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
       madeOn: madeOn == null && nullToAbsent
           ? const Value.absent()
           : Value(madeOn),
+      madeBy: madeBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(madeBy),
       id: Value(id),
       date: Value(date),
       customerId: customerId == null && nullToAbsent
@@ -17174,6 +18491,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     return PaymentRow(
       uid: serializer.fromJson<String?>(json['uid']),
       madeOn: serializer.fromJson<String?>(json['madeOn']),
+      madeBy: serializer.fromJson<String?>(json['madeBy']),
       id: serializer.fromJson<int>(json['id']),
       date: serializer.fromJson<DateTime>(json['date']),
       customerId: serializer.fromJson<int?>(json['customerId']),
@@ -17192,6 +18510,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     return <String, dynamic>{
       'uid': serializer.toJson<String?>(uid),
       'madeOn': serializer.toJson<String?>(madeOn),
+      'madeBy': serializer.toJson<String?>(madeBy),
       'id': serializer.toJson<int>(id),
       'date': serializer.toJson<DateTime>(date),
       'customerId': serializer.toJson<int?>(customerId),
@@ -17208,6 +18527,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
   PaymentRow copyWith({
     Value<String?> uid = const Value.absent(),
     Value<String?> madeOn = const Value.absent(),
+    Value<String?> madeBy = const Value.absent(),
     int? id,
     DateTime? date,
     Value<int?> customerId = const Value.absent(),
@@ -17219,6 +18539,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
   }) => PaymentRow(
     uid: uid.present ? uid.value : this.uid,
     madeOn: madeOn.present ? madeOn.value : this.madeOn,
+    madeBy: madeBy.present ? madeBy.value : this.madeBy,
     id: id ?? this.id,
     date: date ?? this.date,
     customerId: customerId.present ? customerId.value : this.customerId,
@@ -17232,6 +18553,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     return PaymentRow(
       uid: data.uid.present ? data.uid.value : this.uid,
       madeOn: data.madeOn.present ? data.madeOn.value : this.madeOn,
+      madeBy: data.madeBy.present ? data.madeBy.value : this.madeBy,
       id: data.id.present ? data.id.value : this.id,
       date: data.date.present ? data.date.value : this.date,
       customerId: data.customerId.present
@@ -17250,6 +18572,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     return (StringBuffer('PaymentRow(')
           ..write('uid: $uid, ')
           ..write('madeOn: $madeOn, ')
+          ..write('madeBy: $madeBy, ')
           ..write('id: $id, ')
           ..write('date: $date, ')
           ..write('customerId: $customerId, ')
@@ -17266,6 +18589,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
   int get hashCode => Object.hash(
     uid,
     madeOn,
+    madeBy,
     id,
     date,
     customerId,
@@ -17281,6 +18605,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
       (other is PaymentRow &&
           other.uid == this.uid &&
           other.madeOn == this.madeOn &&
+          other.madeBy == this.madeBy &&
           other.id == this.id &&
           other.date == this.date &&
           other.customerId == this.customerId &&
@@ -17294,6 +18619,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
 class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
   final Value<String?> uid;
   final Value<String?> madeOn;
+  final Value<String?> madeBy;
   final Value<int> id;
   final Value<DateTime> date;
   final Value<int?> customerId;
@@ -17305,6 +18631,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
   const PaymentsCompanion({
     this.uid = const Value.absent(),
     this.madeOn = const Value.absent(),
+    this.madeBy = const Value.absent(),
     this.id = const Value.absent(),
     this.date = const Value.absent(),
     this.customerId = const Value.absent(),
@@ -17317,6 +18644,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
   PaymentsCompanion.insert({
     this.uid = const Value.absent(),
     this.madeOn = const Value.absent(),
+    this.madeBy = const Value.absent(),
     this.id = const Value.absent(),
     required DateTime date,
     this.customerId = const Value.absent(),
@@ -17331,6 +18659,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
   static Insertable<PaymentRow> custom({
     Expression<String>? uid,
     Expression<String>? madeOn,
+    Expression<String>? madeBy,
     Expression<int>? id,
     Expression<DateTime>? date,
     Expression<int>? customerId,
@@ -17343,6 +18672,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     return RawValuesInsertable({
       if (uid != null) 'uid': uid,
       if (madeOn != null) 'made_on': madeOn,
+      if (madeBy != null) 'made_by': madeBy,
       if (id != null) 'id': id,
       if (date != null) 'date': date,
       if (customerId != null) 'customer_id': customerId,
@@ -17357,6 +18687,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
   PaymentsCompanion copyWith({
     Value<String?>? uid,
     Value<String?>? madeOn,
+    Value<String?>? madeBy,
     Value<int>? id,
     Value<DateTime>? date,
     Value<int?>? customerId,
@@ -17369,6 +18700,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     return PaymentsCompanion(
       uid: uid ?? this.uid,
       madeOn: madeOn ?? this.madeOn,
+      madeBy: madeBy ?? this.madeBy,
       id: id ?? this.id,
       date: date ?? this.date,
       customerId: customerId ?? this.customerId,
@@ -17388,6 +18720,9 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     }
     if (madeOn.present) {
       map['made_on'] = Variable<String>(madeOn.value);
+    }
+    if (madeBy.present) {
+      map['made_by'] = Variable<String>(madeBy.value);
     }
     if (id.present) {
       map['id'] = Variable<int>(id.value);
@@ -17425,6 +18760,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     return (StringBuffer('PaymentsCompanion(')
           ..write('uid: $uid, ')
           ..write('madeOn: $madeOn, ')
+          ..write('madeBy: $madeBy, ')
           ..write('id: $id, ')
           ..write('date: $date, ')
           ..write('customerId: $customerId, ')
@@ -17458,6 +18794,15 @@ class $ExpensesTable extends Expenses
   @override
   late final GeneratedColumn<String> madeOn = GeneratedColumn<String>(
     'made_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _madeByMeta = const VerificationMeta('madeBy');
+  @override
+  late final GeneratedColumn<String> madeBy = GeneratedColumn<String>(
+    'made_by',
     aliasedName,
     true,
     type: DriftSqlType.string,
@@ -17552,6 +18897,7 @@ class $ExpensesTable extends Expenses
   List<GeneratedColumn> get $columns => [
     uid,
     madeOn,
+    madeBy,
     id,
     date,
     kind,
@@ -17583,6 +18929,12 @@ class $ExpensesTable extends Expenses
       context.handle(
         _madeOnMeta,
         madeOn.isAcceptableOrUnknown(data['made_on']!, _madeOnMeta),
+      );
+    }
+    if (data.containsKey('made_by')) {
+      context.handle(
+        _madeByMeta,
+        madeBy.isAcceptableOrUnknown(data['made_by']!, _madeByMeta),
       );
     }
     if (data.containsKey('id')) {
@@ -17632,6 +18984,10 @@ class $ExpensesTable extends Expenses
       madeOn: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}made_on'],
+      ),
+      madeBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}made_by'],
       ),
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
@@ -17689,6 +19045,10 @@ class $ExpensesTable extends Expenses
 class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
   final String? uid;
   final String? madeOn;
+
+  /// Who made it: the staff member's uid (docs/09, schema v33); null when
+  /// the business has no team or before 1.5.
+  final String? madeBy;
   final int id;
   final DateTime date;
   final ExpenseKind kind;
@@ -17700,6 +19060,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
   const ExpenseRow({
     this.uid,
     this.madeOn,
+    this.madeBy,
     required this.id,
     required this.date,
     required this.kind,
@@ -17717,6 +19078,9 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
     }
     if (!nullToAbsent || madeOn != null) {
       map['made_on'] = Variable<String>(madeOn);
+    }
+    if (!nullToAbsent || madeBy != null) {
+      map['made_by'] = Variable<String>(madeBy);
     }
     map['id'] = Variable<int>(id);
     map['date'] = Variable<DateTime>(date);
@@ -17743,6 +19107,9 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
       madeOn: madeOn == null && nullToAbsent
           ? const Value.absent()
           : Value(madeOn),
+      madeBy: madeBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(madeBy),
       id: Value(id),
       date: Value(date),
       kind: Value(kind),
@@ -17762,6 +19129,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
     return ExpenseRow(
       uid: serializer.fromJson<String?>(json['uid']),
       madeOn: serializer.fromJson<String?>(json['madeOn']),
+      madeBy: serializer.fromJson<String?>(json['madeBy']),
       id: serializer.fromJson<int>(json['id']),
       date: serializer.fromJson<DateTime>(json['date']),
       kind: $ExpensesTable.$converterkind.fromJson(
@@ -17782,6 +19150,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
     return <String, dynamic>{
       'uid': serializer.toJson<String?>(uid),
       'madeOn': serializer.toJson<String?>(madeOn),
+      'madeBy': serializer.toJson<String?>(madeBy),
       'id': serializer.toJson<int>(id),
       'date': serializer.toJson<DateTime>(date),
       'kind': serializer.toJson<String>(
@@ -17800,6 +19169,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
   ExpenseRow copyWith({
     Value<String?> uid = const Value.absent(),
     Value<String?> madeOn = const Value.absent(),
+    Value<String?> madeBy = const Value.absent(),
     int? id,
     DateTime? date,
     ExpenseKind? kind,
@@ -17811,6 +19181,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
   }) => ExpenseRow(
     uid: uid.present ? uid.value : this.uid,
     madeOn: madeOn.present ? madeOn.value : this.madeOn,
+    madeBy: madeBy.present ? madeBy.value : this.madeBy,
     id: id ?? this.id,
     date: date ?? this.date,
     kind: kind ?? this.kind,
@@ -17824,6 +19195,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
     return ExpenseRow(
       uid: data.uid.present ? data.uid.value : this.uid,
       madeOn: data.madeOn.present ? data.madeOn.value : this.madeOn,
+      madeBy: data.madeBy.present ? data.madeBy.value : this.madeBy,
       id: data.id.present ? data.id.value : this.id,
       date: data.date.present ? data.date.value : this.date,
       kind: data.kind.present ? data.kind.value : this.kind,
@@ -17840,6 +19212,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
     return (StringBuffer('ExpenseRow(')
           ..write('uid: $uid, ')
           ..write('madeOn: $madeOn, ')
+          ..write('madeBy: $madeBy, ')
           ..write('id: $id, ')
           ..write('date: $date, ')
           ..write('kind: $kind, ')
@@ -17856,6 +19229,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
   int get hashCode => Object.hash(
     uid,
     madeOn,
+    madeBy,
     id,
     date,
     kind,
@@ -17871,6 +19245,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
       (other is ExpenseRow &&
           other.uid == this.uid &&
           other.madeOn == this.madeOn &&
+          other.madeBy == this.madeBy &&
           other.id == this.id &&
           other.date == this.date &&
           other.kind == this.kind &&
@@ -17884,6 +19259,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
 class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
   final Value<String?> uid;
   final Value<String?> madeOn;
+  final Value<String?> madeBy;
   final Value<int> id;
   final Value<DateTime> date;
   final Value<ExpenseKind> kind;
@@ -17895,6 +19271,7 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
   const ExpensesCompanion({
     this.uid = const Value.absent(),
     this.madeOn = const Value.absent(),
+    this.madeBy = const Value.absent(),
     this.id = const Value.absent(),
     this.date = const Value.absent(),
     this.kind = const Value.absent(),
@@ -17907,6 +19284,7 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
   ExpensesCompanion.insert({
     this.uid = const Value.absent(),
     this.madeOn = const Value.absent(),
+    this.madeBy = const Value.absent(),
     this.id = const Value.absent(),
     required DateTime date,
     required ExpenseKind kind,
@@ -17923,6 +19301,7 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
   static Insertable<ExpenseRow> custom({
     Expression<String>? uid,
     Expression<String>? madeOn,
+    Expression<String>? madeBy,
     Expression<int>? id,
     Expression<DateTime>? date,
     Expression<String>? kind,
@@ -17935,6 +19314,7 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
     return RawValuesInsertable({
       if (uid != null) 'uid': uid,
       if (madeOn != null) 'made_on': madeOn,
+      if (madeBy != null) 'made_by': madeBy,
       if (id != null) 'id': id,
       if (date != null) 'date': date,
       if (kind != null) 'kind': kind,
@@ -17949,6 +19329,7 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
   ExpensesCompanion copyWith({
     Value<String?>? uid,
     Value<String?>? madeOn,
+    Value<String?>? madeBy,
     Value<int>? id,
     Value<DateTime>? date,
     Value<ExpenseKind>? kind,
@@ -17961,6 +19342,7 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
     return ExpensesCompanion(
       uid: uid ?? this.uid,
       madeOn: madeOn ?? this.madeOn,
+      madeBy: madeBy ?? this.madeBy,
       id: id ?? this.id,
       date: date ?? this.date,
       kind: kind ?? this.kind,
@@ -17980,6 +19362,9 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
     }
     if (madeOn.present) {
       map['made_on'] = Variable<String>(madeOn.value);
+    }
+    if (madeBy.present) {
+      map['made_by'] = Variable<String>(madeBy.value);
     }
     if (id.present) {
       map['id'] = Variable<int>(id.value);
@@ -18019,6 +19404,7 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
     return (StringBuffer('ExpensesCompanion(')
           ..write('uid: $uid, ')
           ..write('madeOn: $madeOn, ')
+          ..write('madeBy: $madeBy, ')
           ..write('id: $id, ')
           ..write('date: $date, ')
           ..write('kind: $kind, ')
@@ -18569,6 +19955,15 @@ class $CreditNotesTable extends CreditNotes
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _madeByMeta = const VerificationMeta('madeBy');
+  @override
+  late final GeneratedColumn<String> madeBy = GeneratedColumn<String>(
+    'made_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<int> id = GeneratedColumn<int>(
@@ -18725,6 +20120,7 @@ class $CreditNotesTable extends CreditNotes
   List<GeneratedColumn> get $columns => [
     uid,
     madeOn,
+    madeBy,
     id,
     noteNo,
     date,
@@ -18763,6 +20159,12 @@ class $CreditNotesTable extends CreditNotes
       context.handle(
         _madeOnMeta,
         madeOn.isAcceptableOrUnknown(data['made_on']!, _madeOnMeta),
+      );
+    }
+    if (data.containsKey('made_by')) {
+      context.handle(
+        _madeByMeta,
+        madeBy.isAcceptableOrUnknown(data['made_by']!, _madeByMeta),
       );
     }
     if (data.containsKey('id')) {
@@ -18826,6 +20228,10 @@ class $CreditNotesTable extends CreditNotes
       madeOn: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}made_on'],
+      ),
+      madeBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}made_by'],
       ),
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
@@ -18927,6 +20333,10 @@ class $CreditNotesTable extends CreditNotes
 class CreditNoteRow extends DataClass implements Insertable<CreditNoteRow> {
   final String? uid;
   final String? madeOn;
+
+  /// Who made it: the staff member's uid (docs/09, schema v33); null when
+  /// the business has no team or before 1.5.
+  final String? madeBy;
   final int id;
   final String noteNo;
   final DateTime date;
@@ -18949,6 +20359,7 @@ class CreditNoteRow extends DataClass implements Insertable<CreditNoteRow> {
   const CreditNoteRow({
     this.uid,
     this.madeOn,
+    this.madeBy,
     required this.id,
     required this.noteNo,
     required this.date,
@@ -18973,6 +20384,9 @@ class CreditNoteRow extends DataClass implements Insertable<CreditNoteRow> {
     }
     if (!nullToAbsent || madeOn != null) {
       map['made_on'] = Variable<String>(madeOn);
+    }
+    if (!nullToAbsent || madeBy != null) {
+      map['made_by'] = Variable<String>(madeBy);
     }
     map['id'] = Variable<int>(id);
     map['note_no'] = Variable<String>(noteNo);
@@ -19032,6 +20446,9 @@ class CreditNoteRow extends DataClass implements Insertable<CreditNoteRow> {
       madeOn: madeOn == null && nullToAbsent
           ? const Value.absent()
           : Value(madeOn),
+      madeBy: madeBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(madeBy),
       id: Value(id),
       noteNo: Value(noteNo),
       date: Value(date),
@@ -19062,6 +20479,7 @@ class CreditNoteRow extends DataClass implements Insertable<CreditNoteRow> {
     return CreditNoteRow(
       uid: serializer.fromJson<String?>(json['uid']),
       madeOn: serializer.fromJson<String?>(json['madeOn']),
+      madeBy: serializer.fromJson<String?>(json['madeBy']),
       id: serializer.fromJson<int>(json['id']),
       noteNo: serializer.fromJson<String>(json['noteNo']),
       date: serializer.fromJson<DateTime>(json['date']),
@@ -19087,6 +20505,7 @@ class CreditNoteRow extends DataClass implements Insertable<CreditNoteRow> {
     return <String, dynamic>{
       'uid': serializer.toJson<String?>(uid),
       'madeOn': serializer.toJson<String?>(madeOn),
+      'madeBy': serializer.toJson<String?>(madeBy),
       'id': serializer.toJson<int>(id),
       'noteNo': serializer.toJson<String>(noteNo),
       'date': serializer.toJson<DateTime>(date),
@@ -19110,6 +20529,7 @@ class CreditNoteRow extends DataClass implements Insertable<CreditNoteRow> {
   CreditNoteRow copyWith({
     Value<String?> uid = const Value.absent(),
     Value<String?> madeOn = const Value.absent(),
+    Value<String?> madeBy = const Value.absent(),
     int? id,
     String? noteNo,
     DateTime? date,
@@ -19128,6 +20548,7 @@ class CreditNoteRow extends DataClass implements Insertable<CreditNoteRow> {
   }) => CreditNoteRow(
     uid: uid.present ? uid.value : this.uid,
     madeOn: madeOn.present ? madeOn.value : this.madeOn,
+    madeBy: madeBy.present ? madeBy.value : this.madeBy,
     id: id ?? this.id,
     noteNo: noteNo ?? this.noteNo,
     date: date ?? this.date,
@@ -19148,6 +20569,7 @@ class CreditNoteRow extends DataClass implements Insertable<CreditNoteRow> {
     return CreditNoteRow(
       uid: data.uid.present ? data.uid.value : this.uid,
       madeOn: data.madeOn.present ? data.madeOn.value : this.madeOn,
+      madeBy: data.madeBy.present ? data.madeBy.value : this.madeBy,
       id: data.id.present ? data.id.value : this.id,
       noteNo: data.noteNo.present ? data.noteNo.value : this.noteNo,
       date: data.date.present ? data.date.value : this.date,
@@ -19177,6 +20599,7 @@ class CreditNoteRow extends DataClass implements Insertable<CreditNoteRow> {
     return (StringBuffer('CreditNoteRow(')
           ..write('uid: $uid, ')
           ..write('madeOn: $madeOn, ')
+          ..write('madeBy: $madeBy, ')
           ..write('id: $id, ')
           ..write('noteNo: $noteNo, ')
           ..write('date: $date, ')
@@ -19200,6 +20623,7 @@ class CreditNoteRow extends DataClass implements Insertable<CreditNoteRow> {
   int get hashCode => Object.hash(
     uid,
     madeOn,
+    madeBy,
     id,
     noteNo,
     date,
@@ -19222,6 +20646,7 @@ class CreditNoteRow extends DataClass implements Insertable<CreditNoteRow> {
       (other is CreditNoteRow &&
           other.uid == this.uid &&
           other.madeOn == this.madeOn &&
+          other.madeBy == this.madeBy &&
           other.id == this.id &&
           other.noteNo == this.noteNo &&
           other.date == this.date &&
@@ -19242,6 +20667,7 @@ class CreditNoteRow extends DataClass implements Insertable<CreditNoteRow> {
 class CreditNotesCompanion extends UpdateCompanion<CreditNoteRow> {
   final Value<String?> uid;
   final Value<String?> madeOn;
+  final Value<String?> madeBy;
   final Value<int> id;
   final Value<String> noteNo;
   final Value<DateTime> date;
@@ -19260,6 +20686,7 @@ class CreditNotesCompanion extends UpdateCompanion<CreditNoteRow> {
   const CreditNotesCompanion({
     this.uid = const Value.absent(),
     this.madeOn = const Value.absent(),
+    this.madeBy = const Value.absent(),
     this.id = const Value.absent(),
     this.noteNo = const Value.absent(),
     this.date = const Value.absent(),
@@ -19279,6 +20706,7 @@ class CreditNotesCompanion extends UpdateCompanion<CreditNoteRow> {
   CreditNotesCompanion.insert({
     this.uid = const Value.absent(),
     this.madeOn = const Value.absent(),
+    this.madeBy = const Value.absent(),
     this.id = const Value.absent(),
     required String noteNo,
     required DateTime date,
@@ -19307,6 +20735,7 @@ class CreditNotesCompanion extends UpdateCompanion<CreditNoteRow> {
   static Insertable<CreditNoteRow> custom({
     Expression<String>? uid,
     Expression<String>? madeOn,
+    Expression<String>? madeBy,
     Expression<int>? id,
     Expression<String>? noteNo,
     Expression<DateTime>? date,
@@ -19326,6 +20755,7 @@ class CreditNotesCompanion extends UpdateCompanion<CreditNoteRow> {
     return RawValuesInsertable({
       if (uid != null) 'uid': uid,
       if (madeOn != null) 'made_on': madeOn,
+      if (madeBy != null) 'made_by': madeBy,
       if (id != null) 'id': id,
       if (noteNo != null) 'note_no': noteNo,
       if (date != null) 'date': date,
@@ -19347,6 +20777,7 @@ class CreditNotesCompanion extends UpdateCompanion<CreditNoteRow> {
   CreditNotesCompanion copyWith({
     Value<String?>? uid,
     Value<String?>? madeOn,
+    Value<String?>? madeBy,
     Value<int>? id,
     Value<String>? noteNo,
     Value<DateTime>? date,
@@ -19366,6 +20797,7 @@ class CreditNotesCompanion extends UpdateCompanion<CreditNoteRow> {
     return CreditNotesCompanion(
       uid: uid ?? this.uid,
       madeOn: madeOn ?? this.madeOn,
+      madeBy: madeBy ?? this.madeBy,
       id: id ?? this.id,
       noteNo: noteNo ?? this.noteNo,
       date: date ?? this.date,
@@ -19392,6 +20824,9 @@ class CreditNotesCompanion extends UpdateCompanion<CreditNoteRow> {
     }
     if (madeOn.present) {
       map['made_on'] = Variable<String>(madeOn.value);
+    }
+    if (madeBy.present) {
+      map['made_by'] = Variable<String>(madeBy.value);
     }
     if (id.present) {
       map['id'] = Variable<int>(id.value);
@@ -19462,6 +20897,7 @@ class CreditNotesCompanion extends UpdateCompanion<CreditNoteRow> {
     return (StringBuffer('CreditNotesCompanion(')
           ..write('uid: $uid, ')
           ..write('madeOn: $madeOn, ')
+          ..write('madeBy: $madeBy, ')
           ..write('id: $id, ')
           ..write('noteNo: $noteNo, ')
           ..write('date: $date, ')
@@ -20259,6 +21695,15 @@ class $DebitNotesTable extends DebitNotes
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _madeByMeta = const VerificationMeta('madeBy');
+  @override
+  late final GeneratedColumn<String> madeBy = GeneratedColumn<String>(
+    'made_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<int> id = GeneratedColumn<int>(
@@ -20400,6 +21845,7 @@ class $DebitNotesTable extends DebitNotes
   List<GeneratedColumn> get $columns => [
     uid,
     madeOn,
+    madeBy,
     id,
     noteNo,
     date,
@@ -20436,6 +21882,12 @@ class $DebitNotesTable extends DebitNotes
       context.handle(
         _madeOnMeta,
         madeOn.isAcceptableOrUnknown(data['made_on']!, _madeOnMeta),
+      );
+    }
+    if (data.containsKey('made_by')) {
+      context.handle(
+        _madeByMeta,
+        madeBy.isAcceptableOrUnknown(data['made_by']!, _madeByMeta),
       );
     }
     if (data.containsKey('id')) {
@@ -20505,6 +21957,10 @@ class $DebitNotesTable extends DebitNotes
       madeOn: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}made_on'],
+      ),
+      madeBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}made_by'],
       ),
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
@@ -20586,6 +22042,10 @@ class $DebitNotesTable extends DebitNotes
 class DebitNoteRow extends DataClass implements Insertable<DebitNoteRow> {
   final String? uid;
   final String? madeOn;
+
+  /// Who made it: the staff member's uid (docs/09, schema v33); null when
+  /// the business has no team or before 1.5.
+  final String? madeBy;
   final int id;
   final String noteNo;
   final DateTime date;
@@ -20608,6 +22068,7 @@ class DebitNoteRow extends DataClass implements Insertable<DebitNoteRow> {
   const DebitNoteRow({
     this.uid,
     this.madeOn,
+    this.madeBy,
     required this.id,
     required this.noteNo,
     required this.date,
@@ -20630,6 +22091,9 @@ class DebitNoteRow extends DataClass implements Insertable<DebitNoteRow> {
     }
     if (!nullToAbsent || madeOn != null) {
       map['made_on'] = Variable<String>(madeOn);
+    }
+    if (!nullToAbsent || madeBy != null) {
+      map['made_by'] = Variable<String>(madeBy);
     }
     map['id'] = Variable<int>(id);
     map['note_no'] = Variable<String>(noteNo);
@@ -20673,6 +22137,9 @@ class DebitNoteRow extends DataClass implements Insertable<DebitNoteRow> {
       madeOn: madeOn == null && nullToAbsent
           ? const Value.absent()
           : Value(madeOn),
+      madeBy: madeBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(madeBy),
       id: Value(id),
       noteNo: Value(noteNo),
       date: Value(date),
@@ -20699,6 +22166,7 @@ class DebitNoteRow extends DataClass implements Insertable<DebitNoteRow> {
     return DebitNoteRow(
       uid: serializer.fromJson<String?>(json['uid']),
       madeOn: serializer.fromJson<String?>(json['madeOn']),
+      madeBy: serializer.fromJson<String?>(json['madeBy']),
       id: serializer.fromJson<int>(json['id']),
       noteNo: serializer.fromJson<String>(json['noteNo']),
       date: serializer.fromJson<DateTime>(json['date']),
@@ -20720,6 +22188,7 @@ class DebitNoteRow extends DataClass implements Insertable<DebitNoteRow> {
     return <String, dynamic>{
       'uid': serializer.toJson<String?>(uid),
       'madeOn': serializer.toJson<String?>(madeOn),
+      'madeBy': serializer.toJson<String?>(madeBy),
       'id': serializer.toJson<int>(id),
       'noteNo': serializer.toJson<String>(noteNo),
       'date': serializer.toJson<DateTime>(date),
@@ -20739,6 +22208,7 @@ class DebitNoteRow extends DataClass implements Insertable<DebitNoteRow> {
   DebitNoteRow copyWith({
     Value<String?> uid = const Value.absent(),
     Value<String?> madeOn = const Value.absent(),
+    Value<String?> madeBy = const Value.absent(),
     int? id,
     String? noteNo,
     DateTime? date,
@@ -20755,6 +22225,7 @@ class DebitNoteRow extends DataClass implements Insertable<DebitNoteRow> {
   }) => DebitNoteRow(
     uid: uid.present ? uid.value : this.uid,
     madeOn: madeOn.present ? madeOn.value : this.madeOn,
+    madeBy: madeBy.present ? madeBy.value : this.madeBy,
     id: id ?? this.id,
     noteNo: noteNo ?? this.noteNo,
     date: date ?? this.date,
@@ -20773,6 +22244,7 @@ class DebitNoteRow extends DataClass implements Insertable<DebitNoteRow> {
     return DebitNoteRow(
       uid: data.uid.present ? data.uid.value : this.uid,
       madeOn: data.madeOn.present ? data.madeOn.value : this.madeOn,
+      madeBy: data.madeBy.present ? data.madeBy.value : this.madeBy,
       id: data.id.present ? data.id.value : this.id,
       noteNo: data.noteNo.present ? data.noteNo.value : this.noteNo,
       date: data.date.present ? data.date.value : this.date,
@@ -20800,6 +22272,7 @@ class DebitNoteRow extends DataClass implements Insertable<DebitNoteRow> {
     return (StringBuffer('DebitNoteRow(')
           ..write('uid: $uid, ')
           ..write('madeOn: $madeOn, ')
+          ..write('madeBy: $madeBy, ')
           ..write('id: $id, ')
           ..write('noteNo: $noteNo, ')
           ..write('date: $date, ')
@@ -20821,6 +22294,7 @@ class DebitNoteRow extends DataClass implements Insertable<DebitNoteRow> {
   int get hashCode => Object.hash(
     uid,
     madeOn,
+    madeBy,
     id,
     noteNo,
     date,
@@ -20841,6 +22315,7 @@ class DebitNoteRow extends DataClass implements Insertable<DebitNoteRow> {
       (other is DebitNoteRow &&
           other.uid == this.uid &&
           other.madeOn == this.madeOn &&
+          other.madeBy == this.madeBy &&
           other.id == this.id &&
           other.noteNo == this.noteNo &&
           other.date == this.date &&
@@ -20859,6 +22334,7 @@ class DebitNoteRow extends DataClass implements Insertable<DebitNoteRow> {
 class DebitNotesCompanion extends UpdateCompanion<DebitNoteRow> {
   final Value<String?> uid;
   final Value<String?> madeOn;
+  final Value<String?> madeBy;
   final Value<int> id;
   final Value<String> noteNo;
   final Value<DateTime> date;
@@ -20875,6 +22351,7 @@ class DebitNotesCompanion extends UpdateCompanion<DebitNoteRow> {
   const DebitNotesCompanion({
     this.uid = const Value.absent(),
     this.madeOn = const Value.absent(),
+    this.madeBy = const Value.absent(),
     this.id = const Value.absent(),
     this.noteNo = const Value.absent(),
     this.date = const Value.absent(),
@@ -20892,6 +22369,7 @@ class DebitNotesCompanion extends UpdateCompanion<DebitNoteRow> {
   DebitNotesCompanion.insert({
     this.uid = const Value.absent(),
     this.madeOn = const Value.absent(),
+    this.madeBy = const Value.absent(),
     this.id = const Value.absent(),
     required String noteNo,
     required DateTime date,
@@ -20916,6 +22394,7 @@ class DebitNotesCompanion extends UpdateCompanion<DebitNoteRow> {
   static Insertable<DebitNoteRow> custom({
     Expression<String>? uid,
     Expression<String>? madeOn,
+    Expression<String>? madeBy,
     Expression<int>? id,
     Expression<String>? noteNo,
     Expression<DateTime>? date,
@@ -20933,6 +22412,7 @@ class DebitNotesCompanion extends UpdateCompanion<DebitNoteRow> {
     return RawValuesInsertable({
       if (uid != null) 'uid': uid,
       if (madeOn != null) 'made_on': madeOn,
+      if (madeBy != null) 'made_by': madeBy,
       if (id != null) 'id': id,
       if (noteNo != null) 'note_no': noteNo,
       if (date != null) 'date': date,
@@ -20952,6 +22432,7 @@ class DebitNotesCompanion extends UpdateCompanion<DebitNoteRow> {
   DebitNotesCompanion copyWith({
     Value<String?>? uid,
     Value<String?>? madeOn,
+    Value<String?>? madeBy,
     Value<int>? id,
     Value<String>? noteNo,
     Value<DateTime>? date,
@@ -20969,6 +22450,7 @@ class DebitNotesCompanion extends UpdateCompanion<DebitNoteRow> {
     return DebitNotesCompanion(
       uid: uid ?? this.uid,
       madeOn: madeOn ?? this.madeOn,
+      madeBy: madeBy ?? this.madeBy,
       id: id ?? this.id,
       noteNo: noteNo ?? this.noteNo,
       date: date ?? this.date,
@@ -20993,6 +22475,9 @@ class DebitNotesCompanion extends UpdateCompanion<DebitNoteRow> {
     }
     if (madeOn.present) {
       map['made_on'] = Variable<String>(madeOn.value);
+    }
+    if (madeBy.present) {
+      map['made_by'] = Variable<String>(madeBy.value);
     }
     if (id.present) {
       map['id'] = Variable<int>(id.value);
@@ -21051,6 +22536,7 @@ class DebitNotesCompanion extends UpdateCompanion<DebitNoteRow> {
     return (StringBuffer('DebitNotesCompanion(')
           ..write('uid: $uid, ')
           ..write('madeOn: $madeOn, ')
+          ..write('madeBy: $madeBy, ')
           ..write('id: $id, ')
           ..write('noteNo: $noteNo, ')
           ..write('date: $date, ')
@@ -21699,6 +23185,15 @@ class $SupplierPaymentsTable extends SupplierPayments
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _madeByMeta = const VerificationMeta('madeBy');
+  @override
+  late final GeneratedColumn<String> madeBy = GeneratedColumn<String>(
+    'made_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<int> id = GeneratedColumn<int>(
@@ -21794,6 +23289,7 @@ class $SupplierPaymentsTable extends SupplierPayments
   List<GeneratedColumn> get $columns => [
     uid,
     madeOn,
+    madeBy,
     id,
     date,
     supplierId,
@@ -21825,6 +23321,12 @@ class $SupplierPaymentsTable extends SupplierPayments
       context.handle(
         _madeOnMeta,
         madeOn.isAcceptableOrUnknown(data['made_on']!, _madeOnMeta),
+      );
+    }
+    if (data.containsKey('made_by')) {
+      context.handle(
+        _madeByMeta,
+        madeBy.isAcceptableOrUnknown(data['made_by']!, _madeByMeta),
       );
     }
     if (data.containsKey('id')) {
@@ -21879,6 +23381,10 @@ class $SupplierPaymentsTable extends SupplierPayments
         DriftSqlType.string,
         data['${effectivePrefix}made_on'],
       ),
+      madeBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}made_by'],
+      ),
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}id'],
@@ -21932,6 +23438,10 @@ class SupplierPaymentRow extends DataClass
     implements Insertable<SupplierPaymentRow> {
   final String? uid;
   final String? madeOn;
+
+  /// Who made it: the staff member's uid (docs/09, schema v33); null when
+  /// the business has no team or before 1.5.
+  final String? madeBy;
   final int id;
   final DateTime date;
   final int? supplierId;
@@ -21943,6 +23453,7 @@ class SupplierPaymentRow extends DataClass
   const SupplierPaymentRow({
     this.uid,
     this.madeOn,
+    this.madeBy,
     required this.id,
     required this.date,
     this.supplierId,
@@ -21960,6 +23471,9 @@ class SupplierPaymentRow extends DataClass
     }
     if (!nullToAbsent || madeOn != null) {
       map['made_on'] = Variable<String>(madeOn);
+    }
+    if (!nullToAbsent || madeBy != null) {
+      map['made_by'] = Variable<String>(madeBy);
     }
     map['id'] = Variable<int>(id);
     map['date'] = Variable<DateTime>(date);
@@ -21990,6 +23504,9 @@ class SupplierPaymentRow extends DataClass
       madeOn: madeOn == null && nullToAbsent
           ? const Value.absent()
           : Value(madeOn),
+      madeBy: madeBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(madeBy),
       id: Value(id),
       date: Value(date),
       supplierId: supplierId == null && nullToAbsent
@@ -22013,6 +23530,7 @@ class SupplierPaymentRow extends DataClass
     return SupplierPaymentRow(
       uid: serializer.fromJson<String?>(json['uid']),
       madeOn: serializer.fromJson<String?>(json['madeOn']),
+      madeBy: serializer.fromJson<String?>(json['madeBy']),
       id: serializer.fromJson<int>(json['id']),
       date: serializer.fromJson<DateTime>(json['date']),
       supplierId: serializer.fromJson<int?>(json['supplierId']),
@@ -22031,6 +23549,7 @@ class SupplierPaymentRow extends DataClass
     return <String, dynamic>{
       'uid': serializer.toJson<String?>(uid),
       'madeOn': serializer.toJson<String?>(madeOn),
+      'madeBy': serializer.toJson<String?>(madeBy),
       'id': serializer.toJson<int>(id),
       'date': serializer.toJson<DateTime>(date),
       'supplierId': serializer.toJson<int?>(supplierId),
@@ -22047,6 +23566,7 @@ class SupplierPaymentRow extends DataClass
   SupplierPaymentRow copyWith({
     Value<String?> uid = const Value.absent(),
     Value<String?> madeOn = const Value.absent(),
+    Value<String?> madeBy = const Value.absent(),
     int? id,
     DateTime? date,
     Value<int?> supplierId = const Value.absent(),
@@ -22058,6 +23578,7 @@ class SupplierPaymentRow extends DataClass
   }) => SupplierPaymentRow(
     uid: uid.present ? uid.value : this.uid,
     madeOn: madeOn.present ? madeOn.value : this.madeOn,
+    madeBy: madeBy.present ? madeBy.value : this.madeBy,
     id: id ?? this.id,
     date: date ?? this.date,
     supplierId: supplierId.present ? supplierId.value : this.supplierId,
@@ -22071,6 +23592,7 @@ class SupplierPaymentRow extends DataClass
     return SupplierPaymentRow(
       uid: data.uid.present ? data.uid.value : this.uid,
       madeOn: data.madeOn.present ? data.madeOn.value : this.madeOn,
+      madeBy: data.madeBy.present ? data.madeBy.value : this.madeBy,
       id: data.id.present ? data.id.value : this.id,
       date: data.date.present ? data.date.value : this.date,
       supplierId: data.supplierId.present
@@ -22089,6 +23611,7 @@ class SupplierPaymentRow extends DataClass
     return (StringBuffer('SupplierPaymentRow(')
           ..write('uid: $uid, ')
           ..write('madeOn: $madeOn, ')
+          ..write('madeBy: $madeBy, ')
           ..write('id: $id, ')
           ..write('date: $date, ')
           ..write('supplierId: $supplierId, ')
@@ -22105,6 +23628,7 @@ class SupplierPaymentRow extends DataClass
   int get hashCode => Object.hash(
     uid,
     madeOn,
+    madeBy,
     id,
     date,
     supplierId,
@@ -22120,6 +23644,7 @@ class SupplierPaymentRow extends DataClass
       (other is SupplierPaymentRow &&
           other.uid == this.uid &&
           other.madeOn == this.madeOn &&
+          other.madeBy == this.madeBy &&
           other.id == this.id &&
           other.date == this.date &&
           other.supplierId == this.supplierId &&
@@ -22133,6 +23658,7 @@ class SupplierPaymentRow extends DataClass
 class SupplierPaymentsCompanion extends UpdateCompanion<SupplierPaymentRow> {
   final Value<String?> uid;
   final Value<String?> madeOn;
+  final Value<String?> madeBy;
   final Value<int> id;
   final Value<DateTime> date;
   final Value<int?> supplierId;
@@ -22144,6 +23670,7 @@ class SupplierPaymentsCompanion extends UpdateCompanion<SupplierPaymentRow> {
   const SupplierPaymentsCompanion({
     this.uid = const Value.absent(),
     this.madeOn = const Value.absent(),
+    this.madeBy = const Value.absent(),
     this.id = const Value.absent(),
     this.date = const Value.absent(),
     this.supplierId = const Value.absent(),
@@ -22156,6 +23683,7 @@ class SupplierPaymentsCompanion extends UpdateCompanion<SupplierPaymentRow> {
   SupplierPaymentsCompanion.insert({
     this.uid = const Value.absent(),
     this.madeOn = const Value.absent(),
+    this.madeBy = const Value.absent(),
     this.id = const Value.absent(),
     required DateTime date,
     this.supplierId = const Value.absent(),
@@ -22170,6 +23698,7 @@ class SupplierPaymentsCompanion extends UpdateCompanion<SupplierPaymentRow> {
   static Insertable<SupplierPaymentRow> custom({
     Expression<String>? uid,
     Expression<String>? madeOn,
+    Expression<String>? madeBy,
     Expression<int>? id,
     Expression<DateTime>? date,
     Expression<int>? supplierId,
@@ -22182,6 +23711,7 @@ class SupplierPaymentsCompanion extends UpdateCompanion<SupplierPaymentRow> {
     return RawValuesInsertable({
       if (uid != null) 'uid': uid,
       if (madeOn != null) 'made_on': madeOn,
+      if (madeBy != null) 'made_by': madeBy,
       if (id != null) 'id': id,
       if (date != null) 'date': date,
       if (supplierId != null) 'supplier_id': supplierId,
@@ -22196,6 +23726,7 @@ class SupplierPaymentsCompanion extends UpdateCompanion<SupplierPaymentRow> {
   SupplierPaymentsCompanion copyWith({
     Value<String?>? uid,
     Value<String?>? madeOn,
+    Value<String?>? madeBy,
     Value<int>? id,
     Value<DateTime>? date,
     Value<int?>? supplierId,
@@ -22208,6 +23739,7 @@ class SupplierPaymentsCompanion extends UpdateCompanion<SupplierPaymentRow> {
     return SupplierPaymentsCompanion(
       uid: uid ?? this.uid,
       madeOn: madeOn ?? this.madeOn,
+      madeBy: madeBy ?? this.madeBy,
       id: id ?? this.id,
       date: date ?? this.date,
       supplierId: supplierId ?? this.supplierId,
@@ -22227,6 +23759,9 @@ class SupplierPaymentsCompanion extends UpdateCompanion<SupplierPaymentRow> {
     }
     if (madeOn.present) {
       map['made_on'] = Variable<String>(madeOn.value);
+    }
+    if (madeBy.present) {
+      map['made_by'] = Variable<String>(madeBy.value);
     }
     if (id.present) {
       map['id'] = Variable<int>(id.value);
@@ -22264,6 +23799,7 @@ class SupplierPaymentsCompanion extends UpdateCompanion<SupplierPaymentRow> {
     return (StringBuffer('SupplierPaymentsCompanion(')
           ..write('uid: $uid, ')
           ..write('madeOn: $madeOn, ')
+          ..write('madeBy: $madeBy, ')
           ..write('id: $id, ')
           ..write('date: $date, ')
           ..write('supplierId: $supplierId, ')
@@ -23223,6 +24759,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ProLicenceTable proLicence = $ProLicenceTable(this);
   late final $CountersTable counters = $CountersTable(this);
   late final $HeldBillsTable heldBills = $HeldBillsTable(this);
+  late final $StaffTable staff = $StaffTable(this);
+  late final $ApprovalsTable approvals = $ApprovalsTable(this);
   late final $ThisDeviceTable thisDevice = $ThisDeviceTable(this);
   late final $OutboxTable outbox = $OutboxTable(this);
   late final $SyncLogTable syncLog = $SyncLogTable(this);
@@ -23275,6 +24813,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     proLicence,
     counters,
     heldBills,
+    staff,
+    approvals,
     thisDevice,
     outbox,
     syncLog,
@@ -23931,6 +25471,516 @@ typedef $$HeldBillsTableProcessedTableManager =
         BaseReferences<_$AppDatabase, $HeldBillsTable, HeldBillRow>,
       ),
       HeldBillRow,
+      PrefetchHooks Function()
+    >;
+typedef $$StaffTableCreateCompanionBuilder = StaffCompanion Function({
+  Value<String?> uid,
+  Value<int> id,
+  required String name,
+  required Role role,
+  required String rights,
+  required String pinHash,
+  required String pinSalt,
+  Value<bool> active,
+});
+typedef $$StaffTableUpdateCompanionBuilder = StaffCompanion Function({
+  Value<String?> uid,
+  Value<int> id,
+  Value<String> name,
+  Value<Role> role,
+  Value<String> rights,
+  Value<String> pinHash,
+  Value<String> pinSalt,
+  Value<bool> active,
+});
+
+class $$StaffTableFilterComposer extends Composer<_$AppDatabase, $StaffTable> {
+  $$StaffTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get uid => $composableBuilder(
+    column: $table.uid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Role, Role, String> get role =>
+      $composableBuilder(
+        column: $table.role,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get rights => $composableBuilder(
+    column: $table.rights,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pinHash => $composableBuilder(
+    column: $table.pinHash,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pinSalt => $composableBuilder(
+    column: $table.pinSalt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get active => $composableBuilder(
+    column: $table.active,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$StaffTableOrderingComposer
+    extends Composer<_$AppDatabase, $StaffTable> {
+  $$StaffTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get uid => $composableBuilder(
+    column: $table.uid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get role => $composableBuilder(
+    column: $table.role,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get rights => $composableBuilder(
+    column: $table.rights,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pinHash => $composableBuilder(
+    column: $table.pinHash,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pinSalt => $composableBuilder(
+    column: $table.pinSalt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get active => $composableBuilder(
+    column: $table.active,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$StaffTableAnnotationComposer
+    extends Composer<_$AppDatabase, $StaffTable> {
+  $$StaffTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get uid =>
+      $composableBuilder(column: $table.uid, builder: (column) => column);
+
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Role, String> get role =>
+      $composableBuilder(column: $table.role, builder: (column) => column);
+
+  GeneratedColumn<String> get rights =>
+      $composableBuilder(column: $table.rights, builder: (column) => column);
+
+  GeneratedColumn<String> get pinHash =>
+      $composableBuilder(column: $table.pinHash, builder: (column) => column);
+
+  GeneratedColumn<String> get pinSalt =>
+      $composableBuilder(column: $table.pinSalt, builder: (column) => column);
+
+  GeneratedColumn<bool> get active =>
+      $composableBuilder(column: $table.active, builder: (column) => column);
+}
+
+class $$StaffTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $StaffTable,
+          StaffRow,
+          $$StaffTableFilterComposer,
+          $$StaffTableOrderingComposer,
+          $$StaffTableAnnotationComposer,
+          $$StaffTableCreateCompanionBuilder,
+          $$StaffTableUpdateCompanionBuilder,
+          (StaffRow, BaseReferences<_$AppDatabase, $StaffTable, StaffRow>),
+          StaffRow,
+          PrefetchHooks Function()
+        > {
+  $$StaffTableTableManager(_$AppDatabase db, $StaffTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$StaffTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$StaffTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$StaffTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String?> uid = const Value.absent(),
+                Value<int> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<Role> role = const Value.absent(),
+                Value<String> rights = const Value.absent(),
+                Value<String> pinHash = const Value.absent(),
+                Value<String> pinSalt = const Value.absent(),
+                Value<bool> active = const Value.absent(),
+              }) => StaffCompanion(
+                uid: uid,
+                id: id,
+                name: name,
+                role: role,
+                rights: rights,
+                pinHash: pinHash,
+                pinSalt: pinSalt,
+                active: active,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String?> uid = const Value.absent(),
+                Value<int> id = const Value.absent(),
+                required String name,
+                required Role role,
+                required String rights,
+                required String pinHash,
+                required String pinSalt,
+                Value<bool> active = const Value.absent(),
+              }) => StaffCompanion.insert(
+                uid: uid,
+                id: id,
+                name: name,
+                role: role,
+                rights: rights,
+                pinHash: pinHash,
+                pinSalt: pinSalt,
+                active: active,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$StaffTable, StaffRow>(table),
+                  BaseReferences<_$AppDatabase, $StaffTable, StaffRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$StaffTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $StaffTable,
+      StaffRow,
+      $$StaffTableFilterComposer,
+      $$StaffTableOrderingComposer,
+      $$StaffTableAnnotationComposer,
+      $$StaffTableCreateCompanionBuilder,
+      $$StaffTableUpdateCompanionBuilder,
+      (StaffRow, BaseReferences<_$AppDatabase, $StaffTable, StaffRow>),
+      StaffRow,
+      PrefetchHooks Function()
+    >;
+typedef $$ApprovalsTableCreateCompanionBuilder = ApprovalsCompanion Function({
+  Value<String?> uid,
+  Value<int> id,
+  required DateTime at,
+  required String rightName,
+  required String forStaff,
+  required String byStaff,
+  Value<String> detail,
+  Value<String?> madeOn,
+});
+typedef $$ApprovalsTableUpdateCompanionBuilder = ApprovalsCompanion Function({
+  Value<String?> uid,
+  Value<int> id,
+  Value<DateTime> at,
+  Value<String> rightName,
+  Value<String> forStaff,
+  Value<String> byStaff,
+  Value<String> detail,
+  Value<String?> madeOn,
+});
+
+class $$ApprovalsTableFilterComposer
+    extends Composer<_$AppDatabase, $ApprovalsTable> {
+  $$ApprovalsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get uid => $composableBuilder(
+    column: $table.uid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get rightName => $composableBuilder(
+    column: $table.rightName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get forStaff => $composableBuilder(
+    column: $table.forStaff,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get byStaff => $composableBuilder(
+    column: $table.byStaff,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get detail => $composableBuilder(
+    column: $table.detail,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get madeOn => $composableBuilder(
+    column: $table.madeOn,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ApprovalsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ApprovalsTable> {
+  $$ApprovalsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get uid => $composableBuilder(
+    column: $table.uid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get rightName => $composableBuilder(
+    column: $table.rightName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get forStaff => $composableBuilder(
+    column: $table.forStaff,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get byStaff => $composableBuilder(
+    column: $table.byStaff,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get detail => $composableBuilder(
+    column: $table.detail,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get madeOn => $composableBuilder(
+    column: $table.madeOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ApprovalsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ApprovalsTable> {
+  $$ApprovalsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get uid =>
+      $composableBuilder(column: $table.uid, builder: (column) => column);
+
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => column);
+
+  GeneratedColumn<String> get rightName =>
+      $composableBuilder(column: $table.rightName, builder: (column) => column);
+
+  GeneratedColumn<String> get forStaff =>
+      $composableBuilder(column: $table.forStaff, builder: (column) => column);
+
+  GeneratedColumn<String> get byStaff =>
+      $composableBuilder(column: $table.byStaff, builder: (column) => column);
+
+  GeneratedColumn<String> get detail =>
+      $composableBuilder(column: $table.detail, builder: (column) => column);
+
+  GeneratedColumn<String> get madeOn =>
+      $composableBuilder(column: $table.madeOn, builder: (column) => column);
+}
+
+class $$ApprovalsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ApprovalsTable,
+          ApprovalRow,
+          $$ApprovalsTableFilterComposer,
+          $$ApprovalsTableOrderingComposer,
+          $$ApprovalsTableAnnotationComposer,
+          $$ApprovalsTableCreateCompanionBuilder,
+          $$ApprovalsTableUpdateCompanionBuilder,
+          (
+            ApprovalRow,
+            BaseReferences<_$AppDatabase, $ApprovalsTable, ApprovalRow>,
+          ),
+          ApprovalRow,
+          PrefetchHooks Function()
+        > {
+  $$ApprovalsTableTableManager(_$AppDatabase db, $ApprovalsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ApprovalsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ApprovalsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ApprovalsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String?> uid = const Value.absent(),
+                Value<int> id = const Value.absent(),
+                Value<DateTime> at = const Value.absent(),
+                Value<String> rightName = const Value.absent(),
+                Value<String> forStaff = const Value.absent(),
+                Value<String> byStaff = const Value.absent(),
+                Value<String> detail = const Value.absent(),
+                Value<String?> madeOn = const Value.absent(),
+              }) => ApprovalsCompanion(
+                uid: uid,
+                id: id,
+                at: at,
+                rightName: rightName,
+                forStaff: forStaff,
+                byStaff: byStaff,
+                detail: detail,
+                madeOn: madeOn,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String?> uid = const Value.absent(),
+                Value<int> id = const Value.absent(),
+                required DateTime at,
+                required String rightName,
+                required String forStaff,
+                required String byStaff,
+                Value<String> detail = const Value.absent(),
+                Value<String?> madeOn = const Value.absent(),
+              }) => ApprovalsCompanion.insert(
+                uid: uid,
+                id: id,
+                at: at,
+                rightName: rightName,
+                forStaff: forStaff,
+                byStaff: byStaff,
+                detail: detail,
+                madeOn: madeOn,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ApprovalsTable, ApprovalRow>(table),
+                  BaseReferences<_$AppDatabase, $ApprovalsTable, ApprovalRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ApprovalsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ApprovalsTable,
+      ApprovalRow,
+      $$ApprovalsTableFilterComposer,
+      $$ApprovalsTableOrderingComposer,
+      $$ApprovalsTableAnnotationComposer,
+      $$ApprovalsTableCreateCompanionBuilder,
+      $$ApprovalsTableUpdateCompanionBuilder,
+      (
+        ApprovalRow,
+        BaseReferences<_$AppDatabase, $ApprovalsTable, ApprovalRow>,
+      ),
+      ApprovalRow,
       PrefetchHooks Function()
     >;
 typedef $$ThisDeviceTableCreateCompanionBuilder = ThisDeviceCompanion Function({
@@ -24942,6 +26992,8 @@ typedef $$BusinessesTableCreateCompanionBuilder = BusinessesCompanion Function({
   Value<SoldAs> soldAs,
   Value<String?> modules,
   Value<bool> pricesInclGst,
+  Value<Rational> teamDiscountLimit,
+  Value<int> teamIdleMinutes,
   Value<String?> switches,
 });
 typedef $$BusinessesTableUpdateCompanionBuilder = BusinessesCompanion Function({
@@ -24965,6 +27017,8 @@ typedef $$BusinessesTableUpdateCompanionBuilder = BusinessesCompanion Function({
   Value<SoldAs> soldAs,
   Value<String?> modules,
   Value<bool> pricesInclGst,
+  Value<Rational> teamDiscountLimit,
+  Value<int> teamIdleMinutes,
   Value<String?> switches,
 });
 
@@ -25078,6 +27132,17 @@ class $$BusinessesTableFilterComposer
 
   ColumnFilters<bool> get pricesInclGst => $composableBuilder(
     column: $table.pricesInclGst,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Rational, Rational, String>
+  get teamDiscountLimit => $composableBuilder(
+    column: $table.teamDiscountLimit,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get teamIdleMinutes => $composableBuilder(
+    column: $table.teamIdleMinutes,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -25196,6 +27261,16 @@ class $$BusinessesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get teamDiscountLimit => $composableBuilder(
+    column: $table.teamDiscountLimit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get teamIdleMinutes => $composableBuilder(
+    column: $table.teamIdleMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get switches => $composableBuilder(
     column: $table.switches,
     builder: (column) => ColumnOrderings(column),
@@ -25277,6 +27352,17 @@ class $$BusinessesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumnWithTypeConverter<Rational, String> get teamDiscountLimit =>
+      $composableBuilder(
+        column: $table.teamDiscountLimit,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<int> get teamIdleMinutes => $composableBuilder(
+    column: $table.teamIdleMinutes,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get switches =>
       $composableBuilder(column: $table.switches, builder: (column) => column);
 }
@@ -25332,6 +27418,8 @@ class $$BusinessesTableTableManager
                 Value<SoldAs> soldAs = const Value.absent(),
                 Value<String?> modules = const Value.absent(),
                 Value<bool> pricesInclGst = const Value.absent(),
+                Value<Rational> teamDiscountLimit = const Value.absent(),
+                Value<int> teamIdleMinutes = const Value.absent(),
                 Value<String?> switches = const Value.absent(),
               }) => BusinessesCompanion(
                 id: id,
@@ -25354,6 +27442,8 @@ class $$BusinessesTableTableManager
                 soldAs: soldAs,
                 modules: modules,
                 pricesInclGst: pricesInclGst,
+                teamDiscountLimit: teamDiscountLimit,
+                teamIdleMinutes: teamIdleMinutes,
                 switches: switches,
               ),
           createCompanionCallback:
@@ -25378,6 +27468,8 @@ class $$BusinessesTableTableManager
                 Value<SoldAs> soldAs = const Value.absent(),
                 Value<String?> modules = const Value.absent(),
                 Value<bool> pricesInclGst = const Value.absent(),
+                Value<Rational> teamDiscountLimit = const Value.absent(),
+                Value<int> teamIdleMinutes = const Value.absent(),
                 Value<String?> switches = const Value.absent(),
               }) => BusinessesCompanion.insert(
                 id: id,
@@ -25400,6 +27492,8 @@ class $$BusinessesTableTableManager
                 soldAs: soldAs,
                 modules: modules,
                 pricesInclGst: pricesInclGst,
+                teamDiscountLimit: teamDiscountLimit,
+                teamIdleMinutes: teamIdleMinutes,
                 switches: switches,
               ),
           withReferenceMapper: (p0) => p0
@@ -30078,6 +32172,7 @@ typedef $$PurchaseBillsTableCreateCompanionBuilder =
     PurchaseBillsCompanion Function({
       Value<String?> uid,
       Value<String?> madeOn,
+      Value<String?> madeBy,
       Value<int> id,
       Value<int?> supplierId,
       Value<String> billNo,
@@ -30100,6 +32195,7 @@ typedef $$PurchaseBillsTableUpdateCompanionBuilder =
     PurchaseBillsCompanion Function({
       Value<String?> uid,
       Value<String?> madeOn,
+      Value<String?> madeBy,
       Value<int> id,
       Value<int?> supplierId,
       Value<String> billNo,
@@ -30241,6 +32337,11 @@ class $$PurchaseBillsTableFilterComposer
 
   ColumnFilters<String> get madeOn => $composableBuilder(
     column: $table.madeOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get madeBy => $composableBuilder(
+    column: $table.madeBy,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -30474,6 +32575,11 @@ class $$PurchaseBillsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get madeBy => $composableBuilder(
+    column: $table.madeBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
@@ -30592,6 +32698,9 @@ class $$PurchaseBillsTableAnnotationComposer
 
   GeneratedColumn<String> get madeOn =>
       $composableBuilder(column: $table.madeOn, builder: (column) => column);
+
+  GeneratedColumn<String> get madeBy =>
+      $composableBuilder(column: $table.madeBy, builder: (column) => column);
 
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
@@ -30810,6 +32919,7 @@ class $$PurchaseBillsTableTableManager
               ({
                 Value<String?> uid = const Value.absent(),
                 Value<String?> madeOn = const Value.absent(),
+                Value<String?> madeBy = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 Value<int?> supplierId = const Value.absent(),
                 Value<String> billNo = const Value.absent(),
@@ -30830,6 +32940,7 @@ class $$PurchaseBillsTableTableManager
               }) => PurchaseBillsCompanion(
                 uid: uid,
                 madeOn: madeOn,
+                madeBy: madeBy,
                 id: id,
                 supplierId: supplierId,
                 billNo: billNo,
@@ -30852,6 +32963,7 @@ class $$PurchaseBillsTableTableManager
               ({
                 Value<String?> uid = const Value.absent(),
                 Value<String?> madeOn = const Value.absent(),
+                Value<String?> madeBy = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 Value<int?> supplierId = const Value.absent(),
                 Value<String> billNo = const Value.absent(),
@@ -30872,6 +32984,7 @@ class $$PurchaseBillsTableTableManager
               }) => PurchaseBillsCompanion.insert(
                 uid: uid,
                 madeOn: madeOn,
+                madeBy: madeBy,
                 id: id,
                 supplierId: supplierId,
                 billNo: billNo,
@@ -32933,6 +35046,7 @@ typedef $$StockCountsTableCreateCompanionBuilder =
     StockCountsCompanion Function({
       Value<String?> uid,
       Value<String?> madeOn,
+      Value<String?> madeBy,
       Value<int> id,
       required int itemId,
       required int countedAt,
@@ -32943,6 +35057,7 @@ typedef $$StockCountsTableUpdateCompanionBuilder =
     StockCountsCompanion Function({
       Value<String?> uid,
       Value<String?> madeOn,
+      Value<String?> madeBy,
       Value<int> id,
       Value<int> itemId,
       Value<int> countedAt,
@@ -32988,6 +35103,11 @@ class $$StockCountsTableFilterComposer
 
   ColumnFilters<String> get madeOn => $composableBuilder(
     column: $table.madeOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get madeBy => $composableBuilder(
+    column: $table.madeBy,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -33055,6 +35175,11 @@ class $$StockCountsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get madeBy => $composableBuilder(
+    column: $table.madeBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
@@ -33113,6 +35238,9 @@ class $$StockCountsTableAnnotationComposer
 
   GeneratedColumn<String> get madeOn =>
       $composableBuilder(column: $table.madeOn, builder: (column) => column);
+
+  GeneratedColumn<String> get madeBy =>
+      $composableBuilder(column: $table.madeBy, builder: (column) => column);
 
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
@@ -33180,6 +35308,7 @@ class $$StockCountsTableTableManager
               ({
                 Value<String?> uid = const Value.absent(),
                 Value<String?> madeOn = const Value.absent(),
+                Value<String?> madeBy = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 Value<int> itemId = const Value.absent(),
                 Value<int> countedAt = const Value.absent(),
@@ -33188,6 +35317,7 @@ class $$StockCountsTableTableManager
               }) => StockCountsCompanion(
                 uid: uid,
                 madeOn: madeOn,
+                madeBy: madeBy,
                 id: id,
                 itemId: itemId,
                 countedAt: countedAt,
@@ -33198,6 +35328,7 @@ class $$StockCountsTableTableManager
               ({
                 Value<String?> uid = const Value.absent(),
                 Value<String?> madeOn = const Value.absent(),
+                Value<String?> madeBy = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 required int itemId,
                 required int countedAt,
@@ -33206,6 +35337,7 @@ class $$StockCountsTableTableManager
               }) => StockCountsCompanion.insert(
                 uid: uid,
                 madeOn: madeOn,
+                madeBy: madeBy,
                 id: id,
                 itemId: itemId,
                 countedAt: countedAt,
@@ -33281,6 +35413,7 @@ typedef $$ProductionRunsTableCreateCompanionBuilder =
     ProductionRunsCompanion Function({
       Value<String?> uid,
       Value<String?> madeOn,
+      Value<String?> madeBy,
       Value<int> id,
       Value<int?> formulaId,
       required int outputItemId,
@@ -33304,6 +35437,7 @@ typedef $$ProductionRunsTableUpdateCompanionBuilder =
     ProductionRunsCompanion Function({
       Value<String?> uid,
       Value<String?> madeOn,
+      Value<String?> madeBy,
       Value<int> id,
       Value<int?> formulaId,
       Value<int> outputItemId,
@@ -33387,6 +35521,11 @@ class $$ProductionRunsTableFilterComposer
 
   ColumnFilters<String> get madeOn => $composableBuilder(
     column: $table.madeOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get madeBy => $composableBuilder(
+    column: $table.madeBy,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -33551,6 +35690,11 @@ class $$ProductionRunsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get madeBy => $composableBuilder(
+    column: $table.madeBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
@@ -33674,6 +35818,9 @@ class $$ProductionRunsTableAnnotationComposer
 
   GeneratedColumn<String> get madeOn =>
       $composableBuilder(column: $table.madeOn, builder: (column) => column);
+
+  GeneratedColumn<String> get madeBy =>
+      $composableBuilder(column: $table.madeBy, builder: (column) => column);
 
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
@@ -33830,6 +35977,7 @@ class $$ProductionRunsTableTableManager
               ({
                 Value<String?> uid = const Value.absent(),
                 Value<String?> madeOn = const Value.absent(),
+                Value<String?> madeBy = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 Value<int?> formulaId = const Value.absent(),
                 Value<int> outputItemId = const Value.absent(),
@@ -33851,6 +35999,7 @@ class $$ProductionRunsTableTableManager
               }) => ProductionRunsCompanion(
                 uid: uid,
                 madeOn: madeOn,
+                madeBy: madeBy,
                 id: id,
                 formulaId: formulaId,
                 outputItemId: outputItemId,
@@ -33874,6 +36023,7 @@ class $$ProductionRunsTableTableManager
               ({
                 Value<String?> uid = const Value.absent(),
                 Value<String?> madeOn = const Value.absent(),
+                Value<String?> madeBy = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 Value<int?> formulaId = const Value.absent(),
                 required int outputItemId,
@@ -33895,6 +36045,7 @@ class $$ProductionRunsTableTableManager
               }) => ProductionRunsCompanion.insert(
                 uid: uid,
                 madeOn: madeOn,
+                madeBy: madeBy,
                 id: id,
                 formulaId: formulaId,
                 outputItemId: outputItemId,
@@ -35086,6 +37237,7 @@ typedef $$CustomersTableProcessedTableManager =
 typedef $$SalesTableCreateCompanionBuilder = SalesCompanion Function({
   Value<String?> uid,
   Value<String?> madeOn,
+  Value<String?> madeBy,
   Value<int> id,
   required String invoiceNo,
   required DateTime date,
@@ -35111,6 +37263,7 @@ typedef $$SalesTableCreateCompanionBuilder = SalesCompanion Function({
 typedef $$SalesTableUpdateCompanionBuilder = SalesCompanion Function({
   Value<String?> uid,
   Value<String?> madeOn,
+  Value<String?> madeBy,
   Value<int> id,
   Value<String> invoiceNo,
   Value<DateTime> date,
@@ -35225,6 +37378,11 @@ class $$SalesTableFilterComposer extends Composer<_$AppDatabase, $SalesTable> {
 
   ColumnFilters<String> get madeOn => $composableBuilder(
     column: $table.madeOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get madeBy => $composableBuilder(
+    column: $table.madeBy,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -35455,6 +37613,11 @@ class $$SalesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get madeBy => $composableBuilder(
+    column: $table.madeBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
@@ -35593,6 +37756,9 @@ class $$SalesTableAnnotationComposer
 
   GeneratedColumn<String> get madeOn =>
       $composableBuilder(column: $table.madeOn, builder: (column) => column);
+
+  GeneratedColumn<String> get madeBy =>
+      $composableBuilder(column: $table.madeBy, builder: (column) => column);
 
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
@@ -35804,6 +37970,7 @@ class $$SalesTableTableManager
               ({
                 Value<String?> uid = const Value.absent(),
                 Value<String?> madeOn = const Value.absent(),
+                Value<String?> madeBy = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 Value<String> invoiceNo = const Value.absent(),
                 Value<DateTime> date = const Value.absent(),
@@ -35828,6 +37995,7 @@ class $$SalesTableTableManager
               }) => SalesCompanion(
                 uid: uid,
                 madeOn: madeOn,
+                madeBy: madeBy,
                 id: id,
                 invoiceNo: invoiceNo,
                 date: date,
@@ -35854,6 +38022,7 @@ class $$SalesTableTableManager
               ({
                 Value<String?> uid = const Value.absent(),
                 Value<String?> madeOn = const Value.absent(),
+                Value<String?> madeBy = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 required String invoiceNo,
                 required DateTime date,
@@ -35878,6 +38047,7 @@ class $$SalesTableTableManager
               }) => SalesCompanion.insert(
                 uid: uid,
                 madeOn: madeOn,
+                madeBy: madeBy,
                 id: id,
                 invoiceNo: invoiceNo,
                 date: date,
@@ -36796,6 +38966,7 @@ typedef $$SaleLinesTableProcessedTableManager =
 typedef $$PaymentsTableCreateCompanionBuilder = PaymentsCompanion Function({
   Value<String?> uid,
   Value<String?> madeOn,
+  Value<String?> madeBy,
   Value<int> id,
   required DateTime date,
   Value<int?> customerId,
@@ -36808,6 +38979,7 @@ typedef $$PaymentsTableCreateCompanionBuilder = PaymentsCompanion Function({
 typedef $$PaymentsTableUpdateCompanionBuilder = PaymentsCompanion Function({
   Value<String?> uid,
   Value<String?> madeOn,
+  Value<String?> madeBy,
   Value<int> id,
   Value<DateTime> date,
   Value<int?> customerId,
@@ -36873,6 +39045,11 @@ class $$PaymentsTableFilterComposer
 
   ColumnFilters<String> get madeOn => $composableBuilder(
     column: $table.madeOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get madeBy => $composableBuilder(
+    column: $table.madeBy,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -36974,6 +39151,11 @@ class $$PaymentsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get madeBy => $composableBuilder(
+    column: $table.madeBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
@@ -37065,6 +39247,9 @@ class $$PaymentsTableAnnotationComposer
 
   GeneratedColumn<String> get madeOn =>
       $composableBuilder(column: $table.madeOn, builder: (column) => column);
+
+  GeneratedColumn<String> get madeBy =>
+      $composableBuilder(column: $table.madeBy, builder: (column) => column);
 
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
@@ -37161,6 +39346,7 @@ class $$PaymentsTableTableManager
               ({
                 Value<String?> uid = const Value.absent(),
                 Value<String?> madeOn = const Value.absent(),
+                Value<String?> madeBy = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 Value<DateTime> date = const Value.absent(),
                 Value<int?> customerId = const Value.absent(),
@@ -37172,6 +39358,7 @@ class $$PaymentsTableTableManager
               }) => PaymentsCompanion(
                 uid: uid,
                 madeOn: madeOn,
+                madeBy: madeBy,
                 id: id,
                 date: date,
                 customerId: customerId,
@@ -37185,6 +39372,7 @@ class $$PaymentsTableTableManager
               ({
                 Value<String?> uid = const Value.absent(),
                 Value<String?> madeOn = const Value.absent(),
+                Value<String?> madeBy = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 required DateTime date,
                 Value<int?> customerId = const Value.absent(),
@@ -37196,6 +39384,7 @@ class $$PaymentsTableTableManager
               }) => PaymentsCompanion.insert(
                 uid: uid,
                 madeOn: madeOn,
+                madeBy: madeBy,
                 id: id,
                 date: date,
                 customerId: customerId,
@@ -37285,6 +39474,7 @@ typedef $$PaymentsTableProcessedTableManager =
 typedef $$ExpensesTableCreateCompanionBuilder = ExpensesCompanion Function({
   Value<String?> uid,
   Value<String?> madeOn,
+  Value<String?> madeBy,
   Value<int> id,
   required DateTime date,
   required ExpenseKind kind,
@@ -37297,6 +39487,7 @@ typedef $$ExpensesTableCreateCompanionBuilder = ExpensesCompanion Function({
 typedef $$ExpensesTableUpdateCompanionBuilder = ExpensesCompanion Function({
   Value<String?> uid,
   Value<String?> madeOn,
+  Value<String?> madeBy,
   Value<int> id,
   Value<DateTime> date,
   Value<ExpenseKind> kind,
@@ -37323,6 +39514,11 @@ class $$ExpensesTableFilterComposer
 
   ColumnFilters<String> get madeOn => $composableBuilder(
     column: $table.madeOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get madeBy => $composableBuilder(
+    column: $table.madeBy,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -37389,6 +39585,11 @@ class $$ExpensesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get madeBy => $composableBuilder(
+    column: $table.madeBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
@@ -37444,6 +39645,9 @@ class $$ExpensesTableAnnotationComposer
 
   GeneratedColumn<String> get madeOn =>
       $composableBuilder(column: $table.madeOn, builder: (column) => column);
+
+  GeneratedColumn<String> get madeBy =>
+      $composableBuilder(column: $table.madeBy, builder: (column) => column);
 
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
@@ -37503,6 +39707,7 @@ class $$ExpensesTableTableManager
               ({
                 Value<String?> uid = const Value.absent(),
                 Value<String?> madeOn = const Value.absent(),
+                Value<String?> madeBy = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 Value<DateTime> date = const Value.absent(),
                 Value<ExpenseKind> kind = const Value.absent(),
@@ -37514,6 +39719,7 @@ class $$ExpensesTableTableManager
               }) => ExpensesCompanion(
                 uid: uid,
                 madeOn: madeOn,
+                madeBy: madeBy,
                 id: id,
                 date: date,
                 kind: kind,
@@ -37527,6 +39733,7 @@ class $$ExpensesTableTableManager
               ({
                 Value<String?> uid = const Value.absent(),
                 Value<String?> madeOn = const Value.absent(),
+                Value<String?> madeBy = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 required DateTime date,
                 required ExpenseKind kind,
@@ -37538,6 +39745,7 @@ class $$ExpensesTableTableManager
               }) => ExpensesCompanion.insert(
                 uid: uid,
                 madeOn: madeOn,
+                madeBy: madeBy,
                 id: id,
                 date: date,
                 kind: kind,
@@ -37852,6 +40060,7 @@ typedef $$CreditNotesTableCreateCompanionBuilder =
     CreditNotesCompanion Function({
       Value<String?> uid,
       Value<String?> madeOn,
+      Value<String?> madeBy,
       Value<int> id,
       required String noteNo,
       required DateTime date,
@@ -37872,6 +40081,7 @@ typedef $$CreditNotesTableUpdateCompanionBuilder =
     CreditNotesCompanion Function({
       Value<String?> uid,
       Value<String?> madeOn,
+      Value<String?> madeBy,
       Value<int> id,
       Value<String> noteNo,
       Value<DateTime> date,
@@ -37964,6 +40174,11 @@ class $$CreditNotesTableFilterComposer
 
   ColumnFilters<String> get madeOn => $composableBuilder(
     column: $table.madeOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get madeBy => $composableBuilder(
+    column: $table.madeBy,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -38131,6 +40346,11 @@ class $$CreditNotesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get madeBy => $composableBuilder(
+    column: $table.madeBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
@@ -38257,6 +40477,9 @@ class $$CreditNotesTableAnnotationComposer
 
   GeneratedColumn<String> get madeOn =>
       $composableBuilder(column: $table.madeOn, builder: (column) => column);
+
+  GeneratedColumn<String> get madeBy =>
+      $composableBuilder(column: $table.madeBy, builder: (column) => column);
 
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
@@ -38409,6 +40632,7 @@ class $$CreditNotesTableTableManager
               ({
                 Value<String?> uid = const Value.absent(),
                 Value<String?> madeOn = const Value.absent(),
+                Value<String?> madeBy = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 Value<String> noteNo = const Value.absent(),
                 Value<DateTime> date = const Value.absent(),
@@ -38427,6 +40651,7 @@ class $$CreditNotesTableTableManager
               }) => CreditNotesCompanion(
                 uid: uid,
                 madeOn: madeOn,
+                madeBy: madeBy,
                 id: id,
                 noteNo: noteNo,
                 date: date,
@@ -38447,6 +40672,7 @@ class $$CreditNotesTableTableManager
               ({
                 Value<String?> uid = const Value.absent(),
                 Value<String?> madeOn = const Value.absent(),
+                Value<String?> madeBy = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 required String noteNo,
                 required DateTime date,
@@ -38465,6 +40691,7 @@ class $$CreditNotesTableTableManager
               }) => CreditNotesCompanion.insert(
                 uid: uid,
                 madeOn: madeOn,
+                madeBy: madeBy,
                 id: id,
                 noteNo: noteNo,
                 date: date,
@@ -39240,6 +41467,7 @@ typedef $$CreditNoteLinesTableProcessedTableManager =
 typedef $$DebitNotesTableCreateCompanionBuilder = DebitNotesCompanion Function({
   Value<String?> uid,
   Value<String?> madeOn,
+  Value<String?> madeBy,
   Value<int> id,
   required String noteNo,
   required DateTime date,
@@ -39257,6 +41485,7 @@ typedef $$DebitNotesTableCreateCompanionBuilder = DebitNotesCompanion Function({
 typedef $$DebitNotesTableUpdateCompanionBuilder = DebitNotesCompanion Function({
   Value<String?> uid,
   Value<String?> madeOn,
+  Value<String?> madeBy,
   Value<int> id,
   Value<String> noteNo,
   Value<DateTime> date,
@@ -39345,6 +41574,11 @@ class $$DebitNotesTableFilterComposer
 
   ColumnFilters<String> get madeOn => $composableBuilder(
     column: $table.madeOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get madeBy => $composableBuilder(
+    column: $table.madeBy,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -39499,6 +41733,11 @@ class $$DebitNotesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get madeBy => $composableBuilder(
+    column: $table.madeBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
@@ -39615,6 +41854,9 @@ class $$DebitNotesTableAnnotationComposer
 
   GeneratedColumn<String> get madeOn =>
       $composableBuilder(column: $table.madeOn, builder: (column) => column);
+
+  GeneratedColumn<String> get madeBy =>
+      $composableBuilder(column: $table.madeBy, builder: (column) => column);
 
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
@@ -39760,6 +42002,7 @@ class $$DebitNotesTableTableManager
               ({
                 Value<String?> uid = const Value.absent(),
                 Value<String?> madeOn = const Value.absent(),
+                Value<String?> madeBy = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 Value<String> noteNo = const Value.absent(),
                 Value<DateTime> date = const Value.absent(),
@@ -39776,6 +42019,7 @@ class $$DebitNotesTableTableManager
               }) => DebitNotesCompanion(
                 uid: uid,
                 madeOn: madeOn,
+                madeBy: madeBy,
                 id: id,
                 noteNo: noteNo,
                 date: date,
@@ -39794,6 +42038,7 @@ class $$DebitNotesTableTableManager
               ({
                 Value<String?> uid = const Value.absent(),
                 Value<String?> madeOn = const Value.absent(),
+                Value<String?> madeBy = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 required String noteNo,
                 required DateTime date,
@@ -39810,6 +42055,7 @@ class $$DebitNotesTableTableManager
               }) => DebitNotesCompanion.insert(
                 uid: uid,
                 madeOn: madeOn,
+                madeBy: madeBy,
                 id: id,
                 noteNo: noteNo,
                 date: date,
@@ -40526,6 +42772,7 @@ typedef $$SupplierPaymentsTableCreateCompanionBuilder =
     SupplierPaymentsCompanion Function({
       Value<String?> uid,
       Value<String?> madeOn,
+      Value<String?> madeBy,
       Value<int> id,
       required DateTime date,
       Value<int?> supplierId,
@@ -40539,6 +42786,7 @@ typedef $$SupplierPaymentsTableUpdateCompanionBuilder =
     SupplierPaymentsCompanion Function({
       Value<String?> uid,
       Value<String?> madeOn,
+      Value<String?> madeBy,
       Value<int> id,
       Value<DateTime> date,
       Value<int?> supplierId,
@@ -40613,6 +42861,11 @@ class $$SupplierPaymentsTableFilterComposer
 
   ColumnFilters<String> get madeOn => $composableBuilder(
     column: $table.madeOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get madeBy => $composableBuilder(
+    column: $table.madeBy,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -40714,6 +42967,11 @@ class $$SupplierPaymentsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get madeBy => $composableBuilder(
+    column: $table.madeBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
@@ -40805,6 +43063,9 @@ class $$SupplierPaymentsTableAnnotationComposer
 
   GeneratedColumn<String> get madeOn =>
       $composableBuilder(column: $table.madeOn, builder: (column) => column);
+
+  GeneratedColumn<String> get madeBy =>
+      $composableBuilder(column: $table.madeBy, builder: (column) => column);
 
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
@@ -40903,6 +43164,7 @@ class $$SupplierPaymentsTableTableManager
               ({
                 Value<String?> uid = const Value.absent(),
                 Value<String?> madeOn = const Value.absent(),
+                Value<String?> madeBy = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 Value<DateTime> date = const Value.absent(),
                 Value<int?> supplierId = const Value.absent(),
@@ -40914,6 +43176,7 @@ class $$SupplierPaymentsTableTableManager
               }) => SupplierPaymentsCompanion(
                 uid: uid,
                 madeOn: madeOn,
+                madeBy: madeBy,
                 id: id,
                 date: date,
                 supplierId: supplierId,
@@ -40927,6 +43190,7 @@ class $$SupplierPaymentsTableTableManager
               ({
                 Value<String?> uid = const Value.absent(),
                 Value<String?> madeOn = const Value.absent(),
+                Value<String?> madeBy = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 required DateTime date,
                 Value<int?> supplierId = const Value.absent(),
@@ -40938,6 +43202,7 @@ class $$SupplierPaymentsTableTableManager
               }) => SupplierPaymentsCompanion.insert(
                 uid: uid,
                 madeOn: madeOn,
+                madeBy: madeBy,
                 id: id,
                 date: date,
                 supplierId: supplierId,
@@ -41644,6 +43909,10 @@ class $AppDatabaseManager {
       $$CountersTableTableManager(_db, _db.counters);
   $$HeldBillsTableTableManager get heldBills =>
       $$HeldBillsTableTableManager(_db, _db.heldBills);
+  $$StaffTableTableManager get staff =>
+      $$StaffTableTableManager(_db, _db.staff);
+  $$ApprovalsTableTableManager get approvals =>
+      $$ApprovalsTableTableManager(_db, _db.approvals);
   $$ThisDeviceTableTableManager get thisDevice =>
       $$ThisDeviceTableTableManager(_db, _db.thisDevice);
   $$OutboxTableTableManager get outbox =>
