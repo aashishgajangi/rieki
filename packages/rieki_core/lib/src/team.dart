@@ -136,3 +136,62 @@ class PinGuard {
     _until = null;
   }
 }
+
+/// One entry for the activity view (docs/09 step 5).
+enum ActivityKind { bill, returnNote, purchase, payment }
+
+class ActivityEntry {
+  /// Staff uid who made it; null = no one logged in (owner alone, or before 1.5).
+  final String? by;
+  final ActivityKind kind;
+  final Rational amount;
+
+  /// Bills: the discount given (line + bill discounts).
+  final Rational discount;
+
+  /// Bills: cancelled later; purchases: reversed.
+  final bool cancelled;
+  ActivityEntry(this.by, this.kind, this.amount, {Rational? discount, this.cancelled = false}) : discount = discount ?? zero;
+}
+
+/// What one person did in a period. Cancelled bills count separately and
+/// not in the total or the discount.
+class PersonActivity {
+  final String? by;
+  int bills = 0, cancelledBills = 0, returns = 0, purchases = 0, payments = 0;
+  Rational billTotal = zero, discount = zero, returnTotal = zero, purchaseTotal = zero, paymentTotal = zero;
+  PersonActivity(this.by);
+
+  bool get isEmpty => bills + cancelledBills + returns + purchases + payments == 0;
+}
+
+Map<String?, PersonActivity> activityByPerson(Iterable<ActivityEntry> entries) {
+  final out = <String?, PersonActivity>{};
+  for (final e in entries) {
+    final p = out[e.by] ??= PersonActivity(e.by);
+    switch (e.kind) {
+      case ActivityKind.bill:
+        if (e.cancelled) {
+          p.cancelledBills++;
+        } else {
+          p.bills++;
+          p.billTotal += e.amount;
+          p.discount += e.discount;
+        }
+      case ActivityKind.returnNote:
+        p.returns++;
+        p.returnTotal += e.amount;
+      case ActivityKind.purchase:
+        if (!e.cancelled) {
+          p.purchases++;
+          p.purchaseTotal += e.amount;
+        }
+      case ActivityKind.payment:
+        if (!e.cancelled) {
+          p.payments++;
+          p.paymentTotal += e.amount;
+        }
+    }
+  }
+  return out;
+}

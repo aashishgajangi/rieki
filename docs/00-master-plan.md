@@ -275,6 +275,11 @@ below keep the detail; this list is the order.
 - Migration test fixture for the schema change. Needed by 1.5, 1.6 and cloud.
 
 **1.5 — Team: staff logins and rights (offline, Pro only)**
+- ✅ Built 2026-11-26 (docs/09): roles/rights in core, staff + approvals
+  (synced, PBKDF2 PINs), made_by on documents, "Who is using Rieki?" +
+  idle lock, menus by right, Settings → Team (configurable discount limit),
+  profit hidden without the right, ask-the-owner for big discounts and bill
+  changes, Activity, "Made by … on …". Schema v33. Not installed yet.
 - Staff with name + PIN + role; auto-lock; quick switch user.
 - Roles (owner can tick rights): Owner, Manager, Cashier, Store/production,
   Delivery. Rights: bill, discount above limit, cancel/return, see cost &

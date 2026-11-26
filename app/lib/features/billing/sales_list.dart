@@ -225,7 +225,7 @@ class SaleDetail extends StatelessWidget {
             children: [
               Pill(fmtDate(s.date)),
               Pill(s.channelName, color: t.colorScheme.tertiary),
-              if (store.madeOnText(s.madeOn) case final m?) Pill(m, color: t.colorScheme.outline),
+              if (store.madeText(s.madeBy, s.madeOn) case final m?) Pill(m, color: t.colorScheme.outline),
               Pill(
                 s.interState ? 'IGST · place of supply ${s.placeOfSupply}' : 'CGST+SGST',
                 color: t.colorScheme.outline,

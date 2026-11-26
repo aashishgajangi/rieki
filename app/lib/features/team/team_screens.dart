@@ -356,6 +356,12 @@ class TeamScreen extends StatelessWidget {
               icon: const Icon(Icons.person_add_alt),
               label: const Text('Add a person'),
             ),
+            const SizedBox(height: 6),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ActivityScreen())),
+              icon: const Icon(Icons.history),
+              label: const Text('Activity: who did what'),
+            ),
             const SizedBox(height: 24),
             Text('Rules', style: t.textTheme.titleMedium),
             const SizedBox(height: 8),
@@ -526,6 +532,101 @@ class _PersonDialogState extends State<_PersonDialog> {
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
         FilledButton(onPressed: _save, child: const Text('Save')),
       ],
+    );
+  }
+}
+
+
+/// Settings → Team → Activity (docs/09): what each person did on a day.
+class ActivityScreen extends StatefulWidget {
+  const ActivityScreen({super.key});
+  @override
+  State<ActivityScreen> createState() => _ActivityScreenState();
+}
+
+class _ActivityScreenState extends State<ActivityScreen> {
+  DateTime day = DateTime.now();
+
+  static bool _same(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.of(context);
+    final t = Theme.of(context);
+    final disc = <int, Rational>{};
+    for (final l in store.saleLines) {
+      disc[l.saleId] = (disc[l.saleId] ?? zero) + l.discount;
+    }
+    final byPerson = activityByPerson([
+      for (final s in store.sales.where((s) => _same(s.date, day)))
+        ActivityEntry(s.madeBy, ActivityKind.bill, s.total, discount: disc[s.id], cancelled: s.cancelled),
+      for (final c in store.creditNotes.where((c) => _same(c.date, day))) ActivityEntry(c.madeBy, ActivityKind.returnNote, c.total),
+      for (final b in store.purchaseBills.where((b) => _same(b.billDate, day)))
+        ActivityEntry(b.madeBy, ActivityKind.purchase, b.payable, cancelled: b.reversed),
+      for (final p in store.payments.where((p) => p.saleId == null && _same(p.date, day)))
+        ActivityEntry(p.madeBy, ActivityKind.payment, p.amount, cancelled: p.cancelled),
+    ]);
+    final asked = store.approvals.where((a) => _same(a.at, day)).toList();
+    String nameOf(String? uid) => uid == null ? 'Owner / no login' : (store.staff.where((s) => s.uid == uid).firstOrNull?.name ?? 'Someone removed');
+    final people = byPerson.values.where((p) => !p.isEmpty).toList()..sort((a, b) => nameOf(a.by).compareTo(nameOf(b.by)));
+    final today = DateTime.now();
+    final yesterday = today.subtract(const Duration(days: 1));
+    return Scaffold(
+      appBar: AppBar(title: const Text('Activity')),
+      body: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ChoiceChip(label: const Text('Today'), selected: _same(day, today), onSelected: (_) => setState(() => day = today)),
+              ChoiceChip(label: const Text('Yesterday'), selected: _same(day, yesterday), onSelected: (_) => setState(() => day = yesterday)),
+              ActionChip(
+                avatar: const Icon(Icons.calendar_today, size: 16),
+                label: Text(_same(day, today) || _same(day, yesterday) ? 'Pick a day' : fmtDate(day)),
+                onPressed: () async {
+                  final d = await showDatePicker(context: context, initialDate: day, firstDate: DateTime(2020), lastDate: today);
+                  if (d != null) setState(() => day = d);
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (people.isEmpty && asked.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('Nothing recorded on this day')),
+          for (final p in people)
+            Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(nameOf(p.by), style: t.textTheme.titleMedium),
+                    const SizedBox(height: 6),
+                    if (p.bills > 0) Text('${p.bills} ${p.bills == 1 ? 'bill' : 'bills'} · ${inr(p.billTotal)}'),
+                    if (p.discount > zero) Text('Discounts given ${inr(p.discount)}'),
+                    if (p.cancelledBills > 0) Text('${p.cancelledBills} cancelled ${p.cancelledBills == 1 ? 'bill' : 'bills'}', style: TextStyle(color: t.colorScheme.error)),
+                    if (p.returns > 0) Text('${p.returns} ${p.returns == 1 ? 'return' : 'returns'} · ${inr(p.returnTotal)}'),
+                    if (p.purchases > 0) Text('${p.purchases} ${p.purchases == 1 ? 'purchase' : 'purchases'} · ${inr(p.purchaseTotal)}'),
+                    if (p.payments > 0) Text('Money received ${inr(p.paymentTotal)} (${p.payments})'),
+                  ],
+                ),
+              ),
+            ),
+          if (asked.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text('Allowed with a PIN', style: t.textTheme.titleMedium),
+            for (final a in asked)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.verified_user_outlined),
+                title: Text('${nameOf(a.forStaff.isEmpty ? null : a.forStaff)}: ${a.detail}'),
+                subtitle: Text('Allowed by ${nameOf(a.byStaff)} at ${a.at.hour}:${a.at.minute.toString().padLeft(2, '0')}'),
+              ),
+          ],
+        ],
+      ),
     );
   }
 }

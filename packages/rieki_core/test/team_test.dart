@@ -67,4 +67,24 @@ void main() {
     g.right();
     expect(g.waitLeft(t0.add(const Duration(minutes: 2))), Duration.zero);
   });
+
+  test('activity by person: bills, discounts, cancels, returns, purchases, money received', () {
+    const ravi = 'r', mohan = 'm';
+    final a = activityByPerson([
+      ActivityEntry(ravi, ActivityKind.bill, di(240), discount: di(10)),
+      ActivityEntry(ravi, ActivityKind.bill, di(60)),
+      ActivityEntry(ravi, ActivityKind.bill, di(99), discount: di(5), cancelled: true),
+      ActivityEntry(ravi, ActivityKind.returnNote, di(30)),
+      ActivityEntry(ravi, ActivityKind.payment, di(500)),
+      ActivityEntry(mohan, ActivityKind.purchase, di(4500)),
+      ActivityEntry(mohan, ActivityKind.purchase, di(100), cancelled: true),
+      ActivityEntry(null, ActivityKind.bill, di(15)),
+    ]);
+    final r = a[ravi]!;
+    expect([r.bills, r.cancelledBills, r.returns, r.payments], [2, 1, 1, 1]);
+    expect([r.billTotal, r.discount, r.returnTotal, r.paymentTotal], [di(300), di(10), di(30), di(500)]);
+    expect([a[mohan]!.purchases, a[mohan]!.purchaseTotal], [1, di(4500)]);
+    expect(a[null]!.billTotal, di(15));
+    expect(a[mohan]!.bills, 0);
+  });
 }

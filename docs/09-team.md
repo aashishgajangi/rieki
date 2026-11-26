@@ -1,6 +1,6 @@
 # 09 — Team: staff logins, rights and who did what (release 1.5)
 
-Status: confirmed by the owner 2026-11-26 — building. Needs 1.4.
+Status: built 2026-11-26 (steps 1–5), not installed yet. Needs 1.4.
 Owner's answers: the 5 roles as below; **discount limit configurable** in
 Settings → Team (starts at 5%); idle lock after 5 minutes (changeable, can
 be off); cashiers do not see cost or profit (tick per person).

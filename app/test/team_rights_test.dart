@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rieki/data/db.dart';
+import 'package:rieki/data/sales_service.dart';
 import 'package:rieki/data/store.dart';
 import 'package:rieki/features/team/team_screens.dart';
 import 'package:rieki_core/rieki_core.dart';
@@ -85,6 +86,67 @@ void main() {
     await tester.pumpAndSettle();
     expect(result, isFalse);
     expect(find.text('Ravi may not open settings.'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    store.dispose();
+    await tester.pump(Duration.zero);
+  });
+
+  testWidgets('Activity: what each person did today; "Made by Ravi" on the bill', (tester) async {
+    tester.view.physicalSize = const Size(900, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final db = AppDatabase(NativeDatabase.memory());
+    db.saveBusiness(BusinessesCompanion.insert(name: 'S', type: BusinessType.reseller, gstScheme: GstScheme.regular, stateCode: '27', packId: 'shop'));
+    db.into(db.proLicence).insert(ProLicenceCompanion.insert(id: const Value(1), source: 'licence', proUntil: DateTime(2099), devices: 3));
+    db.saveItem(
+      ItemsCompanion.insert(name: 'Pen', kind: ItemKind.purchased, stockUnit: 'pcs', tracking: Tracking.none, gstRate: zero,
+          trackStock: const Value(false), salePrice: Value(di(10))),
+      const [],
+    );
+    final store = RiekiStore(db);
+    Future<void> flush([int n = 8]) async {
+      for (var i = 0; i < n; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    await flush();
+    store.team.add(name: 'Aashish', role: Role.owner, pin: '7305').then((_) => store.team.add(name: 'Ravi', role: Role.cashier, pin: '4821'));
+    await flush(12);
+    final ravi = store.staff.firstWhere((s) => s.name == 'Ravi');
+    store.logIn(ravi);
+    final pen = store.items.single.id;
+    SaleDraft bill(int qty, {Rational? discount}) {
+      final d = SaleDraft()
+        ..lines.add(SaleLineDraft()
+          ..itemId = pen
+          ..qty = di(qty)
+          ..unit = 'pcs'
+          ..price = di(10)
+          ..gstRate = zero);
+      if (discount != null) d.discount = discount;
+      d.paid[PayMode.cash] = store.salesSvc.preview(d).total;
+      return d;
+    }
+
+    store.salesSvc.post(bill(10, discount: di(20)));
+    await flush();
+    store.salesSvc.post(bill(3));
+    await flush();
+    store.team.approve(Right.bigDiscount, store.owner!, detail: 'give ₹20.00 discount on this bill');
+    await flush();
+    expect(store.madeText(store.sales.first.madeBy, store.sales.first.madeOn), 'Made by Ravi');
+
+    await tester.pumpWidget(AppScope(store: store, child: const MaterialApp(home: ActivityScreen())));
+    await flush(2);
+    expect(find.text('Ravi'), findsOneWidget);
+    expect(find.text('2 bills · ₹110.00'), findsOneWidget); // 100 − 20 + 30
+    expect(find.text('Discounts given ₹20.00'), findsOneWidget);
+    expect(find.text('Allowed with a PIN'), findsOneWidget);
+    expect(find.text('Ravi: give ₹20.00 discount on this bill'), findsOneWidget);
+    expect(find.textContaining('Allowed by Aashish'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     store.dispose();

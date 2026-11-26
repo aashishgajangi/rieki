@@ -297,6 +297,16 @@ class RiekiStore extends ChangeNotifier implements CostCatalog {
     return d == null ? null : 'Made on ${d.name}';
   }
 
+  /// "Made by Ravi on Counter PC" (docs/09): the person when known, the
+  /// device when the business uses more than one; null when neither.
+  String? madeText(String? by, String? on) {
+    final who = by == null ? null : staff.where((s) => s.uid == by).firstOrNull?.name;
+    final where = madeOnText(on)?.substring('Made on '.length);
+    if (who == null && where == null) return null;
+    if (who == null) return 'Made on $where';
+    return where == null ? 'Made by $who' : 'Made by $who on $where';
+  }
+
   /// An item's own prices per selling unit, before GST (docs R1b).
   Map<String, Rational> unitPricesOf(int itemId) => {
     for (final p in unitPrices.where((p) => p.itemId == itemId)) p.unit: p.price,
