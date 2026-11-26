@@ -239,8 +239,10 @@ class SyncService {
       for (final k in [...also, key]) {
         _merge(ids, await _doneIds(k));
       }
+      final alsoUids = (data['also'] as List?)?.cast<String>() ?? const <String>[];
       if (await _done(key)) {
         result.skipped++;
+        result.taken.addAll([row.uid, ...alsoUids]);
         continue;
       }
       try {
@@ -262,6 +264,7 @@ class SyncService {
         });
         await _settled(v0);
         result.applied++;
+        result.taken.addAll([row.uid, ...alsoUids]);
       } catch (e) {
         final msg = _message(e);
         await _log(key, row, data, msg);
@@ -303,6 +306,30 @@ class SyncService {
   }
 
   Future<List<SyncLogRow>> problems() => (db.select(db.syncLog)..where((l) => l.error.isNotNull())).get();
+
+  /// Main: what it holds back from [device] ("Needs attention"), for the
+  /// helper to show too (docs/08 C).
+  Future<List<Map<String, String>>> heldFor(String device) async => [
+    for (final l in await (db.select(db.syncLog)..where((l) => l.error.isNotNull() & l.key.like('$device:%'))).get())
+      {'uid': l.key.substring(device.length + 1), 'kind': l.kind, 'no': l.docNo, 'msg': l.error!},
+  ];
+
+  /// Helper: the main's list of what it holds back from this device, kept
+  /// here as read-only notices (key `held:<uid>`), replacing the last list.
+  Future<void> setHeld(List<Map<String, Object?>> held) => db.transaction(() async {
+    await (db.delete(db.syncLog)..where((l) => l.key.like('held:%'))).go();
+    for (final h in held) {
+      await db.into(db.syncLog).insert(
+        SyncLogCompanion.insert(
+          key: 'held:${h['uid']}',
+          kind: h['kind'] as String? ?? '',
+          docNo: Value(h['no'] as String? ?? ''),
+          payload: '{}',
+          error: Value(h['msg'] as String? ?? ''),
+        ),
+      );
+    }
+  });
 
   /// Drops a problem the owner decided not to take in.
   Future<void> dismissProblem(String key) => (db.delete(db.syncLog)..where((l) => l.key.equals(key))).go();
@@ -776,6 +803,9 @@ class ReplayResult {
   int applied = 0;
   int skipped = 0;
   final List<String> problems = [];
+
+  /// Outbox uids taken in now or before (docs/08 C): the helper may forget them.
+  final List<String> taken = [];
 }
 
 // ---------- JSON codecs (exact: Rationals travel as "num/den") ----------

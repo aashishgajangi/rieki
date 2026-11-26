@@ -4,7 +4,7 @@ import 'package:rieki_core/rieki_core.dart';
 import '../../data/store.dart';
 import '../../data/reports_service.dart' show Period;
 import '../../export/accounts_export.dart';
-import '../../data/db.dart' show CountersCompanion;
+import '../../data/db.dart' show CountersCompanion, DeviceRole;
 import '../../shell.dart' show ShellNav;
 import '../../theme.dart';
 import '../../widgets/common.dart';
@@ -236,9 +236,15 @@ class DashboardScreen extends StatelessWidget {
               child: ListTile(
                 leading: const Icon(Icons.sync_problem),
                 title: Text(
-                  '${store.syncProblems.length} ${store.syncProblems.length == 1 ? 'entry' : 'entries'} from other devices need attention',
+                  store.device?.role == DeviceRole.helper
+                      ? '${store.syncProblems.length} ${store.syncProblems.length == 1 ? 'entry was' : 'entries were'} not taken in by the main device'
+                      : '${store.syncProblems.length} ${store.syncProblems.length == 1 ? 'entry' : 'entries'} from other devices need attention',
                 ),
-                subtitle: const Text('Not in the book yet — tap to see why'),
+                subtitle: Text(
+                  store.device?.role == DeviceRole.helper
+                      ? 'Fix it on the main device — tap to see why'
+                      : 'Not in the book yet — tap to see why',
+                ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DevicesScreen())),
               ),

@@ -53,7 +53,16 @@ protocol bump was needed (mixed versions work as before).
 - Entries from a helper still on 1.3 (protocol 2) keep working the old way.
   A helper newer than its main is told to update the main (as now).
 
-### C. Per-entry confirmation
+### C. Per-entry confirmation — ✅ built (step 3)
+Built: the main's reply lists `taken` (outbox uids taken in, now or before)
+and `held` (everything it holds back from that device: uid, kind, number,
+reason). The helper takes in the book only when every entry it sent is in
+one of the two; otherwise it keeps everything and tries again. It keeps the
+`held` list as read-only notices (`sync_log` keys `held:<uid>`, replaced at
+each sync): Home says "… not taken in by the main device — fix it on the
+main", Devices lists them. A main before 1.4 sends neither: as before.
+
+(Original plan:) Per-entry confirmation
 - The main answers each sync with the uids of the entries it took in and
   those it could not ("Needs attention", with the reason).
 - The helper removes only confirmed entries from its outbox and shows the

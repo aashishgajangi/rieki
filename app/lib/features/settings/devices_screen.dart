@@ -454,7 +454,22 @@ class _HelperPanel extends StatelessWidget {
                 Text('Main device at ${me.mainAddress.isEmpty ? '—' : me.mainAddress}. Syncs on its own within seconds while Rieki is open on both.',
                     style: t.textTheme.bodySmall),
                 if (sync.lastError != null) ...[const SizedBox(height: 8), Banner2(sync.lastError!)],
-                if (sync.lastProblems.isNotEmpty) ...[
+                // What the main holds back from this device (docs/08 C): kept
+                // here too until it is fixed on the main.
+                if (AppScope.of(context).syncProblems.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text('Not taken in by the main device', style: t.textTheme.titleSmall?.copyWith(color: t.colorScheme.error)),
+                  for (final p in AppScope.of(context).syncProblems)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text('• ${p.docNo.isEmpty ? p.kind : p.docNo}: ${p.error}', style: t.textTheme.bodySmall),
+                    ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'They wait on the main device under "Needs attention": fix the cause there (for example count the stock) and tap Try again. Bill numbers stay the same.',
+                    style: t.textTheme.bodySmall,
+                  ),
+                ] else if (sync.lastProblems.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Banner2('The main device could not add: ${sync.lastProblems.join('; ')}. It keeps them under "Needs attention".'),
                 ],

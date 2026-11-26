@@ -554,4 +554,60 @@ void main() {
     await pc.db.close();
     dir.deleteSync(recursive: true);
   });
+
+  test('per-entry confirmation (docs/08 C): what the main holds back shows on the helper until fixed', () async {
+    final dir = Directory.systemTemp.createTempSync('rieki_held');
+    final phone = Device('${dir.path}/phone.sqlite'); // main
+    final pc = Device('${dir.path}/pc.sqlite'); // helper
+    await phone.start();
+    await phone.db.saveBusiness(
+      BusinessesCompanion.insert(name: 'Om Mobiles', type: BusinessType.reseller, gstScheme: GstScheme.regular, stateCode: '27', packId: 'shop'),
+    );
+    final cover = await phone.db.saveItem(
+      ItemsCompanion.insert(name: 'Cover', kind: ItemKind.purchased, stockUnit: 'pcs', tracking: Tracking.none, gstRate: di(5),
+          standardCost: Value(di(10)), salePrice: Value(di(15))),
+      const [],
+    );
+    await phone.db.into(phone.db.proLicence).insert(
+      ProLicenceCompanion.insert(id: const Value(1), source: 'licence', proUntil: DateTime(2099), devices: 3),
+    );
+    await settle();
+    await phone.store.stock.recordCount(cover, di(5));
+    await settle();
+    await pc.start();
+    final o = await phone.ctl.newOffer();
+    await pc.ctl.join(PairingOffer('127.0.0.1:${phone.ctl.server.port}', o.id, o.secret, o.business), name: 'PC', safetyCopy: false);
+    await settle();
+
+    // The main sells all 5; the helper, not yet synced, sells 2 more.
+    await phone.store.salesSvc.post(cashBill(cover, 5));
+    await pc.store.salesSvc.post(cashBill(cover, 2));
+    await settle();
+    await pc.ctl.syncNow();
+    await settle(150);
+    expect(pc.ctl.lastError, isNull);
+    // Held on the main, and shown on the helper too.
+    expect(phone.store.syncProblems, hasLength(1));
+    expect(pc.store.syncProblems, hasLength(1));
+    expect(pc.store.syncProblems.single.key, startsWith('held:'));
+    expect(pc.store.syncProblems.single.docNo, 'INV-A/26-27/0001');
+    expect(pc.store.syncProblems.single.error, contains('not enough Cover'));
+    expect(await pc.store.sync.pending(), isEmpty); // the main has it: nothing to resend
+
+    // Fixed on the main: the shelf is counted, Try again.
+    await phone.store.stock.recordCount(cover, di(2));
+    await settle();
+    final retried = await phone.store.sync.retryProblems();
+    expect(retried.problems, isEmpty);
+    await settle(150);
+    expect(phone.store.sales.where((x) => x.invoiceNo == 'INV-A/26-27/0001'), hasLength(1));
+    phone.ctl.server.changed();
+    await pc.ctl.syncNow();
+    await settle(150);
+    expect(pc.store.syncProblems, isEmpty); // the notice is gone on the helper
+
+    await pc.close();
+    await phone.close();
+    dir.deleteSync(recursive: true);
+  });
 }

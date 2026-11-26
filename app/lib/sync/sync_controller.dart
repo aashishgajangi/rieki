@@ -181,11 +181,20 @@ class SyncController extends ChangeNotifier {
         if (handover) throw SyncLinkError('Something changed while handing over. Nothing changed — try again.');
         throw SyncChanged();
       }
+      // Per-entry confirmation (docs/08 C): every entry sent must be taken in
+      // or held by the main; otherwise keep everything here and try again.
+      if (reply.taken != null) {
+        final accounted = {...reply.taken!, for (final h in reply.held) h['uid']};
+        if (outbox.any((o) => !accounted.contains(o.uid))) {
+          throw SyncLinkError('The main device did not confirm every entry. Nothing changed here — syncing again.');
+        }
+      }
       if (reply.same && !handover) {
         // Nothing new either way: no book to take in.
         lastSync = DateTime.now();
         lastProblems = reply.problems;
         _mainVersion = reply.version;
+        if (reply.taken != null) await s.sync.setHeld(reply.held);
         return;
       }
 
@@ -212,6 +221,7 @@ class SyncController extends ChangeNotifier {
       // put); a hand-over, or another app version, swaps the file.
       if (!handover && await s.sync.takeInPlace(file, address, sentUpTo: lastId)) {
         await file.delete();
+        if (reply.taken != null) await s.sync.setHeld(reply.held);
       } else {
         await swapBook(file, next);
         swapped = true;
