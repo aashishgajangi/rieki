@@ -62,7 +62,7 @@ void main() {
       loadSampleBakery(db).then(
         (_) => db.saveBusiness(
           BusinessesCompanion.insert(
-            name: 'Sai Bakers',
+            name: 'Kesar Bakehouse',
             type: BusinessType.manufacturer,
             gstScheme: GstScheme.regular,
             stateCode: '27',
