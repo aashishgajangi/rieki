@@ -1,32 +1,50 @@
 ---
 import Logo from './Logo.astro'
+import PlayBadge from './PlayBadge.astro'
 import { BRAND, EMAIL, COMPANY_SITE } from '../consts'
 const year = new Date().getFullYear()
+const cols: [string, [string, string][]][] = [
+  ['Product', [
+    ['/#features', 'Features'],
+    ['/pricing', 'Pricing'],
+    ['/download', 'Download'],
+    ['/download#linux', 'Rieki for Linux'],
+  ]],
+  ['Help', [
+    ['/support', 'Support & FAQ'],
+    ['/#faq-h', 'Questions'],
+    [`mailto:${EMAIL}`, 'Email support'],
+  ]],
+  ['Legal', [
+    ['/privacy', 'Privacy policy'],
+    ['/terms', 'Terms of use'],
+    [COMPANY_SITE, BRAND],
+  ]],
+]
 ---
 <footer class="mt-24 border-t border-line bg-cream/60">
-  <div class="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.5fr_1fr_1fr]">
-    <div class="space-y-3">
+  <div class="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.6fr_1fr_1fr_1fr]">
+    <div class="space-y-4">
       <Logo />
-      <p class="max-w-sm text-sm leading-relaxed text-muted">利益 (rieki) means “profit”. Know the true cost of everything you make — on your own devices, with nothing sent anywhere.</p>
+      <p class="max-w-sm text-sm leading-relaxed text-muted">利益 (rieki) means “profit”. GST billing, stock and real profit for small shops, traders and makers in India — on your own phone and computer, with nothing sent anywhere.</p>
+      <PlayBadge height={56} class="-ml-2.5" />
+      <p class="text-sm text-muted">Support: <span class="select-all font-medium text-ink">{EMAIL}</span></p>
     </div>
-    <div>
-      <h2 class="font-sans text-sm font-semibold uppercase tracking-wider text-forest-deep">Rieki</h2>
-      <ul class="mt-3 space-y-2 text-sm text-muted">
-        <li><a class="hover:text-forest" href="/#features">Features</a></li>
-        <li><a class="hover:text-forest" href="/pricing">Pricing</a></li>
-        <li><a class="hover:text-forest" href="/download">Download</a></li>
-        <li><a class="hover:text-forest" href="/support">Support &amp; FAQ</a></li>
-      </ul>
-    </div>
-    <div>
-      <h2 class="font-sans text-sm font-semibold uppercase tracking-wider text-forest-deep">Company</h2>
-      <ul class="mt-3 space-y-2 text-sm text-muted">
-        <li><a class="hover:text-forest" href="/privacy">Privacy policy</a></li>
-        <li><a class="hover:text-forest" href="/terms">Terms of use</a></li>
-        <li><a class="hover:text-forest" href={COMPANY_SITE}>{BRAND}</a></li>
-        <li><a class="hover:text-forest" href={`mailto:${EMAIL}`}>{EMAIL}</a></li>
-      </ul>
+    {cols.map(([title, links]) => (
+      <nav aria-label={title}>
+        <h2 class="font-sans text-sm font-semibold uppercase tracking-wider text-forest-deep">{title}</h2>
+        <ul class="mt-3 space-y-2 text-sm text-muted">
+          {links.map(([href, label]) => (
+            <li><a class="hover:text-forest" href={href}>{label}</a></li>
+          ))}
+        </ul>
+      </nav>
+    ))}
+  </div>
+  <div class="border-t border-line">
+    <div class="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-5 text-xs text-muted sm:px-6 md:flex-row md:items-center md:justify-between">
+      <p>© {year} {BRAND}. Made in India. No ads, no tracking, no cookies.</p>
+      <p>Google Play and the Google Play logo are trademarks of Google LLC.</p>
     </div>
   </div>
-  <p class="border-t border-line px-4 py-5 text-center text-xs text-muted">© {year} {BRAND}. Made in India. Rieki has no ads, no tracking and no cookies.</p>
 </footer>

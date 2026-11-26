@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro'
+import PlayBadge from '../components/PlayBadge.astro'
 import { SITE, NAME, PRO_PRICE, EMAIL, PLAY_URL } from '../consts'
 
 const features = [
@@ -93,10 +94,11 @@ const faqLd = {
         GST billing, stock and real profit for small shops, traders and makers — on your phone first, with your computer when you want it. With{' '}
         <strong class="font-semibold text-ink">no account, no tracking and nothing sent to any server.</strong>
       </p>
-      <div class="flex flex-wrap items-center gap-3">
-        <a href={PLAY_URL} rel="noopener" class="rounded-full bg-forest px-6 py-3 text-base font-semibold text-white hover:bg-forest-deep">Get it on Google Play — free</a>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <PlayBadge height={72} class="-ml-3" />
         <a href="/privacy" class="rounded-full border border-forest/30 px-6 py-3 text-base font-semibold text-forest hover:bg-cream">How your data stays private</a>
       </div>
+      <p class="-mt-3 text-sm font-medium text-forest">Free for one device · Pro {PRO_PRICE} a year, first 14 days free</p>
       <p class="text-sm text-muted">Android first, on Google Play &nbsp;·&nbsp; Computer: Linux now, Windows soon &nbsp;·&nbsp; Made in India for GST</p>
     </div>
     <div class="mx-auto w-full max-w-[320px]">

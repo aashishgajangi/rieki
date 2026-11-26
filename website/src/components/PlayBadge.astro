@@ -1,0 +1,12 @@
+---
+// Google's official "Get it on Google Play" badge, served from rieki.app
+// itself (the site loads nothing from other hosts). Google's guidelines: keep
+// it unchanged, link it to the listing; the trademark line is in the footer.
+import { PLAY_URL } from '../consts'
+interface Props { height?: number; class?: string }
+const { height = 64, class: cls = '' } = Astro.props
+const width = Math.round((height * 646) / 250)
+---
+<a href={PLAY_URL} rel="noopener" class={`inline-block shrink-0 rounded-xl ${cls}`}>
+  <img src="/badges/google-play.png" width={width} height={height} alt="Get it on Google Play" class="block h-auto max-w-full" />
+</a>
