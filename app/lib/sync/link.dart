@@ -560,7 +560,7 @@ class SyncClient {
       j['applied'] as int,
       (j['problems'] as List).cast<String>(),
       j['same'] == true ? const <int>[] : gzip.decode(_unb64(j['book'] as String)),
-      j['version'] as String?,
+      j['version']?.toString(),
     );
   }
 
@@ -568,7 +568,7 @@ class SyncClient {
   /// returns the main's change count now.
   static Future<String?> wait(String address, {required String deviceId, required String key, required String? version}) async {
     final j = await call(address, '/wait', deviceId: deviceId, key: key, body: {'version': version});
-    return j['version'] as String?;
+    return j['version']?.toString();
   }
 
   /// Asks the local network where this business's main device is now.
