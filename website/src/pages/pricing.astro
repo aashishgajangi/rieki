@@ -9,9 +9,10 @@ const rows: [string, boolean | string, boolean | string][] = [
   ['Production batches', true, true],
   ['GST billing, customers, returns, PDF bills', true, true],
   ['Profit & loss, reports, PDF summary', true, true],
+  ['Sell by kg, gram, litre, dozen or box', true, true],
   ['Backups you keep', true, true],
   ['Devices', '1', 'Up to 3'],
-  ['Phone ↔ computer sync on your shop Wi-Fi', false, true],
+  ['Phone ↔ computer sync on your shop Wi-Fi, within seconds', false, true],
   ['Read supplier bills from photos and PDFs', '10 a month', 'Unlimited'],
   ['Accountant exports (GST Excel, Tally)', false, true],
 ]
@@ -19,7 +20,7 @@ const rows: [string, boolean | string, boolean | string][] = [
 <Base title="Pricing" description={`Rieki is free for one device. Rieki Pro is ${PRO_PRICE} a year or ${PRO_MONTHLY} a month for more devices, sync, bill reading and accountant exports. First 14 days free.`}>
   <section class="mx-auto max-w-5xl px-4 pb-8 pt-14 sm:px-6">
     <h1 class="text-4xl font-semibold text-forest-deep sm:text-5xl">Simple pricing</h1>
-    <p class="mt-4 max-w-2xl text-lg text-muted">Start free. Pay only when you want more devices and the time-savers. <strong class="text-forest">Try Pro free for 14 days.</strong> On Android, subscribe in the app (Settings → Rieki Pro). For Windows or Linux, write to us for a licence.</p>
+    <p class="mt-4 max-w-2xl text-lg text-muted">Start free. Pay only when you want more devices and the time-savers. <strong class="text-forest">Try Pro free for 14 days.</strong> On Android, subscribe in the app (Settings → Rieki Pro). On a computer: a Pro phone shares Pro with it when they sync — or write to us for a licence file (pay by UPI or bank transfer).</p>
   </section>
   <section class="mx-auto grid max-w-5xl gap-6 px-4 sm:px-6 md:grid-cols-2">
     <div class="rounded-3xl border border-line bg-white p-8">

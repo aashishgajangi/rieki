@@ -4,6 +4,14 @@ import { SITE, NAME, PRO_PRICE, EMAIL, PLAY_URL } from '../consts'
 
 const features = [
   {
+    title: 'GST billing for any shop',
+    text: 'Bills with CGST + SGST or IGST worked out for you — or a Bill of Supply if you are not registered or on composition. Customer credit, returns and credit notes. Print or share as PDF.',
+  },
+  {
+    title: 'Your phone runs the shop',
+    text: 'Rieki is made for Android first. Add a computer at the counter or a second phone with Pro: they stay in step over your shop’s Wi-Fi within seconds — no internet, no server.',
+  },
+  {
     title: 'Simple for shops and traders',
     text: 'Only buy and sell? Rieki shows just purchases, bills, stock and your margin on every sale — no recipes, no extra screens. Switch on more when you need it.',
   },
@@ -24,8 +32,8 @@ const features = [
     text: 'Batches and expiry dates, goods for resale, raw material, packing and finished goods kept apart, and a stock count that shows exactly what is short.',
   },
   {
-    title: 'GST billing',
-    text: 'Bills with CGST + SGST or IGST worked out for you, customer credit, returns and credit notes. Print or share as PDF.',
+    title: 'Sell by kg, gram, litre or box',
+    text: 'Keep stock in the unit you buy, sell in any other: 250 g of a ₹475/kg item is ₹118.75, to the paisa. Bags, boxes, dozens and cartons convert by themselves.',
   },
   {
     title: 'Profit, every day',
@@ -41,8 +49,10 @@ const privacy = [
 
 const faqs = [
   ['Is my data really not uploaded anywhere?', 'Yes. Rieki stores everything on your own device and has no server to send it to. You make backups yourself, as files you keep where you choose.'],
-  ['Which businesses is Rieki for?', 'Small businesses in India that make or sell goods: food makers — bakeries, sweet shops, snack and namkeen makers, dry-fruit packers, cloud kitchens — and shops and traders of any goods, such as grocery, hardware, stationery, garments and gifts.'],
-  ['I only buy and sell. Is Rieki too much for me?', 'No. Choose “I resell products” when you start: you get purchases, bills, stock and the margin on every sale, without recipes or production. Switch features on or off any time in Settings → Features.'],
+  ['Which businesses is Rieki for?', 'Any small business in India that sells goods: kirana and grocery, hardware, mobiles and electronics, stationery, garments, gifts, traders and wholesalers — and makers who need the true cost of what they make, like bakeries, sweet shops, namkeen, pickle and masala makers. Not yet for restaurants with table service, pharmacies or jewellers.'],
+  ['I only buy and sell. Is Rieki too much for me?', 'No. Choose “I buy and sell goods” when you start and tick only what applies — stock, expiry dates, serial numbers, warranty, credit customers. You get purchases, bills, stock and the margin on every sale, without recipes or production. Change it any time in Settings → Features.'],
+  ['Do I need a computer?', 'No. Rieki is made for Android phones first — the phone can be your whole shop. A computer (Linux now, Windows soon) is useful at the counter: with Pro it joins your phone over Wi-Fi, even without a camera.'],
+  ['I am not GST registered. Can I still use it?', 'Yes. Choose “Not registered” or “Composition scheme” when you start: your bills come out as a Bill of Supply without GST, and GST you pay on purchases is counted in your cost.'],
   ['Does it work for GST?', 'Yes. GST rates, HSN codes, CGST + SGST within the state and IGST across states. Always have your accountant check your returns.'],
   ['What does it cost?', `Rieki is free for one device. Rieki Pro (${PRO_PRICE} a year with the first 14 days free, or ₹249 a month) adds up to 3 devices synced over your Wi-Fi, unlimited bill reading from photos and PDFs (Free reads 10 a month), and accountant exports. Subscribe in the app through Google Play.`],
 ]
@@ -55,7 +65,7 @@ const app = {
   applicationCategory: 'BusinessApplication',
   operatingSystem: 'Android, Linux',
   downloadUrl: 'https://play.google.com/store/apps/details?id=com.gajangi.rieki',
-  description: 'Offline costing, purchases, stock, production and GST billing for small makers, shops and traders in India. Works offline, no account, no tracking.',
+  description: 'GST billing, stock and real profit for small shops, traders and makers in India — Android first, works offline, no account, no tracking.',
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
 }
 const faqLd = {
@@ -65,8 +75,8 @@ const faqLd = {
 }
 ---
 <Base
-  title="Rieki — costing, stock and GST billing that never leaves your device"
-  description="Know the true cost and margin of everything you make or sell. Offline costing, purchases, stock, production and GST billing for small makers, shops and traders in India. Works offline, no account, no tracking."
+  title="Rieki — GST billing, stock and real profit that never leave your phone"
+  description="GST billing, stock and the true margin on everything you sell or make — for small shops, traders and makers in India. Android first, works offline, no account, no tracking."
   jsonLd={[app, faqLd]}
 >
   <!-- Hero -->
@@ -80,14 +90,14 @@ const faqLd = {
         Know what every product really costs.
       </h1>
       <p class="max-w-xl text-lg leading-relaxed text-muted">
-        Costing, purchases, stock and GST billing for small makers, shops and traders — on your phone and computer, with{' '}
+        GST billing, stock and real profit for small shops, traders and makers — on your phone first, with your computer when you want it. With{' '}
         <strong class="font-semibold text-ink">no account, no tracking and nothing sent to any server.</strong>
       </p>
       <div class="flex flex-wrap items-center gap-3">
         <a href={PLAY_URL} rel="noopener" class="rounded-full bg-forest px-6 py-3 text-base font-semibold text-white hover:bg-forest-deep">Get it on Google Play — free</a>
         <a href="/privacy" class="rounded-full border border-forest/30 px-6 py-3 text-base font-semibold text-forest hover:bg-cream">How your data stays private</a>
       </div>
-      <p class="text-sm text-muted">Android on Google Play &nbsp;·&nbsp; Linux download &nbsp;·&nbsp; Windows soon &nbsp;·&nbsp; Made in India for GST</p>
+      <p class="text-sm text-muted">Android first, on Google Play &nbsp;·&nbsp; Computer: Linux now, Windows soon &nbsp;·&nbsp; Made in India for GST</p>
     </div>
     <div class="mx-auto w-full max-w-[320px]">
       <div class="rounded-[2.2rem] border-[10px] border-ink bg-ink shadow-[0_30px_60px_-20px_rgba(20,61,49,.45)]">
@@ -147,9 +157,10 @@ const faqLd = {
 
   <!-- Who for -->
   <section class="mx-auto max-w-6xl px-4 py-20 sm:px-6" aria-labelledby="who-h">
-    <h2 id="who-h" class="text-3xl font-semibold text-forest-deep sm:text-4xl">Made for small makers, shops and traders</h2>
+    <h2 id="who-h" class="text-3xl font-semibold text-forest-deep sm:text-4xl">For every small business that sells goods</h2>
+    <p class="mt-3 max-w-2xl text-lg text-muted">No industry to pick: tell Rieki how you work and tick what applies — it shows only that.</p>
     <ul class="mt-8 flex flex-wrap gap-3 text-base font-medium">
-      {['Bakeries', 'Sweet shops', 'Snacks & namkeen', 'Dry fruits & packing', 'Cloud kitchens', 'Grocery & kirana', 'Hardware & stationery', 'Garments & gifts', 'Traders & repackers'].map((w) => (
+      {['Kirana & grocery', 'Hardware & electricals', 'Mobiles & electronics', 'Stationery & books', 'Garments & footwear', 'Gifts & cosmetics', 'Traders & wholesalers', 'Bakeries & sweet shops', 'Snacks, pickles & masala', 'Makers of any goods'].map((w) => (
         <li class="rounded-full border border-line bg-white px-4 py-2 text-ink">{w}</li>
       ))}
     </ul>

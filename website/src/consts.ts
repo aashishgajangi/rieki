@@ -1,7 +1,7 @@
 // One place for names and links used across the site.
 export const SITE = 'https://rieki.app'
 export const NAME = 'Rieki'
-export const TAGLINE = 'Costing, stock and GST billing for small makers and shops — private by design.'
+export const TAGLINE = 'GST billing, stock and real profit for small shops, traders and makers — Android first, private by design.'
 // Brand shown to customers; LEGAL is the business that publishes Rieki.
 // TODO(owner): confirm the exact legal name as shown on Google Play.
 export const BRAND = 'Gajangi Technologies'
