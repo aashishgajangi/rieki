@@ -222,6 +222,11 @@ ${form == null ? '' : '''<header><b>Rieki Cloud admin</b><a href="/">Overview</a
 <form class="inline" method="post" action="/logout"><input type="hidden" name="form" value="${esc(form)}"><button>Log out</button></form></header>'''}
 <main>$body</main></body></html>''';
 
+/// admin.rieki.app before a login is set.
+const notSetUpPage = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    '<meta name="robots" content="noindex"><title>Rieki Cloud admin</title></head><body style="font:16px system-ui,sans-serif;max-width:520px;margin:15vh auto;padding:0 16px">'
+    '<h2>Rieki Cloud admin</h2><p>The admin login is not set up yet.</p><p>On the main PC, in a terminal: <code>tool/cloud_admin_setup.sh</code></p></body></html>';
+
 class AdminSite {
   final CloudStore store;
   final AdminAuth auth;

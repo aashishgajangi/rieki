@@ -7,6 +7,7 @@ import 'package:rieki_cloud/firebase_token.dart';
 import 'package:rieki_cloud/server.dart';
 import 'package:rieki_cloud/stats.dart';
 import 'package:rieki_cloud/store.dart';
+import 'package:shelf/shelf.dart' show Response;
 import 'package:shelf/shelf_io.dart' as io;
 
 /// Settings from the environment (the service's env file on the server):
@@ -43,9 +44,18 @@ Future<void> main() async {
   // The admin: its own port (admin.rieki.app only), only with a login set up
   // (tool/cloud_admin_setup.sh).
   final hash = env['RIEKI_ADMIN_PASSWORD_HASH'] ?? '', totp = env['RIEKI_ADMIN_TOTP'] ?? '';
+  final adminPort = int.parse(env['RIEKI_ADMIN_PORT'] ?? '47401');
   if (hash.isNotEmpty && totp.isNotEmpty) {
     final admin = AdminSite(store, AdminAuth(hash, unbase32(totp)), stats, dataDir: data);
-    final a = await io.serve(admin.handler, InternetAddress.loopbackIPv4, int.parse(env['RIEKI_ADMIN_PORT'] ?? '47401'));
+    final a = await io.serve(admin.handler, InternetAddress.loopbackIPv4, adminPort);
     stdout.writeln('rieki-cloud admin on 127.0.0.1:${a.port}');
+  } else {
+    // No login yet: say so plainly instead of a gateway error.
+    await io.serve(
+      (_) => Response(503, body: notSetUpPage, headers: {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex'}),
+      InternetAddress.loopbackIPv4,
+      adminPort,
+    );
+    stdout.writeln('rieki-cloud admin: no login set (tool/cloud_admin_setup.sh)');
   }
 }
