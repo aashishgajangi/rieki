@@ -8,6 +8,7 @@ import 'package:rieki/data/db.dart';
 import 'package:rieki/data/sales_service.dart';
 import 'package:rieki/data/store.dart';
 import 'package:rieki/data/sync_service.dart';
+import 'package:rieki/sync/keep_alive.dart';
 import 'package:rieki/sync/lan.dart';
 import 'package:rieki/sync/link.dart';
 import 'package:rieki/sync/seal.dart';
@@ -658,6 +659,48 @@ void main() {
     expect(pc.ctl.mainName, mainListed);
     expect(onMain.madeBy, ravi.uid);
     expect(onMain.madeOn, pc.store.device!.deviceId);
+
+    await pc.close();
+    await phone.close();
+    dir.deleteSync(recursive: true);
+  });
+
+  test('a generic device name becomes the phone\'s model; a typed name stays', () async {
+    addTearDown(() => SyncKeepAlive.model = null);
+    final dir = Directory.systemTemp.createTempSync('rieki_names');
+    final phone = Device('${dir.path}/phone.sqlite');
+    final pc = Device('${dir.path}/pc.sqlite');
+    await phone.start();
+    await phone.db.saveBusiness(
+      BusinessesCompanion.insert(name: 'Om Mobiles', type: BusinessType.reseller, gstScheme: GstScheme.regular, stateCode: '27', packId: 'shop'),
+    );
+    await phone.db.into(phone.db.proLicence).insert(
+      ProLicenceCompanion.insert(id: const Value(1), source: 'licence', proUntil: DateTime(2099), devices: 3),
+    );
+    await settle();
+    await pc.start();
+    final o = await phone.ctl.newOffer();
+    await pc.ctl.join(PairingOffer('127.0.0.1:${phone.ctl.server.port}', o.id, o.secret, o.business), name: 'Phone', safetyCopy: false);
+    await settle();
+    final id = pc.store.device!.deviceId;
+    String nameOnMain() => phone.store.pairedDevices.firstWhere((d) => d.deviceId == id).name;
+    expect(nameOnMain(), 'Phone');
+
+    SyncKeepAlive.model = 'Pixel 6a'; // what this phone reports
+    await pc.ctl.syncNow();
+    await settle();
+    expect(nameOnMain(), 'Pixel 6a');
+
+    // The owner names it; the model never overwrites that.
+    await (phone.db.update(phone.db.pairedDevices)..where((d) => d.deviceId.equals(id)))
+        .write(const PairedDevicesCompanion(name: Value('Counter phone')));
+    await settle();
+    SyncKeepAlive.model = 'Pixel 7';
+    await pc.ctl.syncNow();
+    await settle();
+    expect(nameOnMain(), 'Counter phone');
+    expect(isGenericDeviceName('Main device'), isTrue);
+    expect(isGenericDeviceName('Computer (debian)'), isFalse);
 
     await pc.close();
     await phone.close();

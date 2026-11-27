@@ -74,6 +74,13 @@ class SyncController extends ChangeNotifier {
       }
     } else if (paired) {
       await server.start();
+      // The main itself: a generic name ("Phone", "Main device") becomes its model.
+      final m = SyncKeepAlive.model;
+      final mine = s.pairedDevices.where((d) => d.deviceId == s.device?.deviceId).firstOrNull;
+      if (m != null && m.isNotEmpty && mine != null && isGenericDeviceName(mine.name)) {
+        await (s.db.update(s.db.pairedDevices)..where((d) => d.deviceId.equals(mine.deviceId)))
+            .write(PairedDevicesCompanion(name: Value(m)));
+      }
     }
     // The main phone keeps answering with the screen off (docs/07).
     if (auto) {

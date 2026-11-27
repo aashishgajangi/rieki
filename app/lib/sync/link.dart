@@ -8,6 +8,7 @@ import 'package:drift/drift.dart' show TableUpdateQuery, Value;
 import '../data/backup_service.dart';
 import '../data/db.dart';
 import '../data/store.dart';
+import 'keep_alive.dart';
 import 'lan.dart';
 import 'seal.dart';
 
@@ -16,6 +17,13 @@ import 'seal.dart';
 /// the one-time pairing secret from the QR code while pairing, then each
 /// device's own key. The main device serves; helpers ask.
 const syncPort = 47321;
+
+/// Names a device gets before anyone names it; a device's real model
+/// ("Pixel 6a") replaces them, a name the owner typed never.
+bool isGenericDeviceName(String n) {
+  final x = n.trim().toLowerCase();
+  return x.isEmpty || x == 'phone' || x == 'main device' || x == 'computer';
+}
 
 /// What a sync message may contain (raise when entries gain meaning an
 /// older main would misread). 2 = 1.1.5: entry times (`_at`), merged row
@@ -379,6 +387,12 @@ class SyncServer {
         );
         // Nothing sent, and the helper already has this book: say so instead
         // of sending the whole book again (the 2-minute fallback sync).
+        // A helper with a generic name ("Phone") is named by its model.
+        final model = (msg['model'] as String?)?.trim() ?? '';
+        if (model.isNotEmpty && isGenericDeviceName(from.name)) {
+          await (s.db.update(s.db.pairedDevices)..where((d) => d.deviceId.equals(from.deviceId)))
+              .write(PairedDevicesCompanion(name: Value(model)));
+        }
         final held = await s.sync.heldFor(from.deviceId);
         // The name the owner sees in the device list (renameable), so helpers
         // can say which device is the main.
@@ -567,6 +581,9 @@ class SyncClient {
       body: {
         'proto': syncProtocol,
         'have': ?have,
+        // This phone's model, so the main can name it (only replaces a
+        // generic name like "Phone").
+        'model': ?SyncKeepAlive.model,
         'outbox': [
           for (final o in outbox)
             {'id': o.id, 'uid': o.uid, 'at': o.createdAt.toIso8601String(), 'kind': o.kind, 'payload': o.payload, 'docNo': o.docNo},
