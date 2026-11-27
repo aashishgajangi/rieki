@@ -10,9 +10,9 @@ export const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.gajan
 export const EMAIL = 'support@rieki.app'
 export const COMPANY_SITE = 'https://www.gajangi.com'
 // Linux packages on /downloads (tool/build_linux.sh + tool/publish_linux.sh).
-export const LINUX_VERSION = '1.5.0'
+export const LINUX_VERSION = '2.0.0'
 // MD5 of the .deb (from app/build/dist/MD5SUMS), shown on /download.
-export const LINUX_DEB_MD5 = '966c1351c8d6b248110c788b804dbfda'
+export const LINUX_DEB_MD5 = '10ccaceddc06ad35f4b861b3cab1ee30'
 export const PRO_PRICE = '₹1,999'
 export const PRO_MONTHLY = '₹249'
 export const UPDATED = '27 November 2026'
