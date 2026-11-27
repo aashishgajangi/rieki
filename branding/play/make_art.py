@@ -19,7 +19,7 @@ SLIDES = [
     ('s1_shop_home', 'Your shop,<br>on your phone', 'GST bills, stock and real profit. Android first, works offline.', True),
     ('s3_shop_bill', 'GST bills<br>in seconds', 'CGST + SGST or IGST, or a Bill of Supply. Sell by kg, piece or box.', False),
     ('s2_shop_items', 'Your margin on<br>every item', 'Buy and sell price side by side, from what you really paid.', True),
-    ('s0_setup', 'No industry<br>to pick', 'Tell Rieki how you work and tick what applies. It shows only that.', False),
+    ('s4_cloud', 'Your shop,<br>from anywhere', 'Optional Rieki Cloud: locked on your phone, so only you can read it.', False),
     ('3_recipe_costing', 'For makers:<br>the true cost', 'Ingredients, wastage, packing and labour — down to the paisa.', True),
     ('4_bill_read', 'Snap the<br>supplier’s bill', 'Read on your phone, every line and the total checked.', False),
     ('5_stock', 'Stock you<br>can trust', 'Live value, batches, expiry and stock counts.', True),
@@ -47,7 +47,7 @@ def slide(name, title, sub, dark):
     .phone img{{display:block;width:100%;border-radius:50px}}
     </style></head><body>
     <div class="top"><h1>{title}</h1><p>{html.escape(sub)}</p>
-    <div class="pill">{LOCK}No internet · No account · No tracking</div></div>
+    <div class="pill">{LOCK}Works offline · No ads · No tracking</div></div>
     <div class="phone"><img src="file://{SHOTS}/{name}.png"></div></body></html>'''
 
 def crop(img, iw, ih, x, y, w, h, scale, style=''):

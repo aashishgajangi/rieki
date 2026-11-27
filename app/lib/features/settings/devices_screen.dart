@@ -110,12 +110,14 @@ Future<void> joinBusiness(BuildContext context, {bool hasData = false}) async {
 
 /// Settings → Devices: pair devices, see sync, change the main device.
 class DevicesScreen extends StatelessWidget {
-  const DevicesScreen({super.key});
+  /// Given only by tests (screenshots); the app uses the host's.
+  final SyncController? sync;
+  const DevicesScreen({super.key, this.sync});
 
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
-    final sync = AppHost.of(context)!.sync;
+    final sync = this.sync ?? AppHost.of(context)!.sync;
     return Scaffold(
       appBar: AppBar(title: const Text('Devices & sync')),
       body: ListenableBuilder(

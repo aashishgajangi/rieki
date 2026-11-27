@@ -30,9 +30,10 @@ Files in this folder: `icon-512.png`, `feature-graphic.png` (1024×500),
 > No industry to pick. Tell Rieki how you work — buy and sell, make, or both — and tick what applies: stock, expiry dates, serial numbers, warranty, credit customers, food (FSSAI) labels. It shows only that.
 >
 > PRIVATE BY DESIGN
-> • Works fully offline. Rieki talks only to your own phones and computers on your Wi-Fi (to keep them in sync) — never the internet.
-> • No account, no sign-up. Your costs, margins and customers stay on your phone.
-> • No ads, no tracking, no data collection.
+> • Works fully offline. Out of the box Rieki talks only to your own phones and computers on your Wi-Fi, to keep them in sync.
+> • No account needed. Your costs, margins and customers stay on your devices.
+> • Optional Rieki Cloud is locked on your phone with a key only you have — we cannot read it.
+> • No ads, no tracking, no analytics.
 >
 > GST BILLING FOR ANY SHOP
 > • CGST + SGST or IGST worked out for you, with HSN codes
@@ -64,6 +65,15 @@ Files in this folder: `icon-512.png`, `feature-graphic.png` (1024×500),
 > PHONE FIRST, COMPUTER WHEN YOU WANT (PRO)
 > • Add a computer at the counter or a second phone: they stay in step over your shop's Wi-Fi within seconds
 > • A computer without a camera shows a code; your phone scans it
+> • The main phone keeps them in step even with its screen off
+>
+> RIEKI CLOUD (OPTIONAL)
+> • Your devices stay in step from anywhere — a phone on the road, the PC at home
+> • A locked copy of your book online: a new phone gets it back with your login and recovery code
+> • Locked on your phone before it leaves, with a key that never reaches us
+>
+> SEVERAL COMPANIES (PRO)
+> • Run more than one business in one app, each with its own book; switch from Home
 >
 > PROFIT EVERY DAY
 > • Today's sales and profit after the cost of goods
@@ -113,6 +123,14 @@ Files in this folder: `icon-512.png`, `feature-graphic.png` (1024×500),
 > • Selling by gram, ml or box now charges exactly what the shelf price says
 > • Phone and computer stay in step within seconds; a computer without a camera can join by showing its own code
 > • A warning when a device's clock is not on India time
+
+**Release notes (v2.0.0)** — owner said "push it" 2026-11-27:
+
+> • Rieki Cloud (optional): your devices stay in step from anywhere, and a locked copy of your book is kept online — locked on your phone, only you can read it
+> • Several companies in one app; switch from Home
+> • The main phone keeps syncing with its screen off
+> • Devices show their real names
+> • Safer, faster sync
 
 **Release notes (v1.5.0)** — owner said "push it" 2026-11-27:
 

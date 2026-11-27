@@ -3,6 +3,9 @@
 // Output: test/screens/*.png (git-ignored)
 @Tags(['screenshots'])
 library;
+import 'package:rieki/features/settings/devices_screen.dart';
+import 'package:rieki/sync/cloud.dart';
+import 'package:rieki/sync/sync_controller.dart';
 
 import 'dart:convert';
 import 'dart:io';
@@ -730,6 +733,38 @@ void main() {
     await tester.tap(find.text('Warranty'));
     await settleUi();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('store/s0_setup.png'));
+    await teardown(tester, store);
+
+    // Rieki Cloud on (2.0): the shop phone as main, the counter PC syncing.
+    store = await shopDay();
+    store.db.update(store.db.thisDevice).write(const ThisDeviceCompanion(name: Value('Pixel 8')));
+    await flush(3);
+    final me = store.device!;
+    store.db.into(store.db.pairedDevices).insert(
+      PairedDevicesCompanion.insert(deviceId: me.deviceId, name: 'Pixel 8', seriesCode: '', key: 'k1', lastSync: Value(DateTime.now())),
+    );
+    store.db.into(store.db.pairedDevices).insert(
+      PairedDevicesCompanion.insert(
+        deviceId: 'counter-pc-0001',
+        name: 'Counter PC',
+        seriesCode: 'A',
+        key: 'k2',
+        lastSync: Value(DateTime.now().subtract(const Duration(seconds: 20))),
+      ),
+    );
+    await flush();
+    final ctl = SyncController(store: () => store, swapBook: (_, _) async {}, auto: false);
+    ctl.cloud.state = CloudState(
+      business: 'shop-demo-01',
+      key: Uint8List(32),
+      device: me.deviceId,
+      secret: 'demo-secret-0123456789',
+      lastCopy: DateTime.now().subtract(const Duration(minutes: 2)),
+    );
+    Navigator.of(tester.element(find.byType(NavigationBar))).push(MaterialPageRoute<void>(builder: (_) => DevicesScreen(sync: ctl)));
+    await settleUi(12);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('store/s4_cloud.png'));
+    ctl.dispose();
     await teardown(tester, store);
   });
 }
