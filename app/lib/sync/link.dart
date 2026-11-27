@@ -380,8 +380,11 @@ class SyncServer {
         // Nothing sent, and the helper already has this book: say so instead
         // of sending the whole book again (the 2-minute fallback sync).
         final held = await s.sync.heldFor(from.deviceId);
+        // The name the owner sees in the device list (renameable), so helpers
+        // can say which device is the main.
+        final mainName = s.pairedDevices.where((d) => d.deviceId == me.deviceId).firstOrNull?.name ?? me.name;
         if (path == '/sync' && rows.isEmpty && msg['have'] == token) {
-          return {'applied': 0, 'problems': <String>[], 'same': true, 'mainName': me.name, 'version': token, 'taken': <String>[], 'held': held};
+          return {'applied': 0, 'problems': <String>[], 'same': true, 'mainName': mainName, 'version': token, 'taken': <String>[], 'held': held};
         }
         if (path == '/handover') {
           // Stop recording here until the other device confirms (or 2 min pass).
@@ -398,7 +401,7 @@ class SyncServer {
           'applied': result.applied,
           'problems': result.problems,
           'book': _b64(gzip.encode(book)),
-          'mainName': me.name,
+          'mainName': mainName,
           'version': token,
           // Per-entry confirmation (docs/08 C).
           'taken': result.taken,
@@ -460,9 +463,12 @@ class SyncReply {
   /// What the main holds back from this device: uid, kind, no, msg.
   final List<Map<String, Object?>> held;
 
+  /// The main device's name as in the device list ('' from older mains).
+  final String mainName;
+
   /// The main book has not changed since [SyncClient.sync]'s `have`: no book.
   bool get same => book.isEmpty;
-  SyncReply(this.applied, this.problems, this.book, [this.version, this.taken, this.held = const []]);
+  SyncReply(this.applied, this.problems, this.book, [this.version, this.taken, this.held = const [], this.mainName = '']);
 }
 
 /// The main device moved; [address] is where it is now (may be empty).
@@ -574,6 +580,7 @@ class SyncClient {
       j['version']?.toString(),
       (j['taken'] as List?)?.cast<String>(),
       [for (final h in (j['held'] as List?) ?? const []) (h as Map).cast<String, Object?>()],
+      j['mainName'] as String? ?? '',
     );
   }
 

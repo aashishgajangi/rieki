@@ -23,12 +23,19 @@ class MainActivity : FlutterActivity() {
                         requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 47)
                     }
                     service.putExtra("business", call.argument<String>("business"))
+                    service.putExtra("devices", call.argument<String>("devices"))
                     try {
                         if (Build.VERSION.SDK_INT >= 26) startForegroundService(service) else startService(service)
                         result.success(true)
                     } catch (e: Exception) {
                         result.success(false)
                     }
+                }
+                // A phone's own name for new devices: "Pixel 6a", not "Phone".
+                "model" -> {
+                    val m = Build.MODEL ?: ""
+                    val maker = Build.MANUFACTURER ?: ""
+                    result.success(if (m.isEmpty() || m.startsWith(maker, ignoreCase = true) || maker.equals("Google", true)) m else "$maker $m")
                 }
                 "stop" -> {
                     stopService(service)

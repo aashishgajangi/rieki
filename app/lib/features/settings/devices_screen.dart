@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../../data/db.dart';
 import '../../data/store.dart';
 import '../../main.dart' show AppHost;
+import '../../sync/keep_alive.dart';
 import '../../sync/link.dart';
 import '../../sync/sync_controller.dart';
 import '../../theme.dart';
@@ -34,6 +35,8 @@ const staleAfter = Duration(minutes: 10);
 bool isStale(DateTime? lastSync, DateTime now) => lastSync == null || now.difference(lastSync) > staleAfter;
 
 String defaultDeviceName() {
+  // A phone by its model ("Pixel 6a"), so the device list says which is which.
+  if (SyncKeepAlive.model case final m? when m.isNotEmpty) return m;
   final host = Platform.localHostname;
   final kind = Platform.isAndroid || Platform.isIOS ? 'Phone' : 'Computer';
   return host.isEmpty || host == 'localhost' ? kind : '$kind ($host)';
@@ -443,15 +446,18 @@ class _HelperPanel extends StatelessWidget {
                     Expanded(
                       child: Text(
                         sync.busy
-                            ? 'Syncing…'
-                            : (sync.lastError != null ? 'Not synced' : 'Last synced ${_ago(sync.lastSync)}'),
+                            ? 'Syncing with ${sync.mainName.isEmpty ? 'the main device' : sync.mainName}…'
+                            : (sync.lastError != null
+                                  ? 'Not synced — ${sync.mainName.isEmpty ? 'the main device' : sync.mainName} is not answering'
+                                  : 'Synced with ${sync.mainName.isEmpty ? 'the main device' : sync.mainName} · ${_ago(sync.lastSync)}'),
                         style: t.textTheme.titleMedium,
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text('Main device at ${me.mainAddress.isEmpty ? '—' : me.mainAddress}. Syncs on its own within seconds while Rieki is open on both.',
+                Text('Main device: ${sync.mainName.isEmpty ? '' : '${sync.mainName} '}(${me.mainAddress.isEmpty ? '—' : me.mainAddress}). '
+                    'Syncs on its own within seconds — a phone as main keeps sharing with its screen off.',
                     style: t.textTheme.bodySmall),
                 if (sync.lastError != null) ...[const SizedBox(height: 8), Banner2(sync.lastError!)],
                 // What the main holds back from this device (docs/08 C): kept

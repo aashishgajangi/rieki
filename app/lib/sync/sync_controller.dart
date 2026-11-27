@@ -39,6 +39,9 @@ class SyncController extends ChangeNotifier {
   static const afterEntry = Duration(seconds: 2);
   bool busy = false;
   DateTime? lastSync;
+
+  /// The main device's name, from its last answer ('' until then).
+  String mainName = '';
   String? lastError;
   List<String> lastProblems = const [];
 
@@ -73,7 +76,13 @@ class SyncController extends ChangeNotifier {
       await server.start();
     }
     // The main phone keeps answering with the screen off (docs/07).
-    if (auto) await KeepAlive.set(!isHelper && paired && s.pairedDevices.length > 1, business: s.business?.name ?? '');
+    if (auto) {
+      await SyncKeepAlive.set(
+        !isHelper && paired && s.pairedDevices.length > 1,
+        business: s.business?.name ?? '',
+        devices: [for (final d in s.pairedDevices) if (d.deviceId != s.device?.deviceId) d.name],
+      );
+    }
     notifyListeners();
   }
 
@@ -121,7 +130,7 @@ class SyncController extends ChangeNotifier {
   @override
   void dispose() {
     _stopAuto();
-    if (auto) KeepAlive.set(false);
+    if (auto) SyncKeepAlive.set(false);
     server.stop();
     super.dispose();
   }
@@ -198,6 +207,7 @@ class SyncController extends ChangeNotifier {
         lastSync = DateTime.now();
         lastProblems = reply.problems;
         _mainVersion = reply.version;
+        if (reply.mainName.isNotEmpty) mainName = reply.mainName;
         if (reply.taken != null) await s.sync.setHeld(reply.held);
         return;
       }
@@ -233,6 +243,7 @@ class SyncController extends ChangeNotifier {
       lastSync = DateTime.now();
       lastProblems = reply.problems;
       _mainVersion = reply.version;
+      if (reply.mainName.isNotEmpty) mainName = reply.mainName;
     } on SyncChanged {
       // Not a failure: what was saved goes with the next sync, right away.
       lastError = null;
@@ -277,7 +288,7 @@ class SyncController extends ChangeNotifier {
   /// Main device: show a QR code for a new device.
   Future<PairingOffer> newOffer() async {
     // A device is about to join: keep answering it with the screen off.
-    if (auto) await KeepAlive.set(true, business: store().business?.name ?? '');
+    if (auto) await SyncKeepAlive.set(true, business: store().business?.name ?? '');
     return server.newOffer();
   }
 
@@ -293,7 +304,7 @@ class SyncController extends ChangeNotifier {
   Future<void> leave() async {
     final s = store();
     _stopAuto();
-    if (auto) await KeepAlive.set(false);
+    if (auto) await SyncKeepAlive.set(false);
     await s.db.update(s.db.thisDevice).write(
       const ThisDeviceCompanion(role: Value(DeviceRole.main), pairingId: Value(null), mainAddress: Value('')),
     );

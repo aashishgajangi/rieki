@@ -653,6 +653,9 @@ void main() {
     await pc.ctl.syncNow();
     await settle(150);
     final onMain = phone.store.sales.single;
+    // The helper knows the main by the name in the device list.
+    final mainListed = phone.store.pairedDevices.firstWhere((d) => d.deviceId == phone.store.device!.deviceId).name;
+    expect(pc.ctl.mainName, mainListed);
     expect(onMain.madeBy, ravi.uid);
     expect(onMain.madeOn, pc.store.device!.deviceId);
 

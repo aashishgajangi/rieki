@@ -29,6 +29,7 @@ class SyncKeepAliveService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val business = intent?.getStringExtra("business") ?: "your business"
+        val devices = intent?.getStringExtra("devices") ?: ""
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(
@@ -46,7 +47,10 @@ class SyncKeepAliveService : Service() {
         val n = builder
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("Rieki is sharing your book on Wi-Fi")
-            .setContentText("Other devices of $business can sync. Only on your own Wi-Fi.")
+            .setContentText(
+                if (devices.isEmpty()) "Other devices of $business can sync. Only on your own Wi-Fi."
+                else "$devices can sync with this phone. Only on your own Wi-Fi."
+            )
             .setContentIntent(open)
             .setOngoing(true)
             .build()

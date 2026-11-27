@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'sync/keep_alive.dart';
 import 'features/team/team_screens.dart' show TeamGate;
 import 'import/ocr.dart';
 
@@ -19,6 +20,7 @@ import 'theme.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   setUpOcr();
+  SyncKeepAlive.loadModel(); // the phone's model, for its default device name
   runApp(const AppHost());
 }
 
