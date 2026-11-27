@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'data/companies.dart';
+import 'sync/android_login.dart';
 import 'sync/keep_alive.dart';
 import 'features/team/team_screens.dart' show TeamGate;
 import 'import/ocr.dart';
@@ -31,6 +32,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   setUpOcr();
   SyncKeepAlive.loadModel(); // the phone's model, for its default device name
+  AndroidOwnerLogin.setUp(); // cloud login, if this build has it (docs/10); starts no Firebase
   final dir = await getApplicationSupportDirectory();
   await dir.create(recursive: true);
   companies = await Companies.load(dir);

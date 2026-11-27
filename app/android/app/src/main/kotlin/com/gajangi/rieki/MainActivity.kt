@@ -11,6 +11,8 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // The owner's cloud login (lib/sync/android_login.dart), only when asked.
+        OwnerLoginChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         // Wi-Fi sync in the background (lib/sync/keep_alive.dart).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "rieki/keep_alive").setMethodCallHandler { call, result ->
             val service = Intent(this, SyncKeepAliveService::class.java)

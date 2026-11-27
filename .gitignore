@@ -10,3 +10,6 @@ app/test/store/
 
 # Rieki Pro licence files are issued to buyers — never commit them
 *.rieki-licence
+
+# Firebase config lives in ~/AndroidKeys, never in git (docs/10)
+google-services*.json

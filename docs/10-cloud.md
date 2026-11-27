@@ -128,9 +128,20 @@ In the Firebase console, project `kazesend-1ebd9`:
 3. Authentication → Sign-in method: Phone and Google already on (KazeHR).
 4. Download its `google-services.json` and save it as
    `~/AndroidKeys/rieki-google-services.json` (not in git).
-Then: firebase_auth + Google sign-in in the app (Android only), the login
-screen behind `OwnerLogin`, and the privacy page / Play data safety /
-website text (step 6) — in the same release.
+Done 2026-11-27 (all 3 SHA-1s: debug, upload, Play signing).
+
+**Login in the app** (Android only): `OwnerLoginChannel.kt` uses the
+Firebase Android SDK directly (no Flutter Firebase packages, so the Linux
+and Windows builds are untouched). The settings are read at build time from
+`~/AndroidKeys/rieki-google-services.json` into string resources
+(`app/android/app/build.gradle.kts`); without the file there is no login
+and the cloud card stays hidden. Firebase's start-up provider is removed:
+Firebase starts only when the owner taps a sign-in button, and is signed
+out again once the ID token is handed over. Mobile OTP (+91) or Google.
+Release build checked: no new network or tracking permission (Firebase
+brings `READ_GSERVICES`, a Google Play services setting read; not shown to
+users). Still to do in the same release: privacy page / Play data safety /
+website text (step 6).
 
 ## Shared VPS (stage 0) — what is added, nothing else touched
 | What | Where |

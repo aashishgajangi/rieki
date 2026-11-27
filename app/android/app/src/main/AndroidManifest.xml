@@ -25,6 +25,12 @@
                 android:name="backend:com.google.android.datatransport.cct.CctBackendFactory"
                 tools:node="remove" />
         </service>
+        <!-- Cloud login (docs/10): Firebase must not start with the app — only
+             when the owner signs in to turn the cloud on (OwnerLoginChannel). -->
+        <provider
+            android:name="com.google.firebase.provider.FirebaseInitProvider"
+            android:authorities="${applicationId}.firebaseinitprovider"
+            tools:node="remove" />
         <service
             android:name=".SyncKeepAliveService"
             android:exported="false"
