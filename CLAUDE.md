@@ -13,6 +13,7 @@ Read `docs/` before changing anything non-trivial:
 - `docs/05-roadmap.md` — history of finished milestones
 - `docs/08-foundation.md` — permanent ids and entry confirmation (1.4)
 - `docs/09-team.md` — staff logins, rights, who did what (1.5)
+- `docs/10-cloud.md` — cloud sync: mailbox, E2E encryption, Firebase login, scaling (2.0)
 
 ## Non-negotiable rules
 
@@ -95,7 +96,11 @@ app keeps updating without data loss. Never commit the key or its password.
 `tool/deploy_website.sh` (uploads to the VPS, builds in /var/www/rieki, nginx
 check + reload, checks every page). The VPS (root@147.93.154.254) runs the
 owner's other sites, apps and databases: touch ONLY /var/www/rieki,
-/etc/nginx/sites-available/rieki.app and /etc/ssl/rieki. TLS: Cloudflare in
+/etc/nginx/sites-available/rieki.app and /etc/ssl/rieki — and for the cloud
+(owner OK 2026-11-27, docs/10-cloud.md): /var/www/rieki-cloud,
+/etc/nginx/sites-available/cloud.rieki.app (+ its enabled link), the
+database + user `rieki_cloud` in PostgreSQL. Never read or change the other
+sites' files or databases. TLS: Cloudflare in
 front, self-signed origin cert (Cloudflare mode "Full"). No JS on the site
 (CSP blocks scripts) — keep it that way (privacy promise).
 
