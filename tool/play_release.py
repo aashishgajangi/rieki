@@ -21,7 +21,7 @@ import playapi as p  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AAB = os.path.join(ROOT, 'app/build/app/outputs/bundle/release/app-release.aab')
 PLAY = os.path.join(ROOT, 'branding/play')
-VERSION = '1.2.0'
+VERSION = '1.5.0'
 
 
 def texts():

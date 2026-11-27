@@ -37,11 +37,13 @@ Files in this folder: `icon-512.png`, `feature-graphic.png` (1024×500),
 > GST BILLING FOR ANY SHOP
 > • CGST + SGST or IGST worked out for you, with HSN codes
 > • Not registered or on composition? Bills come out as a Bill of Supply
-> • Sell by kg, gram, litre, piece, dozen or box — to the paisa
+> • Sell by kg, gram, litre, piece, dozen or box — to the paisa, or give a box its own price
+> • Hold a bill and serve the next customer
 > • Customers, credit, returns and credit notes; print or share as PDF
 >
 > YOUR MARGIN ON EVERY ITEM
 > • Buy and sell price side by side, from what you really paid
+> • When a purchase costs more, Rieki suggests prices that keep your margin
 > • Purchases from the supplier's bill: read a PDF or a photo on your phone, every line checked
 > • Freight and other charges added to the cost of the goods
 >
@@ -53,6 +55,11 @@ Files in this folder: `icon-512.png`, `feature-graphic.png` (1024×500),
 > • Recipes with ingredients, wastage, sub-recipes, packing, gas and labour
 > • True cost per piece or per kg, and the price for the margin you want
 > • Production batches: stock moves by itself
+>
+> STAFF LOGINS (PRO)
+> • Each person logs in with their own PIN: owner, manager, cashier, store, delivery
+> • Cashiers bill without seeing cost or profit; big discounts and bill changes need the owner's PIN
+> • Every bill says who made it and on which device; see who did what each day
 >
 > PHONE FIRST, COMPUTER WHEN YOU WANT (PRO)
 > • Add a computer at the counter or a second phone: they stay in step over your shop's Wi-Fi within seconds
@@ -106,4 +113,12 @@ Files in this folder: `icon-512.png`, `feature-graphic.png` (1024×500),
 > • Selling by gram, ml or box now charges exactly what the shelf price says
 > • Phone and computer stay in step within seconds; a computer without a camera can join by showing its own code
 > • A warning when a device's clock is not on India time
+
+**Release notes (v1.5.0)** — owner said "push it" 2026-11-27:
+
+> • Staff logins (Pro): each person has a PIN and a role; cashiers do not see profit; big discounts need the owner's PIN; see who did what
+> • Sell one item in two units, each with its own price (kg and box)
+> • Hold a bill and serve the next customer
+> • Price suggestions when costs go up
+> • Bill discounts now reach the main device; sync is safer
 

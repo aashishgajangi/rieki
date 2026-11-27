@@ -18,27 +18,24 @@ Backup taken before this plan: `~/Softwares/rieki-backups/2026-11-18_v1.1.4/`
 
 ## Status now (updated 2026-11-27 — keep this section current)
 
-**Live:** **1.2.0 (vc 8, schema v29)** — sent to Play production 2026-11-26
-(Google review; `tool/play_release.py`), Linux 1.2.0 on rieki.app/downloads,
-website (Android first, Play badge, new footer, Nisargalahari Foods home
-screenshot). Windows build works on the owner's PC (not published yet).
-
-**Built, testing, not released: 1.5.0 (vc 10, schema v33)** = 1.3 + 1.4 + 1.5:
-second selling unit with own price (R1b), price suggestion when cost goes up
-(R8a), hold bill, helper bill-discount sync fix; permanent uids, per-entry
-confirmation, made on (docs/08); staff logins, rights, ask-the-owner,
-Activity, made by (docs/09); English-only wording (Welcome, no udhaar).
-Installed 2026-11-26 on the 10 Pro (main), PC and 6a (helpers); phone tests
-4/4 on the 6a. 17 commits not pushed (owner: not yet).
+**Live:** **1.5.0 (vc 10, schema v33)** — sent to Play production
+2026-11-27 (Google review; `tool/play_release.py`), Linux 1.5.0 on
+rieki.app/downloads, website (staff logins, units, price suggestions), GitHub
+pushed. Contains 1.3 (units with own price R1b, price suggestion R8a, hold
+bill, helper bill-discount sync fix), 1.4 (permanent uids, per-entry
+confirmation, made on — docs/08), 1.5 (staff logins, rights, ask-the-owner,
+Activity, made by — docs/09), English-only wording, phone "More" fix for
+cashiers. **Before:** 1.2.0 (vc 8, v29), 1.1.5 (vc 7, v28).
+Windows build works on the owner's PC (not published yet).
 
 **Devices:** Pixel 10 Pro = **main** (owner's phone, book "Nisargalahari
 Foods"); PC (Linux) and Pixel 6a = helpers. PC timezone fixed to IST.
 Backups of each before every install in ~/Documents (`rieki-*-backup-*`).
 
 **Pending, in order:**
-1. Owner tests 1.5.0 (team on the 10 Pro, cashier on the PC, units, hold,
-   price check) → "yes, push it" → Play (tool/play_release.py with LISTING.md:
-   update release notes for 1.5), Linux packages, website, GitHub push.
+1. ✅ 1.5.0 released 2026-11-27. Open: main = 10 Pro stops serving when
+   Rieki is in the background (charging / locked) → owner to choose: make the
+   PC main (no code) or build background serving (foreground service, 1.6).
 2. Owner to confirm worked examples SU1 and PS1 (docs/03) → golden cases.
 3. Windows zip from the owner's PC → Download page.
 4. 1.6 Delivery and cash on delivery (uses Delivery role, made_by).

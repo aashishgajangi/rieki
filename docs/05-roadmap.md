@@ -217,3 +217,12 @@ Linux packages + LINUX_VERSION + gajangi.com version.
 - Reorder guidance, Tally XML sync, Google Drive sync, own cloud only if
   asked for, owner dashboard (web)
 - Next industry packs (see 04); Hindi/Marathi; Apple
+
+## 1.5.0 (vc 10) — released 2026-11-27
+1.3: second selling unit with its own price (R1b), price suggestion when cost
+goes up (R8a), hold bill, helper bill discount reaches the main (sync fix).
+1.4: permanent uid on every record, entries carry uids, per-entry
+confirmation with helper notices, made on (docs/08). 1.5: staff logins with
+PIN and roles (Pro), rights in screens, ask-the-owner approvals, Activity,
+made by (docs/09). English-only screen text. Schema v29 → v33.
+
