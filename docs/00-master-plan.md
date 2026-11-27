@@ -18,15 +18,14 @@ Backup taken before this plan: `~/Softwares/rieki-backups/2026-11-18_v1.1.4/`
 
 ## Status now (updated 2026-11-27 — keep this section current)
 
-**Live:** **2.0.0 (vc 11, schema v33)** on rieki.app/downloads (Linux) and the
-website (privacy/terms/home/support with Rieki Cloud) since 2026-11-27;
-GitHub pushed. **Play: 2.0.0 built and uploaded in a dry run, refused only
-because the Foreground service declaration is missing** — owner fills the
-App content forms (FGS: Connected device; Data safety and App access from
-branding/play/LISTING.md, with a Firebase test phone number), then
-`python3 -I tool/play_release.py --commit`. Play production still 1.5.0.
-Cloud server 0.5.0 (cloud.rieki.app) + admin (admin.rieki.app).
-Windows build works on the owner's PC (not published yet).
+**Live:** **2.0.0 (vc 11, schema v33)** — **sent to Play production
+2026-11-27 (Google review)** after the owner's App content forms
+(foreground service: Connected device + video; sign in details with the
+Firebase test number +91 9999000123 / 123456; Data safety for the cloud
+login). Linux 2.0.0 on rieki.app/downloads; website (privacy/terms/home/
+support with Rieki Cloud); GitHub pushed. Cloud server 0.5.0
+(cloud.rieki.app) + admin (admin.rieki.app). Internal testing track also
+has 2.0 (no testers). Windows build works on the owner's PC (not published).
 
 **Devices:** Pixel 10 Pro = **main** (owner's phone, book "Nisargalahari
 Foods"); PC (Linux) and Pixel 6a = helpers. PC timezone fixed to IST.
@@ -52,8 +51,8 @@ load verified by `app/test/cloud_stress_test.dart` (docs/10). Real books
 stay off the cloud while it is on the shared VPS.
 
 **Pending, in order:**
-1. **Play 2.0**: owner fills FGS declaration + Data safety + App access
-   (LISTING.md), then `play_release.py --commit` (owner said "push it").
+1. Watch the Play review of 2.0 (Play Console → Publishing overview); fix
+   anything Google asks. Then: own VPS for real customers' cloud books.
 2. Decide where real businesses' cloud runs: own small VPS (stage 1,
    docs/10) before any real or paying book goes on the cloud; optional
    admin status page (counts only).
