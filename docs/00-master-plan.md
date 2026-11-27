@@ -16,38 +16,35 @@ Backup taken before this plan: `~/Softwares/rieki-backups/2026-11-18_v1.1.4/`
 
 ---
 
-## Status now (updated 2026-11-26 — keep this section current)
+## Status now (updated 2026-11-27 — keep this section current)
 
 **Live:** **1.2.0 (vc 8, schema v29)** — sent to Play production 2026-11-26
-(in Google review; `tool/play_release.py` via ~/Google Play/tools/playapi.py),
-Linux 1.2.0 on rieki.app/downloads, website updated, GitHub pushed.
-**Before:** **1.1.5 (vc 7, schema v28)** — Play production (sent 2026-11-22,
-listing text for makers, shops and traders), Linux .deb/.tar.gz on
-rieki.app/downloads, website deployed. **Windows build works** on the owner's
-Windows PC (not published yet). Code on GitHub (see CLAUDE.md).
-Phase 0 is done; Phase 1 is done except Licence v2.
+(Google review; `tool/play_release.py`), Linux 1.2.0 on rieki.app/downloads,
+website (Android first, Play badge, new footer, Nisargalahari Foods home
+screenshot). Windows build works on the owner's PC (not published yet).
 
-**Devices (2026-11-26):** Pixel 6a = **main** (book "Gupta Stationers", test
-data) with the 1.2 work in progress; desktop Linux = **helper**, set up fresh
-and paired with the 6a by the PC's own QR (its old book "Nisargalahari",
-5 items / 1 sale, moved to `~/Documents/rieki-desktop-before-fresh-2026-11-26_*`).
-A power cut on 2026-11-26 lost one commit (items list) — redone; git fsck
-clean; damaged analyzer cache moved to `~/.dartServer.broken-2026-11-26`. Pixel 10 Pro = owner's phone, has a debug-signed test build of commit
-2a0bcd8 (shows 1.1.4, same features as 1.1.5; empty book; backup in
-~/Documents). Phones with test builds do not get Play updates.
-Team test APK: `~/Documents/Rieki-1.1.4-test-2a0bcd8.apk` (universal, 146 MB;
-an arm64-only APK ≈ 55 MB was offered, not built).
+**Built, testing, not released: 1.5.0 (vc 10, schema v33)** = 1.3 + 1.4 + 1.5:
+second selling unit with own price (R1b), price suggestion when cost goes up
+(R8a), hold bill, helper bill-discount sync fix; permanent uids, per-entry
+confirmation, made on (docs/08); staff logins, rights, ask-the-owner,
+Activity, made by (docs/09); English-only wording (Welcome, no udhaar).
+Installed 2026-11-26 on the 10 Pro (main), PC and 6a (helpers); phone tests
+4/4 on the 6a. 17 commits not pushed (owner: not yet).
 
-**Pending:** follow the release roadmap in **§5 "Release roadmap from
-2026-11-26"** (1.2 → 1.3 → …). Release 1.2 so far: business switches (no
-industry list) in setup, item form, items list and Settings → Features;
-schema v29; items list "Buy · Sell"; pairing a computer without a camera;
-sync within seconds (`/wait`). Next: phone tests on the 6a
-(`tool/phone_test.sh`, 4/4 pass), owner walk-through, website (✅ live
-2026-11-26), Play shop screenshots, Windows download, then release 1.2
-(owner's "yes"). 10 Pro = main, PC + 6a helpers (6a needs today's build).
-Decided 2026-11-26: staff logins Pro only; charts later (1.7). Still open:
-the exact role list (proposed in 1.5).
+**Devices:** Pixel 10 Pro = **main** (owner's phone, book "Nisargalahari
+Foods"); PC (Linux) and Pixel 6a = helpers. PC timezone fixed to IST.
+Backups of each before every install in ~/Documents (`rieki-*-backup-*`).
+
+**Pending, in order:**
+1. Owner tests 1.5.0 (team on the 10 Pro, cashier on the PC, units, hold,
+   price check) → "yes, push it" → Play (tool/play_release.py with LISTING.md:
+   update release notes for 1.5), Linux packages, website, GitHub push.
+2. Owner to confirm worked examples SU1 and PS1 (docs/03) → golden cases.
+3. Windows zip from the owner's PC → Download page.
+4. 1.6 Delivery and cash on delivery (uses Delivery role, made_by).
+5. 1.7 Charts and dashboard. 6. 2.0 Cloud (owner's 5 decisions, §2).
+Later: Licence v2, variants (size/colour), WhatsApp bill share, Razorpay
+buying, iOS.
 Deferred by owner: desktop photo / scanned-PDF bill reading (2026-11-26:
 Android only for now; plan if revived — Linux Tesseract, Windows built-in
 OCR, same `BillWord` → `readBill` pipeline). Guided practice tour: tried and
