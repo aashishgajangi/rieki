@@ -94,6 +94,23 @@ void main() {
     expect(keyFromRecoveryCode('too short'), isNull);
   });
 
+  test('cloud settings: saves at the same moment never collide', () async {
+    final dir = Directory.systemTemp.createTempSync('rieki_cloud_save');
+    final f = File('${dir.path}/book.sqlite.cloud');
+    final link = CloudLink(store: () => throw UnimplementedError(), file: () async => f);
+    link.state = CloudState(business: 'b-123456', key: randomBytes(32), device: 'd-123456', secret: 's' * 20);
+    await Future.wait([
+      for (var i = 0; i < 50; i++)
+        () async {
+          link.state!.changes = i;
+          await link.save();
+        }(),
+    ]);
+    expect((await CloudState.load(f))!.business, 'b-123456');
+    expect(dir.listSync().where((e) => e.path.endsWith('.tmp')), isEmpty);
+    dir.deleteSync(recursive: true);
+  });
+
   test('turn on, sync through the cloud away from the shop, restore on a new phone', () async {
     final cloud = await TestCloud.start();
     final dir = Directory.systemTemp.createTempSync('rieki_cloud');

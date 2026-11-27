@@ -33,7 +33,16 @@ class SyncController extends ChangeNotifier {
     : cloud = CloudLink(store: store, file: cloudFile ?? (() async => File('')), client: cloudClient);
 
   late final SyncServer server = SyncServer(store: store, onBecameHelper: (_) => _becameHelper())
-    ..cloudFor = (id, has) => cloudFile == null ? Future.value(null) : cloud.forDevice(id, has);
+    ..cloudFor = (id, has) async {
+      if (cloudFile == null) return null;
+      try {
+        return await cloud.forDevice(id, has);
+      } catch (e) {
+        cloudError = 'Could not give a device its cloud key: $e';
+        notifyListeners();
+        rethrow;
+      }
+    };
 
   /// The cloud path (docs/10-cloud.md); [CloudLink.on] once turned on.
   final CloudLink cloud;

@@ -167,7 +167,7 @@ class CloudState {
   }
 
   Future<void> save(File f) async {
-    final tmp = File('${f.path}.tmp');
+    final tmp = File('${f.path}.${DateTime.now().microsecondsSinceEpoch}.tmp');
     await tmp.writeAsString(jsonEncode(toJson()), flush: true);
     await tmp.rename(f.path);
   }
@@ -257,7 +257,18 @@ class CloudLink {
   bool get on => state != null;
 
   Future<CloudState?> load() async => state = await CloudState.load(await file());
-  Future<void> save() async => state?.save(await file());
+  /// Saves one at a time: the wait loop and a Wi-Fi sync handing out a
+  /// device's key can save at the same moment (they collided, 2026-11-27).
+  Future<void> save() {
+    final next = _saving.then((_) async {
+      final st = state;
+      if (st != null) await st.save(await file());
+    });
+    _saving = next.catchError((_) {});
+    return next;
+  }
+
+  Future<void> _saving = Future.value();
 
   Map<String, String> get _auth => {'x-business': state!.business, 'x-device': state!.device, 'x-secret': state!.secret};
 
