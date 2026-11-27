@@ -202,7 +202,7 @@ const _css = '''
 @media (prefers-color-scheme:dark){:root{--bg:#111418;--card:#1a1f25;--text:#e6e9ed;--muted:#9aa4b0;--line:#2a3139;--accent:#5aa9f5;--bad:#ef6b6b;--ok:#69c06e;--warn:#e0a040}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--card)}
-header b{margin-right:auto}header a{color:var(--accent);text-decoration:none}main{max-width:1100px;margin:0 auto;padding:16px}
+a{color:var(--accent)}a:visited{color:var(--accent)}header b{margin-right:auto}header a{text-decoration:none}main{max-width:1100px;margin:0 auto;padding:16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
 .card h3{margin:0 0 6px;font-size:13px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
