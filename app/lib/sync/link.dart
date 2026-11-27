@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show TableUpdateQuery, Value;
@@ -164,6 +165,13 @@ class SyncServer {
 
   /// The device this one last handed the main book to.
   String? handedTo;
+
+  /// Every copy of the book this main gives out (Wi-Fi or cloud) gets a
+  /// stamp: the main's clock in ms, always above the last one. Taken just
+  /// before the copy is made, in the same queue, so a higher stamp always
+  /// means a newer book — a helper never takes an older copy than it has.
+  int lastStamp = 0;
+  int nextStamp() => lastStamp = max(DateTime.now().millisecondsSinceEpoch, lastStamp + 1);
 
   /// How long `/wait` is held when nothing changes.
   static Duration waitFor = const Duration(seconds: 25);
@@ -432,11 +440,13 @@ class SyncServer {
             store().sync.paused = false;
           });
         }
+        final at = nextStamp();
         final book = await bookBytes(s);
         return {
           'applied': result.applied,
           'problems': result.problems,
           'book': _b64(gzip.encode(book)),
+          'at': at,
           'mainName': mainName,
           'version': token,
           // Per-entry confirmation (docs/08 C).
@@ -508,9 +518,12 @@ class SyncReply {
   /// Cloud credentials from the main (see [SyncServer.cloudFor]).
   final Object? cloud;
 
+  /// The book's stamp (see [SyncServer.nextStamp]); null from older mains.
+  final int? at;
+
   /// The main book has not changed since [SyncClient.sync]'s `have`: no book.
   bool get same => book.isEmpty;
-  SyncReply(this.applied, this.problems, this.book, [this.version, this.taken, this.held = const [], this.mainName = '', this.cloud]);
+  SyncReply(this.applied, this.problems, this.book, [this.version, this.taken, this.held = const [], this.mainName = '', this.cloud, this.at]);
 }
 
 /// The main device moved; [address] is where it is now (may be empty).
@@ -630,6 +643,7 @@ class SyncClient {
       [for (final h in (j['held'] as List?) ?? const []) (h as Map).cast<String, Object?>()],
       j['mainName'] as String? ?? '',
       j['cloud'],
+      j['at'] as int?,
     );
   }
 

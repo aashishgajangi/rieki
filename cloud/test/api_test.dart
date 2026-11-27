@@ -132,6 +132,10 @@ void main() {
     expect(r.headers['x-version'], '7');
     expect(await r.read().expand((c) => c).toList(), [9, 8, 7]);
     expect((await call('GET', '/v1/book', headers: {...helpH, 'if-none-match': '7'})).statusCode, 304);
+    // A device with a newer book (over Wi-Fi) never gets an older one.
+    expect((await call('GET', '/v1/book?after=7', headers: helpH)).statusCode, 304);
+    expect((await call('GET', '/v1/book?after=9', headers: helpH)).statusCode, 304);
+    expect((await call('GET', '/v1/book?after=6', headers: helpH)).statusCode, 200);
     // Restore on a new phone through the owner's login.
     final o = await call('GET', '/v1/owner/book?business=shop-0001', headers: {'authorization': 'Bearer ${token('owner-1')}'});
     expect(o.statusCode, 200);
@@ -157,6 +161,11 @@ void main() {
     final list = jsonDecode(await (await call('GET', '/v1/entries', headers: mainH)).readAsString()) as List;
     expect([for (final e in list) e['uid']], ['e1', 'e2']);
     expect(list.first['from'], 'help-dev');
+    // In batches: the main asks for a few at a time.
+    final first = jsonDecode(await (await call('GET', '/v1/entries?limit=1', headers: mainH)).readAsString()) as List;
+    expect([for (final e in first) e['uid']], ['e1']);
+    final rest = jsonDecode(await (await call('GET', '/v1/entries?after=${first.last['seq']}&limit=1', headers: mainH)).readAsString()) as List;
+    expect([for (final e in rest) e['uid']], ['e2']);
     final after = list.last['seq'] as int;
     expect(jsonDecode(await (await call('GET', '/v1/entries?after=$after', headers: mainH)).readAsString()), isEmpty);
 

@@ -1,6 +1,6 @@
 # 10 — Cloud sync (release 2.0)
 
-Status: building. Step 1 done 2026-11-27: https://cloud.rieki.app/health live on the shared VPS (`tool/deploy_cloud.sh`; systemd service capped at 384 MB / 50% CPU, user www-data; own database `rieki_cloud`; no Docker on the shared VPS — Docker with the own server later). Server mailbox API live 2026-11-27 (0.3.0, see **API**). App side built the same day (see **In the app**): turn on, sync through the cloud, hand-over, restore — tested end to end against the real server code. **Waiting for the owner's Firebase setup** (below) for the login; until then the cloud card stays hidden. Owner's decisions (master plan
+Status: building. Step 1 done 2026-11-27: https://cloud.rieki.app/health live on the shared VPS (`tool/deploy_cloud.sh`; systemd service capped at 384 MB / 50% CPU, user www-data; own database `rieki_cloud`; no Docker on the shared VPS — Docker with the own server later). Server mailbox API live 2026-11-27 (0.4.0, see **API**). App side built the same day (see **In the app**): turn on, sync through the cloud, hand-over, restore — tested end to end against the real server code. **Waiting for the owner's Firebase setup** (below) for the login; until then the cloud card stays hidden. Owner's decisions (master plan
 §2, 2026-11-27): cloud is **optional, off by default**; owner login by
 **mobile OTP (or Google)** through **Firebase Authentication** (project
 `kazesend-1ebd9` shared for now, a Rieki project later); **the main device
@@ -77,9 +77,9 @@ SHA-256 of the secret). Ids are 6–64 of `A–Z a–z 0–9 _ -`.
 | `GET /v1/owner/book?business=` | owner | latest sealed book (restore on a new phone) |
 | `PUT/DELETE /v1/devices/<id>` {secret, name} | main | add / remove a joined device |
 | `PUT /v1/book?version=` (bytes ≤ 32 MB) | main | publish the sealed book; last 3 kept |
-| `GET /v1/book` (`If-None-Match: <version>` → 304) | device | take in the book |
+| `GET /v1/book` (`?after=<version>` or `If-None-Match` → 304) | device | take in the book, only if newer than mine |
 | `POST /v1/entries` {entries: [{uid, sealed}]} | device | send entries (same uid twice = one copy) |
-| `GET /v1/entries?after=<seq>` | main | new entries to take in |
+| `GET /v1/entries?after=<seq>&limit=<n>` | main | new entries to take in, in batches (≤ 2000) |
 | `POST /v1/acks` {taken: [{device, uid}], held: [{device, uid, note}]} | main | outcome per entry (note sealed) |
 | `GET /v1/decided`, `POST /v1/forget` {uids} | device | outcomes of my entries; drop them once the book is taken in (a held entry stays in the main's Needs attention, as on Wi-Fi) |
 | `POST /v1/main` {device} | main | hand-over: that joined device is the main from now on |
@@ -115,6 +115,28 @@ given (run through an SSH tunnel, throwaway `test-pg-…` businesses).
 - **Restore** (new phone): login → pick business → recovery code → the
   sealed copy is opened here, a safety copy of this device's book is kept,
   this device becomes the main on the cloud too.
+- **Accuracy under load** (owner 2026-11-27: "no skip anything, verify"):
+  - Every book copy the main gives out, Wi-Fi or cloud, carries a **stamp**
+    (main's clock in ms, always above the last), taken just before the copy
+    in the same queue as Wi-Fi requests and cloud take-ins — a higher stamp
+    is always a newer book. A helper remembers the stamp of the book it has
+    and asks the cloud only for a newer one (`GET /v1/book?after=`): an
+    older copy could lack its own bills and make it reuse a bill number.
+  - The main takes in, **publishes, then confirms**; a helper clears its
+    outbox only when every entry it sent is decided **and** a newer book is
+    there, through the same take-in-place check as Wi-Fi (anything saved
+    meanwhile stays and goes next time).
+  - Every step can be repeated: an entry is applied once per device + uid
+    (sync log), the server keeps one copy per device + uid, a lost reply
+    just means the step runs again.
+  - Book copies at most 5 s after the first change, even in a busy shop;
+    entries taken in batches (200 per request).
+  - Verified by `app/test/cloud_stress_test.dart`: 3 devices, Wi-Fi and
+    cloud mixed, ~1 in 6 cloud requests failing (half after the server did
+    the work), several syncs at the same moment; afterwards every bill once
+    on every device, no invoice number twice, stock = the real shelf
+    everywhere, ledgers add up, nothing left waiting. Checked that the test
+    fails when the "newer book only" rule is taken out.
 - Seal labels bind each piece to its place: `cloud:book:<version>`,
   `cloud:entry:<uid>`, `cloud:note:<device>:<uid>`.
 - Tests: `app/test/cloud_sync_test.dart` runs the real server code in-process
@@ -181,3 +203,11 @@ test of a backup. No Kubernetes.
    devices joined by QR use the cloud when not on the shop Wi-Fi.
 6. Privacy page / Play data safety / website / rule 8 updated with the
    release that turns any of this on for customers.
+
+## Tried on real devices (2026-11-27)
+Pixel 10 Pro (main, company "Test Cloud") + Linux PC (helper): turned on
+with mobile OTP, sealed copies arrive seconds after each bill (server sees
+random bytes only), the PC joined on Wi-Fi and received its key, bills went
+both ways with the phone on mobile data. Found and fixed on the way: two
+saves of the cloud settings at the same moment collided, so a joining device
+never received its key.

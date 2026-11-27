@@ -7,7 +7,7 @@ import 'package:shelf_router/shelf_router.dart';
 import 'api.dart';
 import 'schema.dart';
 
-const cloudVersion = '0.3.0';
+const cloudVersion = '0.4.0';
 
 /// Is the database there? Null in tests without a database.
 typedef DbCheck = Future<bool> Function();

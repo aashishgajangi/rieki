@@ -139,6 +139,10 @@ class CloudApi {
       final v = await store.bookVersion(me.$1);
       if (v == null) return _no(404, 'no copy yet');
       if (req.headers['if-none-match'] == '$v') return Response(304);
+      // Only a book newer than the one the device has (it may have taken a
+      // newer one over Wi-Fi): never send it back in time.
+      final after = int.tryParse(req.url.queryParameters['after'] ?? '');
+      if (after != null && v <= after) return Response(304);
       return Response.ok(await store.book(me.$1), headers: {'content-type': 'application/octet-stream', 'x-version': '$v'});
     });
     r.post('/v1/entries', (Request req) async {
@@ -157,8 +161,9 @@ class CloudApi {
       if (me == null) return _no(401, 'unknown device');
       if (!me.$2.main) return _no(403, 'only the main device takes in entries');
       final after = int.tryParse(req.url.queryParameters['after'] ?? '') ?? 0;
+      final limit = (int.tryParse(req.url.queryParameters['limit'] ?? '') ?? 500).clamp(1, 2000);
       return _json([
-        for (final e in await store.newEntries(me.$1, after: after))
+        for (final e in await store.newEntries(me.$1, after: after, limit: limit))
           {'seq': e.seq, 'from': e.fromDevice, 'uid': e.uid, 'sealed': base64.encode(e.sealed)},
       ]);
     });

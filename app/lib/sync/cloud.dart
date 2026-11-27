@@ -248,6 +248,8 @@ class CloudClient {
 
 /// One business's cloud mailbox, as seen from this device.
 class CloudLink {
+  /// Entries fetched per request when taking in.
+  static int batch = 200;
   final RiekiStore Function() store;
   final Future<File> Function() file;
   final CloudClient client;
@@ -255,6 +257,9 @@ class CloudLink {
 
   CloudState? state;
   bool get on => state != null;
+
+  /// The main's book stamp (SyncServer.nextStamp), shared with Wi-Fi sync.
+  int Function()? stamp;
 
   Future<CloudState?> load() async => state = await CloudState.load(await file());
   /// Saves one at a time: the wait loop and a Wi-Fi sync handing out a
@@ -378,10 +383,11 @@ class CloudLink {
     await client.send('DELETE', '/v1/devices/$deviceId', headers: _auth);
   }
 
-  /// Seals and uploads the main book.
+  /// Seals and uploads the main book. Run in the main's queue (with Wi-Fi
+  /// requests and [takeIn]): the stamp is taken just before the copy.
   Future<void> publish() async {
     final st = state!;
-    final v = max(DateTime.now().millisecondsSinceEpoch, st.book + 1);
+    final v = max(stamp?.call() ?? DateTime.now().millisecondsSinceEpoch, st.book + 1);
     final bytes = gzip.encode(await SyncServer.bookBytes(store()));
     await client.send('PUT', '/v1/book', query: {'version': '$v'}, headers: _auth, bytes: seal(st.key, bytes, 'cloud:book:$v'));
     st.book = v;
@@ -397,8 +403,16 @@ class CloudLink {
     final st = state!;
     final s = store();
     if (s.device?.role != DeviceRole.main || !s.pro.isPro) return 0;
-    final r = await client.send('GET', '/v1/entries', headers: _auth);
-    final list = [for (final e in r.json as List) (e as Map).cast<String, Object?>()];
+    // In batches (a device away all day may bring hundreds of entries).
+    final list = <Map<String, Object?>>[];
+    var after = 0;
+    while (true) {
+      final r = await client.send('GET', '/v1/entries', query: {'after': '$after', 'limit': '$batch'}, headers: _auth);
+      final got = [for (final e in r.json as List) (e as Map).cast<String, Object?>()];
+      list.addAll(got);
+      if (got.length < batch) break;
+      after = got.last['seq'] as int;
+    }
     if (list.isEmpty) return 0;
     final known = {for (final d in s.pairedDevices) d.deviceId};
     final byDevice = <String, List<(String, OutboxRow?)>>{};
@@ -463,6 +477,15 @@ class CloudLink {
 
   /// Takes credentials from the main's Wi-Fi reply (see [forDevice]).
   /// True when this device just joined the cloud (or left it).
+  /// Helper: a book taken over Wi-Fi with stamp [at] — cloud copies up to
+  /// it are older and are not taken.
+  Future<void> tookOverWifi(int? at) async {
+    final st = state;
+    if (st == null || at == null || at <= st.book) return;
+    st.book = at;
+    await save();
+  }
+
   Future<bool> adopt(Object? cloud) async {
     if (cloud == null) return false;
     if (cloud == false) {
@@ -511,12 +534,18 @@ class CloudLink {
     final done = {for (final d in decided) d['uid'] as String};
     if (outbox.any((o) => !done.contains(o.uid))) return CloudRound.waiting;
 
-    final r = await client.send('GET', '/v1/book', headers: {..._auth, if (outbox.isEmpty && st.book > 0) 'if-none-match': '${st.book}'});
+    // Only a book newer than this device's (it may have a newer one from
+    // Wi-Fi): an older one could lack bills made here and reuse their numbers.
+    final r = await client.send('GET', '/v1/book', query: {'after': '${st.book}'}, headers: _auth);
     if (r.status == 304 || r.status == 404) {
+      // Entries decided but no newer book: the main publishes before it
+      // confirms, so this should not happen — keep everything, try later.
+      if (outbox.isNotEmpty) return CloudRound.waiting;
       if (done.isNotEmpty) await client.send('POST', '/v1/forget', headers: _auth, json: {'uids': done.toList()});
       return CloudRound.same;
     }
     final v = int.parse(r.headers['x-version'] ?? '0');
+    if (v <= st.book) return CloudRound.same; // an older server: never go back
     final plain = gzip.decode(unseal(st.key, r.body, 'cloud:book:$v'));
     final f = File('${Directory.systemTemp.path}/rieki-cloud-${DateTime.now().microsecondsSinceEpoch}.sqlite');
     await f.writeAsBytes(plain, flush: true);

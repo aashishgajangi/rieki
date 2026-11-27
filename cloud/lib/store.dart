@@ -48,7 +48,7 @@ abstract class CloudStore {
 
   /// Stores new entries; an entry already here (same device + uid) is kept once.
   Future<void> addEntries(String businessId, String fromDevice, List<(String uid, Uint8List sealed)> entries);
-  Future<List<EntryRec>> newEntries(String businessId, {int after = 0});
+  Future<List<EntryRec>> newEntries(String businessId, {int after = 0, int limit = 500});
   Future<void> ack(String businessId, {required List<(String device, String uid)> taken, required List<(String device, String uid, Uint8List note)> held});
 
   /// What the main decided for [device]'s entries (taken / held).
@@ -133,8 +133,8 @@ class MemoryStore implements CloudStore {
   }
 
   @override
-  Future<List<EntryRec>> newEntries(String b, {int after = 0}) async =>
-      [for (final e in _entries[b] ?? <EntryRec>[]) if (e.status == 'new' && e.seq > after) e];
+  Future<List<EntryRec>> newEntries(String b, {int after = 0, int limit = 500}) async =>
+      [for (final e in _entries[b] ?? <EntryRec>[]) if (e.status == 'new' && e.seq > after) e].take(limit).toList();
   @override
   Future<void> ack(String b, {required List<(String, String)> taken, required List<(String, String, Uint8List)> held}) async {
     final list = _entries[b] ?? [];
@@ -296,10 +296,10 @@ class PgStore implements CloudStore {
       );
 
   @override
-  Future<List<EntryRec>> newEntries(String b, {int after = 0}) async => [
+  Future<List<EntryRec>> newEntries(String b, {int after = 0, int limit = 500}) async => [
         for (final r in await db.execute(
-          Sql.named("SELECT seq, from_device, uid, sealed, status, note FROM entries WHERE business_id = @b AND status = 'new' AND seq > @a ORDER BY seq"),
-          parameters: {'b': b, 'a': after},
+          Sql.named("SELECT seq, from_device, uid, sealed, status, note FROM entries WHERE business_id = @b AND status = 'new' AND seq > @a ORDER BY seq LIMIT @l"),
+          parameters: {'b': b, 'a': after, 'l': limit},
         ))
           _entry(r),
       ];

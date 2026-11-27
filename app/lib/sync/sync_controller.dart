@@ -94,6 +94,9 @@ class SyncController extends ChangeNotifier {
     }
     _stopAuto();
     if (cloudFile != null) await cloud.load();
+    cloud.stamp = server.nextStamp;
+    final st0 = cloud.state;
+    if (st0 != null && st0.book > server.lastStamp) server.lastStamp = st0.book;
     if (isHelper) {
       await server.stop();
       if (auto) {
@@ -238,7 +241,9 @@ class SyncController extends ChangeNotifier {
       st.dirty = true;
       unawaited(cloud.save());
     }
-    _publishTimer?.cancel();
+    // A busy shop changes the book every few seconds: the first change sets
+    // the time, later ones don't push it back (a copy at most [after] old).
+    if (_publishTimer?.isActive ?? false) return;
     _publishTimer = Timer(after, cloudPublish);
   }
 
@@ -248,7 +253,8 @@ class SyncController extends ChangeNotifier {
     if (_cloudBusy) return _publishSoon();
     _cloudBusy = true;
     try {
-      await cloud.publish();
+      // In turn with Wi-Fi requests and taking in (one stamp order).
+      await server.serial(cloud.publish);
       cloudError = null;
     } catch (e) {
       cloudError = '$e';
@@ -427,6 +433,8 @@ class SyncController extends ChangeNotifier {
         await swapBook(file, next);
         swapped = true;
       }
+      // The cloud must not hand this device an older copy than this one.
+      if (!handover) await cloud.tookOverWifi(reply.at);
       lastSync = DateTime.now();
       lastProblems = reply.problems;
       _mainVersion = reply.version;
