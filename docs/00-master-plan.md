@@ -48,7 +48,7 @@ OCR, same `BillWord` → `readBill` pipeline). Guided practice tour: tried and
 removed (2026-11-22) — guidance stays static (setup "How you will use Rieki"
 + Home checklist).
 
-**Cloud — waiting for the owner's 5 decisions** (asked 2026-11-26, see §2
+**Cloud — decided 2026-11-27** (§2): optional, OTP login, main keeps master, E2E before real data. (Was: waiting for the owner's 5 decisions, asked 2026-11-26, see §2
 "still open" and §4.7). Recommendations given: cloud **opt-in** (offline-only
 stays free and default; rule 8 + website/Play/privacy text change in the
 same release); login by mobile OTP + QR for devices; main device keeps master
@@ -91,7 +91,7 @@ Do **not** advertise accuracy until Phase 0 passes.
 | 2026-11-26 | **Cloud starts on the shared VPS** (147.93.154.254: 4 vCPU, 7.8 GB, load ~0.1; disk 80% used — clean up first, with owner OK per item) with limits: own Postgres database + user, own API service with a memory cap, only Rieki's folder/nginx file, backups off the server. **Move to its own VPS** (2 vCPU / 4 GB / 80 GB, India region, e.g. DigitalOcean Bangalore) before real customer books go to the cloud, at ~200 businesses, or when RAM/disk passes 85%. Replaces "separate VPS from day one" (2026-11-18). |
 | 2026-11-26 | Staff logins / roles / delivery person are **Pro only** (Free = owner alone). Charts and dashboard move after Team and Delivery (1.7). |
 | 2026-11-26 | **No industry list in the app.** Wide audience (any business that deals in goods, GST or Bill of Supply), like myBillBook; costing stays free (our edge). Setup asks how you work (buy & sell / make / both) + switches (stock, I sell food = FSSAI rules, expiry, serial/IMEI, warranty, credit, labels); items get one "What is this item?" type; words picked from a list (Recipe / Formula / BOM / Design). Industry names only on the website. Design: docs/04. |
-| still open | Rule 8 wording for cloud; who keeps master stock in cloud (recommended: main device); owner login (recommended: mobile OTP + QR for devices); test data only in cloud until encryption (recommended); e-way bill / IRN portal links (recommended: not now — prepare data, record numbers). |
+| 2026-11-27 | **Cloud decisions (owner):** cloud sync is **optional, off by default** (offline Wi-Fi sync stays free and the default; privacy page, Play data safety, website and rule 8 change in the same release); owner login by **mobile number + OTP** (needs an SMS provider with DLT registration), other devices join by QR; **the main device keeps the master stock, the cloud only relays** encrypted entries (same model as Wi-Fi); **real books only after end-to-end encryption** (test businesses first). E-way bill / IRN: record numbers now, portals later. Starts on the shared VPS with limits (2026-11-26), own VPS before real books. |
 
 ## 3. Who we sell to (in order, each with a gate)
 
