@@ -18,14 +18,14 @@ Backup taken before this plan: `~/Softwares/rieki-backups/2026-11-18_v1.1.4/`
 
 ## Status now (updated 2026-11-27 — keep this section current)
 
-**Live:** **1.5.0 (vc 10, schema v33)** — sent to Play production
-2026-11-27 (Google review; `tool/play_release.py`), Linux 1.5.0 on
-rieki.app/downloads, website (staff logins, units, price suggestions), GitHub
-pushed. Contains 1.3 (units with own price R1b, price suggestion R8a, hold
-bill, helper bill-discount sync fix), 1.4 (permanent uids, per-entry
-confirmation, made on — docs/08), 1.5 (staff logins, rights, ask-the-owner,
-Activity, made by — docs/09), English-only wording, phone "More" fix for
-cashiers. **Before:** 1.2.0 (vc 8, v29), 1.1.5 (vc 7, v28).
+**Live:** **2.0.0 (vc 11, schema v33)** on rieki.app/downloads (Linux) and the
+website (privacy/terms/home/support with Rieki Cloud) since 2026-11-27;
+GitHub pushed. **Play: 2.0.0 built and uploaded in a dry run, refused only
+because the Foreground service declaration is missing** — owner fills the
+App content forms (FGS: Connected device; Data safety and App access from
+branding/play/LISTING.md, with a Firebase test phone number), then
+`python3 -I tool/play_release.py --commit`. Play production still 1.5.0.
+Cloud server 0.5.0 (cloud.rieki.app) + admin (admin.rieki.app).
 Windows build works on the owner's PC (not published yet).
 
 **Devices:** Pixel 10 Pro = **main** (owner's phone, book "Nisargalahari
@@ -52,11 +52,8 @@ load verified by `app/test/cloud_stress_test.dart` (docs/10). Real books
 stay off the cloud while it is on the shared VPS.
 
 **Pending, in order:**
-1. **Release 2.0** (cloud + background serving + companies + device names):
-   privacy page, website and Play Data safety text for the cloud (drafts
-   from Claude); **owner: Play Console foreground-service declaration**
-   (Connected device) and Data safety form; version bump; Play + Linux +
-   website after the owner's "yes, push it".
+1. **Play 2.0**: owner fills FGS declaration + Data safety + App access
+   (LISTING.md), then `play_release.py --commit` (owner said "push it").
 2. Decide where real businesses' cloud runs: own small VPS (stage 1,
    docs/10) before any real or paying book goes on the cloud; optional
    admin status page (counts only).
