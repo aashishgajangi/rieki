@@ -67,10 +67,18 @@ def main():
         if mode == '--check':
             return
 
-        print('uploading bundle…')
-        st, b = p.upload_resumable(tok, p.UPLOAD + f'/edits/{eid}/bundles', AAB)
-        vc = str(ok(st, b, 'bundle upload')['versionCode'])
-        print(f'  bundle uploaded: version code {vc}')
+        # A bundle already in Play's library (uploaded earlier) is reused: the
+        # same version code can't be uploaded twice.
+        want = re.search(r'^version: [^+]+\+(\d+)', open(os.path.join(ROOT, 'app/pubspec.yaml')).read(), re.M).group(1)
+        have = [str(x['versionCode']) for x in ok(*p.call(tok, 'GET', E + '/bundles'), 'bundles').get('bundles', [])]
+        if want in have:
+            vc = want
+            print(f'bundle version code {vc} is already on Play: using it')
+        else:
+            print('uploading bundle…')
+            st, b = p.upload_resumable(tok, p.UPLOAD + f'/edits/{eid}/bundles', AAB)
+            vc = str(ok(st, b, 'bundle upload')['versionCode'])
+            print(f'  bundle uploaded: version code {vc}')
         release = {'name': VERSION, 'versionCodes': [vc], 'status': 'completed',
                    'releaseNotes': [{'language': lang, 'text': notes} for lang in langs]}
         ok(*p.call(tok, 'PUT', E + '/tracks/production', {'track': 'production', 'releases': [release]}), 'track')
