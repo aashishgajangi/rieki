@@ -264,7 +264,9 @@ Future<bool> allowOrAsk(BuildContext context, RiekiStore store, Right right, {re
   }
 }
 
-/// The person logged in, with Switch person / Lock. Nothing when the team is off.
+/// The person logged in, with Log out / switch person. Nothing when the
+/// team is off. [compact]: a round initial (side bar); otherwise a full row
+/// with a button (More menu, Home).
 class PersonButton extends StatelessWidget {
   final bool compact;
   const PersonButton({super.key, this.compact = false});
@@ -275,24 +277,36 @@ class PersonButton extends StatelessWidget {
     final s = store.currentStaff;
     if (!store.teamOn || s == null) return const SizedBox.shrink();
     final t = Theme.of(context);
-    return PopupMenuButton<String>(
-      tooltip: 'Switch person',
-      onSelected: (_) => store.logOut(),
-      itemBuilder: (_) => [
-        PopupMenuItem(enabled: false, child: Text('${s.name} · ${roleLabel[s.role]}')),
-        const PopupMenuItem(
-          value: 'out',
-          child: ListTile(leading: Icon(Icons.switch_account), title: Text('Switch person / lock')),
+    void out() {
+      final nav = Navigator.of(context);
+      if (nav.canPop()) nav.pop(); // close the More menu first
+      store.logOut();
+    }
+
+    if (compact) {
+      return Tooltip(
+        message: '${s.name} · tap to log out / switch person',
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: out,
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: CircleAvatar(radius: 16, child: Text(s.name.characters.first.toUpperCase())),
+          ),
         ),
-      ],
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: compact
-            ? CircleAvatar(radius: 16, child: Text(s.name.characters.first.toUpperCase()))
-            : Chip(
-                avatar: CircleAvatar(child: Text(s.name.characters.first.toUpperCase())),
-                label: Text(s.name, style: t.textTheme.labelLarge),
-              ),
+      );
+    }
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: CircleAvatar(child: Text(s.name.characters.first.toUpperCase())),
+        title: Text(s.name),
+        subtitle: Text(roleLabel[s.role]!),
+        trailing: TextButton.icon(
+          onPressed: out,
+          icon: const Icon(Icons.logout, size: 18),
+          label: Text('Log out', style: t.textTheme.labelLarge),
+        ),
       ),
     );
   }

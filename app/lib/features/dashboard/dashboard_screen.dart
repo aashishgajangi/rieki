@@ -7,6 +7,7 @@ import '../../export/accounts_export.dart';
 import '../../data/db.dart' show CountersCompanion, DeviceRole;
 import '../../shell.dart' show ShellNav;
 import '../../theme.dart';
+import '../team/team_screens.dart' show PersonButton;
 import '../../widgets/common.dart';
 import '../../widgets/help_texts.dart';
 import '../../data/backup_service.dart';
@@ -225,6 +226,8 @@ class DashboardScreen extends StatelessWidget {
             subtitle: allDone ? 'Here is your business today.' : 'Let\'s set up Rieki together — one step at a time.',
             help: store.uses(Module.making) ? Help.home : Help.homeShop,
           ),
+          // Who is logged in, with Log out (docs/09): one tap away on Home.
+          if (store.teamOn && store.currentStaff != null) ...[const SizedBox(height: 10), const PersonButton()],
           if (clockNote != null) ...[
             const SizedBox(height: 12),
             Banner2(clockNote),

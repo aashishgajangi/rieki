@@ -173,7 +173,9 @@ class _AppShellState extends State<AppShell> {
 
     if (!wide) {
       // Phones: first four in the bar, the rest under "More".
-      const barCount = 4;
+      // Fewer than four sections (a cashier: Home, Billing, Customers): "More"
+      // comes right after them, never in an empty section's place.
+      final barCount = dests.length < 4 ? dests.length : 4;
       final inBar = _index < barCount ? _index : barCount;
       return guard(
         Scaffold(

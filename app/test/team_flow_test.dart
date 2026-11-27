@@ -96,4 +96,43 @@ void main() {
     store.dispose();
     await tester.pump(Duration.zero);
   });
+
+  testWidgets('phone, cashier with 3 sections: More opens; Log out works (owner found 2026-11-27)', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    final db = AppDatabase(NativeDatabase.memory());
+    db.saveBusiness(BusinessesCompanion.insert(name: 'Om Mobiles', type: BusinessType.reseller, gstScheme: GstScheme.regular, stateCode: '27', packId: 'shop'));
+    db.into(db.proLicence).insert(ProLicenceCompanion.insert(id: const Value(1), source: 'licence', proUntil: DateTime(2099), devices: 3));
+    final store = RiekiStore(db);
+    Future<void> flush([int n = 8]) async {
+      for (var i = 0; i < n; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    await flush();
+    store.team.add(name: 'Aashish', role: Role.owner, pin: '7305').then((_) => store.team.add(name: 'Ravi', role: Role.cashier, pin: '4821'));
+    await flush(12);
+    store.logIn(store.staff.firstWhere((s) => s.name == 'Ravi'));
+    await tester.pumpWidget(RiekiApp(store: store));
+    await flush();
+    final bar = find.byType(NavigationBar);
+    // Home, Billing, Customers and More — More right after them.
+    expect(find.descendant(of: bar, matching: find.text('More')), findsOneWidget);
+    // Home shows who is in, with Log out.
+    expect(find.text('Cashier'), findsOneWidget);
+    await tester.tap(find.descendant(of: bar, matching: find.text('More')));
+    await tester.pumpAndSettle();
+    expect(find.text('Log out'), findsNWidgets(2)); // in the More menu (and Home behind it)
+    await tester.tap(find.text('Log out').last);
+    await tester.pumpAndSettle();
+    expect(store.currentStaff, isNull);
+    expect(find.text('Who is using Rieki?'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    store.dispose();
+    await tester.pump(Duration.zero);
+  });
 }
