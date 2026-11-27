@@ -5,15 +5,16 @@ import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
 import 'api.dart';
+import 'stats.dart';
 import 'schema.dart';
 
-const cloudVersion = '0.4.0';
+const cloudVersion = '0.5.0';
 
 /// Is the database there? Null in tests without a database.
 typedef DbCheck = Future<bool> Function();
 
 /// The cloud's HTTP routes (docs/10-cloud.md): health and the mailbox API.
-Handler buildHandler({DbCheck? dbCheck, CloudApi? api}) {
+Handler buildHandler({DbCheck? dbCheck, CloudApi? api, ServerStats? stats}) {
   final r = Router();
   api?.mount(r);
   r.get('/health', (Request req) async {
@@ -27,7 +28,10 @@ Handler buildHandler({DbCheck? dbCheck, CloudApi? api}) {
         headers: {'content-type': 'application/json', 'cache-control': 'no-store'},
       );
     });
-  return const Pipeline().addMiddleware(_noCache()).addHandler(r.call);
+  var p = const Pipeline().addMiddleware(_noCache());
+  if (stats != null) p = p.addMiddleware(stats.middleware);
+  if (api != null) p = p.addMiddleware(api.paused);
+  return p.addHandler(r.call);
 }
 
 Middleware _noCache() => (inner) => (req) async {

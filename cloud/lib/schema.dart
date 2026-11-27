@@ -43,4 +43,14 @@ const schemaSteps = <String>[
     UNIQUE (business_id, from_device, uid)
   );
   ''',
+  // 3 — admin (cloud/lib/admin.dart): pause a business; what the admin did.
+  '''
+  ALTER TABLE businesses ADD COLUMN suspended boolean NOT NULL DEFAULT false;
+  CREATE TABLE admin_log (
+    id bigserial PRIMARY KEY,
+    at timestamptz NOT NULL DEFAULT now(),
+    action text NOT NULL,
+    business_id text NOT NULL DEFAULT ''
+  );
+  ''',
 ];

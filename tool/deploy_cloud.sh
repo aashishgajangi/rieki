@@ -35,6 +35,12 @@ if [ ! -f /etc/ssl/rieki/cloud.pem ]; then
   chmod 600 /etc/ssl/rieki/cloud.key
   echo "  certificate made"
 fi
+if [ ! -f /etc/ssl/rieki/admin.pem ]; then
+  openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/C=IN/O=Gajangi Technologies/CN=admin.rieki.app" \
+    -addext "subjectAltName=DNS:admin.rieki.app" -keyout /etc/ssl/rieki/admin.key -out /etc/ssl/rieki/admin.pem 2>/dev/null
+  chmod 600 /etc/ssl/rieki/admin.key
+  echo "  admin certificate made"
+fi
 mv bin/rieki-cloud.new bin/rieki-cloud && chmod 755 bin/rieki-cloud
 cd /etc/nginx/sites-available
 [ -f cloud.rieki.app ] && cp cloud.rieki.app cloud.rieki.app.bak

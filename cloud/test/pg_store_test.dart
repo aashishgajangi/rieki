@@ -79,5 +79,29 @@ void main() {
     expect((await store.checkDevice(b, 'help-dev', 'help-secret-0123456789'))!.main, isTrue);
     await store.removeDevice(b, 'help-dev');
     expect(await store.checkDevice(b, 'help-dev', 'help-secret-0123456789'), isNull);
+
+    // Admin: counts, list, pause, log, delete.
+    final o = await store.overview();
+    expect(o.businesses, greaterThanOrEqualTo(1));
+    expect(o.storedBytes, greaterThan(0));
+    expect(o.databaseBytes, greaterThan(0));
+    final row = (await store.adminBusinesses(search: b)).single;
+    expect(row.devices, 1);
+    expect(row.bookSize, 2);
+    expect(row.lastSeen, isNotNull);
+    expect((await store.adminDevices(b)).single.id, 'main-dev');
+    expect((await store.adminBooks(b)).length, 3);
+    expect(await store.adminWaiting(b), isEmpty);
+    await store.setSuspended(b, true);
+    expect((await store.checkDevice(b, 'main-dev', 'main-secret-0123456789'))!.suspended, isTrue);
+    expect(await store.suspended(b), isTrue);
+    await store.setSuspended(b, false);
+    expect((await store.checkDevice(b, 'main-dev', 'main-secret-0123456789'))!.suspended, isFalse);
+    await store.adminLog('test', b);
+    expect((await store.adminLogRecent(limit: 1)).single.$2, 'test');
+    await db.execute(Sql.named('DELETE FROM admin_log WHERE business_id = @b'), parameters: {'b': b});
+    await store.deleteBusiness(b);
+    expect(await store.ownerOf(b), isNull);
+    expect(Directory('${data.path}/$b').existsSync(), isFalse);
   });
 }

@@ -39,8 +39,18 @@ class CloudApi {
     final b = r.headers['x-business'] ?? '', d = r.headers['x-device'] ?? '', s = r.headers['x-secret'] ?? '';
     if (!_id.hasMatch(b) || !_id.hasMatch(d) || s.length < 16) return null;
     final dev = await store.checkDevice(b, d, s);
+    if (dev != null && dev.suspended) throw _Paused();
     return dev == null ? null : (b, dev);
   }
+
+  /// A paused business (admin): its devices are told so, plainly.
+  Middleware get paused => (inner) => (req) async {
+    try {
+      return await inner(req);
+    } on _Paused {
+      return _no(403, 'paused');
+    }
+  };
 
   static Future<Uint8List?> _bytes(Request r, int max) async {
     final out = BytesBuilder(copy: false);
@@ -71,6 +81,7 @@ class CloudApi {
       if (!_id.hasMatch(b) || !_id.hasMatch(d) || s.length < 16) return _no(400, 'bad request');
       final owner = await store.ownerOf(b);
       if (owner != null && owner != uid) return _no(403, 'this business belongs to another login');
+      if (owner != null && await store.suspended(b)) return _no(403, 'paused');
       await store.createBusiness(b, uid);
       await store.putDevice(b, d, s, j?['name'] as String? ?? '', main: true);
       return _json({'ok': true});
@@ -89,6 +100,7 @@ class CloudApi {
       if (uid == null) return _no(401, 'sign in again');
       final b = req.url.queryParameters['business'] ?? '';
       if (await store.ownerOf(b) != uid) return _no(403, 'not your business');
+      if (await store.suspended(b)) return _no(403, 'paused');
       final book = await store.book(b);
       if (book == null) return _no(404, 'no copy yet');
       return Response.ok(book, headers: {'content-type': 'application/octet-stream', 'x-version': '${await store.bookVersion(b)}'});
@@ -216,3 +228,5 @@ class CloudApi {
     });
   }
 }
+
+class _Paused implements Exception {}

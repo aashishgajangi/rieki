@@ -1,6 +1,6 @@
 # 10 — Cloud sync (release 2.0)
 
-Status: building. Step 1 done 2026-11-27: https://cloud.rieki.app/health live on the shared VPS (`tool/deploy_cloud.sh`; systemd service capped at 384 MB / 50% CPU, user www-data; own database `rieki_cloud`; no Docker on the shared VPS — Docker with the own server later). Server mailbox API live 2026-11-27 (0.4.0, see **API**). App side built the same day (see **In the app**): turn on, sync through the cloud, hand-over, restore — tested end to end against the real server code. **Waiting for the owner's Firebase setup** (below) for the login; until then the cloud card stays hidden. Owner's decisions (master plan
+Status: building. Step 1 done 2026-11-27: https://cloud.rieki.app/health live on the shared VPS (`tool/deploy_cloud.sh`; systemd service capped at 384 MB / 50% CPU, user www-data; own database `rieki_cloud`; no Docker on the shared VPS — Docker with the own server later). Server mailbox API live 2026-11-27 (0.5.0, see **API**; **Admin** below). App side built the same day (see **In the app**): turn on, sync through the cloud, hand-over, restore — tested end to end against the real server code. **Waiting for the owner's Firebase setup** (below) for the login; until then the cloud card stays hidden. Owner's decisions (master plan
 §2, 2026-11-27): cloud is **optional, off by default**; owner login by
 **mobile OTP (or Google)** through **Firebase Authentication** (project
 `kazesend-1ebd9` shared for now, a Rieki project later); **the main device
@@ -164,6 +164,34 @@ Release build checked: no new network or tracking permission (Firebase
 brings `READ_GSERVICES`, a Google Play services setting read; not shown to
 users). Still to do in the same release: privacy page / Play data safety /
 website text (step 6).
+
+## Admin (admin.rieki.app, server 0.5.0, `cloud/lib/admin.dart`)
+For the owner running Rieki Cloud (owner chose 2026-11-27: own login, no
+Cloudflare Access / card). Its own port (127.0.0.1:47401), only through
+admin.rieki.app; off until a login is set with `tool/cloud_admin_setup.sh`
+(run by the owner in a terminal: password ≥ 12 characters + Google /
+Microsoft Authenticator; stored as a PBKDF2 hash + TOTP secret in the
+service's env file on the server; rerun to reset or after losing the phone).
+- **Login**: password + 6-digit code (RFC 6238, ±30 s, each code once);
+  5 wrong tries lock that address 15 min, 30 in an hour lock everyone;
+  12-hour session cookie (HttpOnly, Secure, SameSite=Strict); every form
+  carries the session's form token; pages have no scripts, strict CSP,
+  no framing, noindex.
+- **Overview**: server up/version/uptime/memory/disk, businesses (active
+  today / week, new), devices (seen last hour), storage, entries waiting,
+  errors in 24 h and answer times, "needs attention" (main silent > 24 h,
+  entries waiting > 1 h, paused), last errors (path + type only), admin
+  actions log.
+- **Businesses**: search by business id or the owner's login id (Firebase
+  uid → phone/email in the Firebase console); per business: devices with
+  last seen, locked copies, waiting entries per device.
+- **Actions** (logged in `admin_log`): remove a device (locked out at once),
+  pause / resume (its devices get "paused" — Wi-Fi sync keeps working),
+  delete the business from the cloud (type its id to confirm).
+- Never shown (the server cannot know): business names, bills, items,
+  amounts. Email alerts: later (needs a mail sender).
+- Tests: `cloud/test/admin_test.dart` (RFC test codes, lockout, forged
+  forms, pause/resume, delete, escaping); admin SQL in `pg_store_test.dart`.
 
 ## Shared VPS (stage 0) — what is added, nothing else touched
 | What | Where |

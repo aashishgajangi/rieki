@@ -14,5 +14,6 @@ dependencies:
   crypto: ^3.0.6
 
 dev_dependencies:
+  barcode: ^2.2.9 # tool/admin_setup.dart (the authenticator QR)
   test: ^1.25.0
   lints: ^5.0.0

@@ -102,11 +102,17 @@ check + reload, checks every page). The VPS (root@147.93.154.254) runs the
 owner's other sites, apps and databases: touch ONLY /var/www/rieki,
 /etc/nginx/sites-available/rieki.app and /etc/ssl/rieki — and for the cloud
 (owner OK 2026-11-27, docs/10-cloud.md): /var/www/rieki-cloud,
-/etc/nginx/sites-available/cloud.rieki.app (+ its enabled link), the
+/etc/nginx/sites-available/cloud.rieki.app (+ its enabled link; it also
+serves admin.rieki.app, the cloud admin), the
 database + user `rieki_cloud` in PostgreSQL. Never read or change the other
 sites' files or databases. TLS: Cloudflare in
 front, self-signed origin cert (Cloudflare mode "Full"). No JS on the site
 (CSP blocks scripts) — keep it that way (privacy promise).
+
+## Cloud admin
+https://admin.rieki.app — password + authenticator code; set or reset with
+`tool/cloud_admin_setup.sh` (the owner runs it in a terminal). Shows counts
+and routing only (docs/10 "Admin").
 
 ## Play release (API)
 `python3 -I tool/play_release.py --check | --validate | --commit` — bundle,

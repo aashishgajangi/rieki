@@ -242,6 +242,7 @@ class CloudClient {
     401 when why == 'unknown device' => 'The cloud does not know this device any more. Sync once on the shop Wi-Fi.',
     401 => 'Please sign in again.',
     413 => 'This book is too big for the cloud copy.',
+    403 when why == 'paused' => 'The Rieki cloud is paused for this business. Wi-Fi sync keeps working. Contact Rieki support.',
     _ => 'The Rieki cloud said: $why',
   };
 }
