@@ -6,6 +6,7 @@ import '../../data/db.dart';
 import '../../widgets/food_mark.dart';
 import '../../widgets/how_it_works.dart';
 import '../../data/sample_data.dart';
+import '../../main.dart' show AppHost;
 import '../settings/devices_screen.dart' show joinBusiness;
 import '../../data/store.dart';
 
@@ -138,6 +139,16 @@ class _SetupWizardState extends State<SetupWizard> {
                     'A few quick questions so Rieki shows only what you use. You can change these later.',
                     style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
                   ),
+                  // A new company (docs/11): back to the one that was open.
+                  if (step == 0 && (AppHost.of(context)?.canLeaveSetup ?? false))
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => AppHost.of(context)?.leaveSetup(),
+                        icon: const Icon(Icons.arrow_back, size: 18),
+                        label: const Text('Back to my other company'),
+                      ),
+                    ),
                   if (step == 0)
                     Align(
                       alignment: Alignment.centerLeft,

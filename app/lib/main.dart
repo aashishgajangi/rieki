@@ -1,7 +1,9 @@
+import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'data/companies.dart';
 import 'sync/keep_alive.dart';
 import 'features/team/team_screens.dart' show TeamGate;
 import 'import/ocr.dart';
@@ -17,10 +19,22 @@ import 'features/setup/setup_wizard.dart';
 import 'shell.dart';
 import 'theme.dart';
 
-void main() {
+/// The companies on this device (docs/11-companies.md); [main] loads them.
+Companies companies = Companies.defaults(Directory.systemTemp);
+
+void useCompany(Company c) {
+  AppDatabase.bookFileName = c.file;
+  AppDatabase.backupFolderName = c.backupFolder;
+}
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   setUpOcr();
   SyncKeepAlive.loadModel(); // the phone's model, for its default device name
+  final dir = await getApplicationSupportDirectory();
+  await dir.create(recursive: true);
+  companies = await Companies.load(dir);
+  useCompany(companies.current);
   runApp(const AppHost());
 }
 
@@ -35,7 +49,54 @@ class AppHost extends StatefulWidget {
 }
 
 class AppHostState extends State<AppHost> {
-  RiekiStore store = RiekiStore(AppDatabase());
+  late RiekiStore store = _open();
+
+  /// The company that was open before "Add a company", to go back to.
+  String? _before;
+
+  RiekiStore _open() {
+    final s = RiekiStore(AppDatabase());
+    // The list shows each company by its business name.
+    s.addListener(() {
+      final n = s.business?.name;
+      if (n != null && n.isNotEmpty && identical(s, store)) companies.rename(companies.currentId, n);
+    });
+    return s;
+  }
+
+  /// Closes the open company's book and opens [id]'s (docs/11-companies.md).
+  Future<void> switchCompany(String id) async {
+    if (id == companies.currentId) return;
+    // Devices of the company open now must not reach the other one.
+    await sync.server.stop();
+    final old = store;
+    old.dispose();
+    await old.db.close();
+    await companies.select(id);
+    useCompany(companies.current);
+    setState(() => store = _open());
+    await sync.attach();
+  }
+
+  /// A new, empty company: setup asks for its details.
+  Future<void> addCompany() async {
+    _before = companies.currentId;
+    final c = await companies.add();
+    await switchCompany(c.id);
+  }
+
+  /// Setup of a new company left before it was finished: back to the one
+  /// that was open, and the empty company is forgotten.
+  bool get canLeaveSetup => _before != null || companies.list.length > 1;
+  Future<void> leaveSetup() async {
+    final empty = companies.currentId;
+    final back = _before ?? companies.list.firstWhere((c) => c.id != empty).id;
+    _before = null;
+    if (store.business != null) return;
+    await switchCompany(back);
+    final dir = await getApplicationSupportDirectory();
+    await companies.forgetEmpty(empty, dir);
+  }
 
   /// Wi-Fi sync between this business's devices.
   late final SyncController sync = SyncController(store: () => store, swapBook: takeBook);
@@ -75,7 +136,7 @@ class AppHostState extends State<AppHost> {
       await SyncService.stampDevice(file, me, forHelper: false);
     }
     await BackupService.replaceDatabaseFile(file);
-    setState(() => store = RiekiStore(AppDatabase()));
+    setState(() => store = _open());
     await sync.attach();
   }
 
@@ -88,7 +149,7 @@ class AppHostState extends State<AppHost> {
     await old.db.close();
     await BackupService.replaceDatabaseFile(book);
     await book.delete();
-    if (mounted) setState(() => store = RiekiStore(AppDatabase()));
+    if (mounted) setState(() => store = _open());
   }
 
   @override

@@ -33,7 +33,7 @@ class BackupService {
   static const keepAuto = 7;
 
   static Future<Directory> backupDir() async {
-    final d = Directory('${(await getApplicationSupportDirectory()).path}/backups');
+    final d = Directory('${(await getApplicationSupportDirectory()).path}/${AppDatabase.backupFolderName}');
     await d.create(recursive: true);
     return d;
   }

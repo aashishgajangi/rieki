@@ -876,10 +876,19 @@ class AppDatabase extends _$AppDatabase {
   /// %APPDATA%\Gajangi Technologies\Rieki on Windows). Builds before the app
   /// ID became com.gajangi.rieki used another folder, and early builds stored
   /// the file in Documents; the data is moved here once.
+  /// The open company's book file (docs/11-companies.md); the first company
+  /// keeps the old name, so older installs and their backups are unchanged.
+  static String bookFileName = 'rieki.sqlite';
+
+  /// The open company's backup folder (in the data folder).
+  static String backupFolderName = 'backups';
+
   static Future<String> databaseFilePath() async {
     final dir = await getApplicationSupportDirectory();
     await dir.create(recursive: true);
-    final target = File('${dir.path}/rieki.sqlite');
+    final target = File('${dir.path}/$bookFileName');
+    // Old locations hold only the first company's book.
+    if (bookFileName != 'rieki.sqlite') return target.path;
     if (!target.existsSync()) {
       for (final old in oldDataFolders(dir)) {
         if (moveOldDataFolder(old, dir)) break;

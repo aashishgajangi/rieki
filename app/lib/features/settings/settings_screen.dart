@@ -1,3 +1,4 @@
+import 'companies_screen.dart';
 import '../team/team_screens.dart' show TeamScreen;
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
@@ -392,6 +393,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FeaturesScreen())),
+              ),
+              section('Companies'),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.business_outlined),
+                title: const Text('Companies on this device'),
+                subtitle: const Text('Each company has its own book; switch or add one'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CompaniesScreen())),
               ),
               section('Team'),
               ListTile(
