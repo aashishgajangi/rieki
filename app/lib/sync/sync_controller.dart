@@ -8,6 +8,7 @@ import '../data/backup_service.dart';
 import '../data/db.dart';
 import '../data/store.dart';
 import '../data/sync_service.dart' show SyncChanged;
+import 'cloud.dart';
 import 'keep_alive.dart';
 import 'link.dart';
 
@@ -24,9 +25,31 @@ class SyncController extends ChangeNotifier {
   final BookSwap swapBook;
   /// Off in tests: no timer, no sync on its own.
   final bool auto;
-  SyncController({required this.store, required this.swapBook, this.auto = true});
 
-  late final SyncServer server = SyncServer(store: store, onBecameHelper: (_) => _becameHelper());
+  /// Where this company's cloud settings are kept (null: no cloud, as in
+  /// most tests). See docs/10-cloud.md.
+  final Future<File> Function()? cloudFile;
+  SyncController({required this.store, required this.swapBook, this.auto = true, this.cloudFile, CloudClient? cloudClient})
+    : cloud = CloudLink(store: store, file: cloudFile ?? (() async => File('')), client: cloudClient);
+
+  late final SyncServer server = SyncServer(store: store, onBecameHelper: (_) => _becameHelper())
+    ..cloudFor = (id, has) => cloudFile == null ? Future.value(null) : cloud.forDevice(id, has);
+
+  /// The cloud path (docs/10-cloud.md); [CloudLink.on] once turned on.
+  final CloudLink cloud;
+  StreamSubscription<Object?>? _bookSub;
+  Timer? _publishTimer;
+  bool _cloudBusy = false;
+
+  /// The cloud's last problem (null: fine).
+  String? cloudError;
+
+  /// Helper: entries are in the cloud, waiting for the main device.
+  bool cloudWaiting = false;
+
+  /// Helper: when the last sync went through the cloud (the main was not on
+  /// this Wi-Fi). For a while after, syncs go straight to the cloud.
+  DateTime? viaCloudAt;
   Timer? _timer;
   Timer? _soon;
   StreamSubscription<Object?>? _outboxSub;
@@ -61,6 +84,7 @@ class SyncController extends ChangeNotifier {
       if (!identical(s, store())) return; // swapped again meanwhile
     }
     _stopAuto();
+    if (cloudFile != null) await cloud.load();
     if (isHelper) {
       await server.stop();
       if (auto) {
@@ -82,6 +106,16 @@ class SyncController extends ChangeNotifier {
             .write(PairedDevicesCompanion(name: Value(m)));
       }
     }
+    if (auto && cloud.on) {
+      if (!isHelper) {
+        // The book goes to the cloud a moment after each change.
+        _bookSub = s.db.tableUpdates(TableUpdateQuery.any()).listen((u) {
+          if (u.any((t) => !const {'paired_devices', 'this_device'}.contains(t.table))) _publishSoon();
+        });
+        if (cloud.state!.dirty || cloud.state!.book == 0) _publishSoon(const Duration(seconds: 1));
+      }
+      unawaited(_cloudWatch(_watchGen));
+    }
     // The main phone keeps answering with the screen off (docs/07).
     if (auto) {
       await SyncKeepAlive.set(
@@ -98,6 +132,9 @@ class SyncController extends ChangeNotifier {
     _soon?.cancel();
     _outboxSub?.cancel();
     _outboxSub = null;
+    _bookSub?.cancel();
+    _bookSub = null;
+    _publishTimer?.cancel();
     _watchGen++; // ends a running _watch
   }
 
@@ -134,6 +171,122 @@ class SyncController extends ChangeNotifier {
     }
   }
 
+  /// Keeps one `/v1/wait` call open to the cloud. Main: takes in what
+  /// helpers left there. Helper: syncs (through the cloud when the main is
+  /// not on this Wi-Fi). Stops when [gen] is no longer current.
+  Future<void> _cloudWatch(int gen) async {
+    if (_cloudGen == gen) return; // already waiting
+    _cloudGen = gen;
+    try {
+      await _cloudWait(gen);
+    } finally {
+      if (_cloudGen == gen) _cloudGen = -1;
+    }
+  }
+
+  int _cloudGen = -1;
+
+  Future<void> _cloudWait(int gen) async {
+    var first = true;
+    while (gen == _watchGen && cloud.on) {
+      try {
+        final changed = await cloud.wait();
+        if (gen != _watchGen) return;
+        if (changed || first) {
+          first = false;
+          if (isHelper) {
+            if (!busy) await syncNow(quiet: true);
+          } else {
+            await cloudTakeIn();
+          }
+        }
+        if (cloudError != null) {
+          cloudError = null;
+          notifyListeners();
+        }
+      } catch (e) {
+        if (gen != _watchGen) return;
+        cloudError = '$e';
+        notifyListeners();
+        await Future<void>.delayed(const Duration(seconds: 20));
+      }
+    }
+  }
+
+  /// Main: takes in the entries helpers left in the cloud.
+  Future<int> cloudTakeIn() async {
+    if (!cloud.on || isHelper) return 0;
+    final n = await server.serial(cloud.takeIn);
+    lastSync = DateTime.now();
+    notifyListeners();
+    return n;
+  }
+
+  void _publishSoon([Duration after = const Duration(seconds: 5)]) {
+    final st = cloud.state;
+    if (st == null) return;
+    if (!st.dirty) {
+      st.dirty = true;
+      unawaited(cloud.save());
+    }
+    _publishTimer?.cancel();
+    _publishTimer = Timer(after, cloudPublish);
+  }
+
+  /// Main: sends a sealed copy of the book to the cloud now.
+  Future<void> cloudPublish() async {
+    if (!cloud.on || isHelper) return;
+    if (_cloudBusy) return _publishSoon();
+    _cloudBusy = true;
+    try {
+      await cloud.publish();
+      cloudError = null;
+    } catch (e) {
+      cloudError = '$e';
+      _publishTimer = Timer(const Duration(minutes: 1), cloudPublish);
+    } finally {
+      _cloudBusy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Main: turns the cloud on with the owner's login. Returns the recovery
+  /// code, to show once.
+  Future<String> turnOnCloud(String idToken) async {
+    final s = store();
+    final code = await cloud.turnOn(idToken, name: s.pairedDevices.where((d) => d.deviceId == s.device?.deviceId).firstOrNull?.name ?? s.device?.name ?? '');
+    await cloud.publish();
+    await attach(syncFirst: false);
+    return code;
+  }
+
+  /// This device stops using the cloud (helpers are told at their next
+  /// Wi-Fi sync).
+  Future<void> turnOffCloud() async {
+    await cloud.forget();
+    await attach(syncFirst: false);
+  }
+
+  /// New phone: opens the cloud copy of [business] with the recovery code
+  /// and makes this device its main.
+  Future<void> restoreFromCloud(String idToken, String business, String code, {bool safetyCopy = true}) async {
+    final s = store();
+    final f = await cloud.restore(idToken, business, code);
+    // Opened with the code: keep this device's own book before replacing it.
+    if (safetyCopy) await BackupService(s.db).safetyCopy();
+    final pairing = _pairingIdIn(f);
+    await swapBook(f, s.device!.copyWith(role: DeviceRole.main, mainAddress: '', seriesCode: '', pairingId: Value(pairing)));
+    await attach(syncFirst: false);
+  }
+
+  static String? _pairingIdIn(File book) {
+    try {
+      return CloudLink.readOne(book, 'SELECT pairing_id FROM this_device WHERE id = 1') as String?;
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   void dispose() {
     _stopAuto();
@@ -166,6 +319,12 @@ class SyncController extends ChangeNotifier {
     if (handover) s.sync.paused = true;
     var swapped = false;
     try {
+      // Away from the shop Wi-Fi a moment ago: straight to the cloud (the
+      // 2-minute sync tries Wi-Fi again).
+      if (!handover && cloud.on && viaCloudAt != null && DateTime.now().difference(viaCloudAt!) < const Duration(seconds: 90)) {
+        swapped = await _cloudRound();
+        return;
+      }
       final key = await _myKey(s);
       if (key == null) throw SyncLinkError('This device is not paired. Pair it again from the main device.');
       final outbox = await s.sync.prepare();
@@ -179,18 +338,30 @@ class SyncController extends ChangeNotifier {
             outbox: outbox,
             handover: handover,
             have: handover ? null : _mainVersion,
+            cloud: cloud.state?.business,
           );
       SyncReply reply;
       try {
-        reply = await send();
-      } on NotMain catch (e) {
-        address = e.address.isNotEmpty ? e.address : (await SyncClient.discover(me.pairingId ?? '') ?? address);
-        reply = await send();
+        try {
+          reply = await send();
+        } on NotMain catch (e) {
+          address = e.address.isNotEmpty ? e.address : (await SyncClient.discover(me.pairingId ?? '') ?? address);
+          reply = await send();
+        } on SyncLinkError {
+          final found = me.pairingId == null ? null : await SyncClient.discover(me.pairingId!);
+          if (found == null || found == address) rethrow;
+          address = found;
+          reply = await send();
+        }
       } on SyncLinkError {
-        final found = me.pairingId == null ? null : await SyncClient.discover(me.pairingId!);
-        if (found == null || found == address) rethrow;
-        address = found;
-        reply = await send();
+        // The main is not on this Wi-Fi: through the cloud, if it is on.
+        if (handover || !cloud.on) rethrow;
+        swapped = await _cloudRound();
+        return;
+      }
+      viaCloudAt = null;
+      if (cloudFile != null && await cloud.adopt(reply.cloud) && auto) {
+        unawaited(_cloudWatch(_watchGen));
       }
       // Entries saved here during the exchange would be lost with the old
       // book: keep this book and sync again in a moment (nothing lost; the
@@ -266,6 +437,15 @@ class SyncController extends ChangeNotifier {
     }
   }
 
+  /// Helper: one sync through the cloud. True when the book file was swapped.
+  Future<bool> _cloudRound() async {
+    final r = await cloud.helperRound(swapBook);
+    viaCloudAt = DateTime.now();
+    cloudWaiting = r == CloudRound.waiting;
+    if (r != CloudRound.waiting) lastSync = DateTime.now();
+    return r == CloudRound.swapped;
+  }
+
   /// Joins the business whose main device shows [offer]. This device's own
   /// book is replaced by the main book (a safety copy is kept first).
   Future<void> join(PairingOffer offer, {required String name, bool safetyCopy = true}) async {
@@ -303,6 +483,11 @@ class SyncController extends ChangeNotifier {
   Future<void> unpair(String deviceId) async {
     final s = store();
     await (s.db.delete(s.db.pairedDevices)..where((d) => d.deviceId.equals(deviceId))).go();
+    try {
+      await cloud.removeDevice(deviceId);
+    } catch (e) {
+      cloudError = '$e';
+    }
     notifyListeners();
   }
 
@@ -319,12 +504,21 @@ class SyncController extends ChangeNotifier {
     await s.db.delete(s.db.outbox).go();
     // On its own now: forget the other devices (they were the old main's).
     await (s.db.delete(s.db.pairedDevices)..where((d) => d.deviceId.isNotValue(s.device!.deviceId))).go();
+    if (cloud.on) await cloud.forget();
     lastError = null;
     notifyListeners();
   }
 
   /// Another device took over as main: record from now on, and catch up.
   Future<void> _becameHelper() async {
+    final to = server.handedTo;
+    if (to != null && cloud.on) {
+      try {
+        await cloud.handOver(to);
+      } catch (e) {
+        cloudError = '$e';
+      }
+    }
     await server.stop();
     await store().db.syncTriggers(helper: true);
     await attach();

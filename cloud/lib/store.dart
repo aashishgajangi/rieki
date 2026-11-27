@@ -37,6 +37,8 @@ abstract class CloudStore {
 
   Future<void> putDevice(String businessId, String deviceId, String secret, String name, {required bool main});
   Future<void> removeDevice(String businessId, String deviceId);
+  /// The main device moved (hand-over): only [deviceId] may publish now.
+  Future<void> setMain(String businessId, String deviceId);
   Future<DeviceRec?> checkDevice(String businessId, String deviceId, String secret);
   Future<List<DeviceRec>> devices(String businessId);
 
@@ -81,13 +83,23 @@ class MemoryStore implements CloudStore {
   Future<void> createBusiness(String businessId, String ownerUid) async => _owner.putIfAbsent(businessId, () => ownerUid);
   @override
   Future<void> putDevice(String b, String d, String secret, String name, {required bool main}) async {
-    (_devices[b] ??= {})[d] = (hashSecret(secret), name, main);
+    final m = _devices[b] ??= {};
+    if (main) m.updateAll((k, v) => (v.$1, v.$2, false));
+    m[d] = (hashSecret(secret), name, main);
     _bump(b);
   }
 
   @override
   Future<void> removeDevice(String b, String d) async {
     _devices[b]?.remove(d);
+    _bump(b);
+  }
+
+  @override
+  Future<void> setMain(String b, String d) async {
+    final m = _devices[b];
+    if (m == null || !m.containsKey(d)) return;
+    m.updateAll((k, v) => (v.$1, v.$2, k == d));
     _bump(b);
   }
 
@@ -200,6 +212,12 @@ class PgStore implements CloudStore {
   @override
   Future<void> removeDevice(String b, String d) async {
     await db.execute(Sql.named('DELETE FROM devices WHERE business_id = @b AND device_id = @d'), parameters: {'b': b, 'd': d});
+    await _bump(b);
+  }
+
+  @override
+  Future<void> setMain(String b, String d) async {
+    await db.execute(Sql.named('UPDATE devices SET main = (device_id = @d) WHERE business_id = @b'), parameters: {'b': b, 'd': d});
     await _bump(b);
   }
 

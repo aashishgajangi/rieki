@@ -112,6 +112,16 @@ class CloudApi {
       await store.removeDevice(me.$1, id);
       return _json({'ok': true});
     });
+    // Hand-over: the main names the device that takes over (it must be joined).
+    r.post('/v1/main', (Request req) async {
+      final me = await _device(req);
+      if (me == null) return _no(401, 'unknown device');
+      if (!me.$2.main) return _no(403, 'only the main device hands over');
+      final d = (await _body(req, 1024))?['device'] as String? ?? '';
+      if (!(await store.devices(me.$1)).any((x) => x.id == d)) return _no(404, 'unknown device');
+      await store.setMain(me.$1, d);
+      return _json({'ok': true});
+    });
     r.put('/v1/book', (Request req) async {
       final me = await _device(req);
       if (me == null) return _no(401, 'unknown device');

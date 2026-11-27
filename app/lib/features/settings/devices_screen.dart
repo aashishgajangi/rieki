@@ -15,6 +15,7 @@ import '../../sync/sync_controller.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../purchase/qr_scan.dart';
+import 'cloud_card.dart';
 import '../../pro/pro_screen.dart';
 
 String _series(String code) => code.isEmpty ? 'INV/…' : 'INV-$code/…';
@@ -128,10 +129,15 @@ class DevicesScreen extends StatelessWidget {
               _ThisDevice(store: store, me: me),
               const SizedBox(height: 16),
               if (me.role == DeviceRole.helper) _HelperPanel(sync: sync, me: me) else _MainPanel(store: store, sync: sync, me: me),
+              if (CloudCard.shown(sync)) ...[const SizedBox(height: 16), CloudCard(sync: sync, me: me)],
               const SizedBox(height: 24),
               Text(
-                'Devices talk only to each other on your own Wi-Fi — never the internet. Everything they send is '
-                'encrypted. The main device keeps the book; the others send it what they record.',
+                sync.cloud.on
+                    ? 'Devices talk to each other on your own Wi-Fi, and through the Rieki cloud when away. Everything is '
+                          'locked on the device before it leaves; the cloud cannot read it. The main device keeps the book; '
+                          'the others send it what they record.'
+                    : 'Devices talk only to each other on your own Wi-Fi — never the internet. Everything they send is '
+                          'encrypted. The main device keeps the book; the others send it what they record.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],

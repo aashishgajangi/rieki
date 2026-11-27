@@ -99,7 +99,12 @@ class AppHostState extends State<AppHost> {
   }
 
   /// Wi-Fi sync between this business's devices.
-  late final SyncController sync = SyncController(store: () => store, swapBook: takeBook);
+  late final SyncController sync = SyncController(
+    store: () => store,
+    swapBook: takeBook,
+    // Each company's cloud settings sit next to its book (docs/10-cloud.md).
+    cloudFile: () async => File('${await AppDatabase.databaseFilePath()}.cloud'),
+  );
 
   /// Rieki Pro through Google Play (Android).
   late final PlayBilling play = PlayBilling(() => store);

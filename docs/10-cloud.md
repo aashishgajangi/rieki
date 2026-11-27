@@ -1,6 +1,6 @@
 # 10 — Cloud sync (release 2.0)
 
-Status: building. Step 1 done 2026-11-27: https://cloud.rieki.app/health live on the shared VPS (`tool/deploy_cloud.sh`; systemd service capped at 384 MB / 50% CPU, user www-data; own database `rieki_cloud`; no Docker on the shared VPS — Docker with the own server later). Server mailbox API (0.2.0) live 2026-11-27 — see **API** below; app side next. Owner's decisions (master plan
+Status: building. Step 1 done 2026-11-27: https://cloud.rieki.app/health live on the shared VPS (`tool/deploy_cloud.sh`; systemd service capped at 384 MB / 50% CPU, user www-data; own database `rieki_cloud`; no Docker on the shared VPS — Docker with the own server later). Server mailbox API live 2026-11-27 (0.3.0, see **API**). App side built the same day (see **In the app**): turn on, sync through the cloud, hand-over, restore — tested end to end against the real server code. **Waiting for the owner's Firebase setup** (below) for the login; until then the cloud card stays hidden. Owner's decisions (master plan
 §2, 2026-11-27): cloud is **optional, off by default**; owner login by
 **mobile OTP (or Google)** through **Firebase Authentication** (project
 `kazesend-1ebd9` shared for now, a Rieki project later); **the main device
@@ -36,8 +36,9 @@ starts on the **shared VPS**, own VPS before paying cloud customers.
   stores only sealed bytes plus routing data (business id, device id,
   sequence numbers, sizes, times).
 - **Recovery**: if every device is lost, the book can only be opened with the
-  key. The owner keeps a **recovery code** (shown once when cloud is turned
-  on: 24 words / a QR to print or save). Login + recovery code restores the
+  key. The owner keeps a **recovery code** (shown when cloud is turned on,
+  again from the main device: the key + 2 check bytes as 11 groups of 5
+  letters/digits, no I/L/O/U; one wrong character is caught). Login + recovery code restores the
   book on a new phone. Without the code, nobody — including us — can open it.
 - **Devices authenticate** to the server with their own device secret (made
   at joining), like Wi-Fi sync; the Firebase login is only for the owner's
@@ -80,11 +81,56 @@ SHA-256 of the secret). Ids are 6–64 of `A–Z a–z 0–9 _ -`.
 | `POST /v1/entries` {entries: [{uid, sealed}]} | device | send entries (same uid twice = one copy) |
 | `GET /v1/entries?after=<seq>` | main | new entries to take in |
 | `POST /v1/acks` {taken: [{device, uid}], held: [{device, uid, note}]} | main | outcome per entry (note sealed) |
-| `GET /v1/decided`, `POST /v1/forget` {uids} | device | outcomes of my entries; drop them once seen (a held entry is re-sent from the outbox, as on Wi-Fi) |
+| `GET /v1/decided`, `POST /v1/forget` {uids} | device | outcomes of my entries; drop them once the book is taken in (a held entry stays in the main's Needs attention, as on Wi-Fi) |
+| `POST /v1/main` {device} | main | hand-over: that joined device is the main from now on |
 | `GET /v1/wait?since=<changes>` | device | answers when the business's change counter moves (≤ 25 s), via LISTEN/NOTIFY |
 Tests: `cloud/test/api_test.dart` (in-memory store, test signing key);
 `cloud/test/pg_store_test.dart` against PostgreSQL when `RIEKI_TEST_DB` is
 given (run through an SSH tunnel, throwaway `test-pg-…` businesses).
+
+## In the app (`app/lib/sync/cloud.dart`, `sync_controller.dart`)
+- **Settings file** per company next to its book (`<book>.cloud`): cloud
+  business id, business key, this device's id + secret, last book version,
+  change count; on the main also each joined device's secret. Never in the
+  book.
+- **Turn on** (main, Settings → Devices & sync → Cloud): owner login →
+  `POST /v1/businesses` → random business id + key → recovery code shown →
+  first sealed copy uploaded.
+- **Joining**: a helper's Wi-Fi sync request says which cloud business it
+  has; the main's sealed reply carries the key and a secret made for that
+  device (registered with `PUT /v1/devices`). So a device joins on the shop
+  Wi-Fi once, then uses the cloud anywhere. Cloud off on the main → the
+  reply says so and helpers drop it.
+- **Main**: a sealed copy of the book a few seconds after each change; one
+  `/v1/wait` open; on a change it takes in helpers' entries through the same
+  `replay` as Wi-Fi (in turn with Wi-Fi requests), publishes, then confirms
+  each entry (taken / held).
+- **Helper**: syncs over Wi-Fi as before; when the main can't be reached
+  there, the same sync goes through the cloud (and straight to the cloud for
+  90 s after): sends its sealed entries; once the main decided all of them,
+  takes in the main's book with the same take-in-place as Wi-Fi and reads the
+  held list from it. Waiting entries stay in its outbox.
+- **Hand-over** on Wi-Fi also moves the main on the cloud (`/v1/main`);
+  removing a device removes it from the cloud.
+- **Restore** (new phone): login → pick business → recovery code → the
+  sealed copy is opened here, a safety copy of this device's book is kept,
+  this device becomes the main on the cloud too.
+- Seal labels bind each piece to its place: `cloud:book:<version>`,
+  `cloud:entry:<uid>`, `cloud:note:<device>:<uid>`.
+- Tests: `app/test/cloud_sync_test.dart` runs the real server code in-process
+  (`cloud/lib/testing.dart`: in-memory store, test-signed logins).
+
+## Owner's Firebase setup (needed for the login)
+In the Firebase console, project `kazesend-1ebd9`:
+1. Add an Android app, package `com.gajangi.rieki`.
+2. Add its SHA-1 and SHA-256 fingerprints: the debug key (phones/testing),
+   the upload key, and Play's app signing key (Play Console → App integrity).
+3. Authentication → Sign-in method: Phone and Google already on (KazeHR).
+4. Download its `google-services.json` and save it as
+   `~/AndroidKeys/rieki-google-services.json` (not in git).
+Then: firebase_auth + Google sign-in in the app (Android only), the login
+screen behind `OwnerLogin`, and the privacy page / Play data safety /
+website text (step 6) — in the same release.
 
 ## Shared VPS (stage 0) — what is added, nothing else touched
 | What | Where |

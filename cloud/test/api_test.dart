@@ -107,6 +107,15 @@ void main() {
       expect((await call('GET', '/v1/entries', headers: helpH)).statusCode, 403);
     });
 
+    test('hand-over: the main names the new main; the old one is a helper after', () async {
+      await turnOn();
+      expect((await call('POST', '/v1/main', headers: helpH, json: {'device': 'help-dev'})).statusCode, 403);
+      expect((await call('POST', '/v1/main', headers: mainH, json: {'device': 'nobody-1'})).statusCode, 404);
+      expect((await call('POST', '/v1/main', headers: mainH, json: {'device': 'help-dev'})).statusCode, 200);
+      expect((await call('PUT', '/v1/book?version=1', headers: mainH, bytes: [1])).statusCode, 403);
+      expect((await call('PUT', '/v1/book?version=1', headers: helpH, bytes: [1])).statusCode, 200);
+    });
+
     test('a removed device is locked out', () async {
       await turnOn();
       expect((await call('DELETE', '/v1/devices/help-dev', headers: mainH)).statusCode, 200);

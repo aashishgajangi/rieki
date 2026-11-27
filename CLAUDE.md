@@ -41,7 +41,11 @@ Read `docs/` before changing anything non-trivial:
    enforced in `app/lib/sync/lan.dart` (no DNS, no proxy, no public IPs),
    every message encrypted. The Android release build declares INTERNET for
    that alone (`android/app/src/release/AndroidManifest.xml`); ML Kit's
-   telemetry backend is removed. Never add a dependency or feature that sends
+   telemetry backend is removed. The one exception, decided by the owner
+   2026-11-27 (docs/10-cloud.md): the **optional cloud**, off by default —
+   only for a business that turns it on, only to `cloud.rieki.app` over
+   HTTPS, everything sealed on the device with a key the server never gets
+   (`app/lib/sync/cloud.dart`). Never add a dependency or feature that sends
    data off the local network without the owner's explicit decision
    (docs/06-strategy.md).
 9. Indian conventions: ₹, paise, lakh/crore grouping in display, GST

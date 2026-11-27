@@ -74,6 +74,9 @@ void main() {
     await store.forget(b, 'help-dev', ['e1', 'e2']);
     expect(await store.decided(b, 'help-dev'), isEmpty);
 
+    await store.setMain(b, 'help-dev');
+    expect((await store.checkDevice(b, 'main-dev', 'main-secret-0123456789'))!.main, isFalse);
+    expect((await store.checkDevice(b, 'help-dev', 'help-secret-0123456789'))!.main, isTrue);
     await store.removeDevice(b, 'help-dev');
     expect(await store.checkDevice(b, 'help-dev', 'help-secret-0123456789'), isNull);
   });

@@ -158,6 +158,13 @@ class SyncServer {
 
   SyncServer({required this.store, required this.onBecameHelper});
 
+  /// Cloud (docs/10): what a helper gets in its sync reply — its cloud
+  /// credentials, null (it has them), or false (cloud is off here).
+  Future<Object?> Function(String deviceId, String? has)? cloudFor;
+
+  /// The device this one last handed the main book to.
+  String? handedTo;
+
   /// How long `/wait` is held when nothing changes.
   static Duration waitFor = const Duration(seconds: 25);
 
@@ -168,6 +175,14 @@ class SyncServer {
   Timer? _handoverTimer;
   Future<void> _queue = Future.value();
   int get port => _http?.port ?? 0;
+
+  /// Runs [f] in turn with the Wi-Fi requests (the cloud takes in entries
+  /// through the same replay, never at the same time).
+  Future<T> serial<T>(Future<T> Function() f) {
+    final done = _queue.then((_) => f());
+    _queue = done.then((_) {}, onError: (_) {});
+    return done;
+  }
 
   /// Goes up whenever the main book changes (2026-11-26): a helper waiting
   /// in `/wait` hears of it at once and syncs, instead of every 2 minutes.
@@ -394,11 +409,18 @@ class SyncServer {
               .write(PairedDevicesCompanion(name: Value(model)));
         }
         final held = await s.sync.heldFor(from.deviceId);
+        // Cloud credentials travel only inside this sealed reply (docs/10).
+        Object? cloud;
+        try {
+          cloud = await cloudFor?.call(from.deviceId, msg['cloud'] as String?);
+        } catch (_) {
+          cloud = null; // cloud not reachable now: next sync
+        }
         // The name the owner sees in the device list (renameable), so helpers
         // can say which device is the main.
         final mainName = s.pairedDevices.where((d) => d.deviceId == me.deviceId).firstOrNull?.name ?? me.name;
         if (path == '/sync' && rows.isEmpty && msg['have'] == token) {
-          return {'applied': 0, 'problems': <String>[], 'same': true, 'mainName': mainName, 'version': token, 'taken': <String>[], 'held': held};
+          return {'applied': 0, 'problems': <String>[], 'same': true, 'mainName': mainName, 'version': token, 'taken': <String>[], 'held': held, 'cloud': cloud};
         }
         if (path == '/handover') {
           // Stop recording here until the other device confirms (or 2 min pass).
@@ -410,7 +432,7 @@ class SyncServer {
             store().sync.paused = false;
           });
         }
-        final book = await _book(s);
+        final book = await bookBytes(s);
         return {
           'applied': result.applied,
           'problems': result.problems,
@@ -420,6 +442,7 @@ class SyncServer {
           // Per-entry confirmation (docs/08 C).
           'taken': result.taken,
           'held': held,
+          'cloud': cloud,
         };
       case '/wait':
         // Answer when the book changes, or after a while with no change.
@@ -435,6 +458,7 @@ class SyncServer {
           ThisDeviceCompanion(role: const Value(DeviceRole.helper), mainAddress: Value(address)),
         );
         _handoverTo = null;
+        handedTo = from.deviceId;
         s.sync.paused = false;
         // After this reply has gone out.
         Timer(const Duration(milliseconds: 400), () => onBecameHelper(address));
@@ -444,7 +468,8 @@ class SyncServer {
     }
   }
 
-  static Future<List<int>> _book(RiekiStore s) async {
+  /// A snapshot of the open book (sent to helpers; sealed for the cloud).
+  static Future<List<int>> bookBytes(RiekiStore s) async {
     final f = File('${Directory.systemTemp.path}/rieki-book-${DateTime.now().microsecondsSinceEpoch}.sqlite');
     await BackupService(s.db).snapshotTo(f);
     final bytes = await f.readAsBytes();
@@ -480,9 +505,12 @@ class SyncReply {
   /// The main device's name as in the device list ('' from older mains).
   final String mainName;
 
+  /// Cloud credentials from the main (see [SyncServer.cloudFor]).
+  final Object? cloud;
+
   /// The main book has not changed since [SyncClient.sync]'s `have`: no book.
   bool get same => book.isEmpty;
-  SyncReply(this.applied, this.problems, this.book, [this.version, this.taken, this.held = const [], this.mainName = '']);
+  SyncReply(this.applied, this.problems, this.book, [this.version, this.taken, this.held = const [], this.mainName = '', this.cloud]);
 }
 
 /// The main device moved; [address] is where it is now (may be empty).
@@ -572,6 +600,7 @@ class SyncClient {
     required List<OutboxRow> outbox,
     bool handover = false,
     String? have,
+    String? cloud,
   }) async {
     final j = await call(
       address,
@@ -581,6 +610,8 @@ class SyncClient {
       body: {
         'proto': syncProtocol,
         'have': ?have,
+        // The cloud business this device already has (docs/10).
+        'cloud': ?cloud,
         // This phone's model, so the main can name it (only replaces a
         // generic name like "Phone").
         'model': ?SyncKeepAlive.model,
@@ -598,6 +629,7 @@ class SyncClient {
       (j['taken'] as List?)?.cast<String>(),
       [for (final h in (j['held'] as List?) ?? const []) (h as Map).cast<String, Object?>()],
       j['mainName'] as String? ?? '',
+      j['cloud'],
     );
   }
 

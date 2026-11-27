@@ -74,6 +74,9 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   drift_dev: ^2.35.2
+  # The cloud server, run in-process by the cloud sync tests (docs/10).
+  rieki_cloud:
+    path: ../cloud
   build_runner: ^2.17.1
 
 # For information on the generic Dart part of this file, see the

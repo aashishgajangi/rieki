@@ -32,30 +32,44 @@ Windows build works on the owner's PC (not published yet).
 Foods"); PC (Linux) and Pixel 6a = helpers. PC timezone fixed to IST.
 Backups of each before every install in ~/Documents (`rieki-*-backup-*`).
 
+**Built since 1.5.0 (not released yet, on master):** background serving on
+Android (foreground service SyncKeepAliveService — the main phone answers
+with the screen off; **Play Console foreground-service declaration needed
+before the next Play release**), device names in sync (generic names become
+the phone model), several companies in one Rieki (docs/11; one Pro per
+company, Free = 1 company), and **2.0 cloud** (docs/10):
+server 0.3.0 live at cloud.rieki.app on the shared VPS (mailbox API,
+Firebase token check, PostgreSQL + LISTEN/NOTIFY, tests incl. against the
+real database); app side built and tested end to end (turn on, recovery
+code, sync through the cloud away from the shop Wi-Fi, hand-over, restore on
+a new phone). The cloud card stays hidden until the login exists.
+
 **Pending, in order:**
-1. ✅ 1.5.0 released 2026-11-27. Open: main = 10 Pro stops serving when
-   Rieki is in the background (charging / locked) → owner to choose: make the
-   PC main (no code) or build background serving (foreground service, 1.6).
+1. **Owner: Firebase setup for Rieki** (docs/10 "Owner's Firebase setup":
+   add Android app com.gajangi.rieki to kazesend-1ebd9 with debug, upload and
+   Play signing SHA fingerprints; save `~/AndroidKeys/rieki-google-services.json`).
+   Then: login screen (OTP + Google, Android) behind `OwnerLogin`, try the
+   cloud on the 6a + PC with a test business, privacy page / Play data
+   safety / website text, release 2.0 (with the Play FGS declaration).
 2. Owner to confirm worked examples SU1 and PS1 (docs/03) → golden cases.
 3. Windows zip from the owner's PC → Download page.
-4. 1.6 Delivery and cash on delivery (uses Delivery role, made_by).
-5. 1.7 Charts and dashboard. 6. 2.0 Cloud (owner's 5 decisions, §2).
+4. Decide: a second company's Pro (Play allows one subscription per account
+   — separate product or licence file, docs/11).
+5. 1.6 Delivery and cash on delivery (uses Delivery role, made_by).
+6. 1.7 Charts and dashboard.
 Later: Licence v2, variants (size/colour), WhatsApp bill share, Razorpay
-buying, iOS.
+buying, iOS; cloud stage 1 (own VPS) before paying cloud customers.
 Deferred by owner: desktop photo / scanned-PDF bill reading (2026-11-26:
 Android only for now; plan if revived — Linux Tesseract, Windows built-in
 OCR, same `BillWord` → `readBill` pipeline). Guided practice tour: tried and
 removed (2026-11-22) — guidance stays static (setup "How you will use Rieki"
 + Home checklist).
 
-**Cloud — decided 2026-11-27** (§2): optional, OTP login, main keeps master, E2E before real data. (Was: waiting for the owner's 5 decisions, asked 2026-11-26, see §2
-"still open" and §4.7). Recommendations given: cloud **opt-in** (offline-only
-stays free and default; rule 8 + website/Play/privacy text change in the
-same release); login by mobile OTP + QR for devices; main device keeps master
-stock, cloud only relays; test data only until end-to-end encryption; e-way
-bill / IRN: record numbers now, portals later. Order: Phase 4 groundwork →
-cloud backup → owner phone view → full cloud sync. Separate new VPS (never
-the shared one). No cloud code until the owner decides.
+**Cloud — decided 2026-11-27** (§2, docs/10): optional and off by default,
+mobile OTP / Google login through Firebase (project kazesend-1ebd9 for now),
+the main device keeps the master book and the cloud only relays, end-to-end
+encryption from the start, the shared VPS for now (own VPS before paying
+cloud customers), scaling by stages (docs/10).
 
 ---
 
