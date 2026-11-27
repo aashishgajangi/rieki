@@ -19,4 +19,28 @@ const schemaSteps = <String>[
     PRIMARY KEY (business_id, device_id)
   );
   ''',
+  // 2 — the mailbox: sealed books and entries; a change counter per business.
+  '''
+  ALTER TABLE businesses ADD COLUMN changes bigint NOT NULL DEFAULT 0;
+  ALTER TABLE devices ADD COLUMN main boolean NOT NULL DEFAULT false;
+  CREATE TABLE books (
+    business_id text NOT NULL REFERENCES businesses (id) ON DELETE CASCADE,
+    version bigint NOT NULL,
+    size int NOT NULL,
+    at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (business_id, version)
+  );
+  CREATE TABLE entries (
+    business_id text NOT NULL REFERENCES businesses (id) ON DELETE CASCADE,
+    seq bigserial NOT NULL,
+    from_device text NOT NULL,
+    uid text NOT NULL,
+    sealed bytea NOT NULL,
+    status text NOT NULL DEFAULT 'new',
+    note bytea,
+    at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (business_id, seq),
+    UNIQUE (business_id, from_device, uid)
+  );
+  ''',
 ];

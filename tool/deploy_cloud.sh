@@ -28,6 +28,7 @@ if [ ! -f env ]; then
   printf 'RIEKI_CLOUD_PORT=47400\nRIEKI_DB_HOST=127.0.0.1\nRIEKI_DB_NAME=rieki_cloud\nRIEKI_DB_USER=rieki_cloud\nRIEKI_DB_PASSWORD=%s\n' "$PW" > env
   echo "  database + env made"
 fi
+grep -q '^RIEKI_FIREBASE_PROJECT=' env || printf 'RIEKI_FIREBASE_PROJECT=kazesend-1ebd9\nRIEKI_DATA_DIR=/var/www/rieki-cloud/data\n' >> env
 if [ ! -f /etc/ssl/rieki/cloud.pem ]; then
   openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/C=IN/O=Gajangi Technologies/CN=cloud.rieki.app" \
     -addext "subjectAltName=DNS:cloud.rieki.app" -keyout /etc/ssl/rieki/cloud.key -out /etc/ssl/rieki/cloud.pem 2>/dev/null

@@ -1,6 +1,6 @@
 # 10 — Cloud sync (release 2.0)
 
-Status: building. Step 1 done 2026-11-27: https://cloud.rieki.app/health live on the shared VPS (`tool/deploy_cloud.sh`; systemd service capped at 384 MB / 50% CPU, user www-data; own database `rieki_cloud`; no Docker on the shared VPS — Docker with the own server later). Owner's decisions (master plan
+Status: building. Step 1 done 2026-11-27: https://cloud.rieki.app/health live on the shared VPS (`tool/deploy_cloud.sh`; systemd service capped at 384 MB / 50% CPU, user www-data; own database `rieki_cloud`; no Docker on the shared VPS — Docker with the own server later). Server mailbox API (0.2.0) live 2026-11-27 — see **API** below; app side next. Owner's decisions (master plan
 §2, 2026-11-27): cloud is **optional, off by default**; owner login by
 **mobile OTP (or Google)** through **Firebase Authentication** (project
 `kazesend-1ebd9` shared for now, a Rieki project later); **the main device
@@ -63,6 +63,28 @@ starts on the **shared VPS**, own VPS before paying cloud customers.
   stage 1; on the shared VPS a quota'd folder at first.
 - **Address**: `cloud.rieki.app` through Cloudflare (proxied); the app knows
   only this name, so moving servers needs no app update.
+
+## API (server 0.2.0, `cloud/lib/api.dart`)
+Owner calls carry `Authorization: Bearer <Firebase ID token>` (checked
+against Google's public keys: project, issuer, expiry, signature). Device
+calls carry `X-Business`, `X-Device`, `X-Secret` (the server keeps only a
+SHA-256 of the secret). Ids are 6–64 of `A–Z a–z 0–9 _ -`.
+| Call | Who | What |
+|---|---|---|
+| `POST /v1/businesses` {business, device, secret, name} | owner | link a business to this login; this device becomes the main (restore = the new phone becomes main) |
+| `GET /v1/businesses` | owner | the login's businesses, book version, devices |
+| `GET /v1/owner/book?business=` | owner | latest sealed book (restore on a new phone) |
+| `PUT/DELETE /v1/devices/<id>` {secret, name} | main | add / remove a joined device |
+| `PUT /v1/book?version=` (bytes ≤ 32 MB) | main | publish the sealed book; last 3 kept |
+| `GET /v1/book` (`If-None-Match: <version>` → 304) | device | take in the book |
+| `POST /v1/entries` {entries: [{uid, sealed}]} | device | send entries (same uid twice = one copy) |
+| `GET /v1/entries?after=<seq>` | main | new entries to take in |
+| `POST /v1/acks` {taken: [{device, uid}], held: [{device, uid, note}]} | main | outcome per entry (note sealed) |
+| `GET /v1/decided`, `POST /v1/forget` {uids} | device | outcomes of my entries; drop them once seen (a held entry is re-sent from the outbox, as on Wi-Fi) |
+| `GET /v1/wait?since=<changes>` | device | answers when the business's change counter moves (≤ 25 s), via LISTEN/NOTIFY |
+Tests: `cloud/test/api_test.dart` (in-memory store, test signing key);
+`cloud/test/pg_store_test.dart` against PostgreSQL when `RIEKI_TEST_DB` is
+given (run through an SSH tunnel, throwaway `test-pg-…` businesses).
 
 ## Shared VPS (stage 0) — what is added, nothing else touched
 | What | Where |

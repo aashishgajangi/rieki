@@ -4,17 +4,19 @@ import 'package:postgres/postgres.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
+import 'api.dart';
 import 'schema.dart';
 
-const cloudVersion = '0.1.0';
+const cloudVersion = '0.2.0';
 
 /// Is the database there? Null in tests without a database.
 typedef DbCheck = Future<bool> Function();
 
-/// The cloud's HTTP routes (docs/10-cloud.md). Step 1: health only.
-Handler buildHandler({DbCheck? dbCheck}) {
-  final r = Router()
-    ..get('/health', (Request req) async {
+/// The cloud's HTTP routes (docs/10-cloud.md): health and the mailbox API.
+Handler buildHandler({DbCheck? dbCheck, CloudApi? api}) {
+  final r = Router();
+  api?.mount(r);
+  r.get('/health', (Request req) async {
       var db = false;
       try {
         db = dbCheck == null ? false : await dbCheck();

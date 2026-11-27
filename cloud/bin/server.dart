@@ -1,12 +1,15 @@
 import 'dart:io';
 
 import 'package:postgres/postgres.dart';
+import 'package:rieki_cloud/api.dart';
+import 'package:rieki_cloud/firebase_token.dart';
 import 'package:rieki_cloud/server.dart';
+import 'package:rieki_cloud/store.dart';
 import 'package:shelf/shelf_io.dart' as io;
 
 /// Settings from the environment (the service's env file on the server):
 /// RIEKI_CLOUD_PORT, RIEKI_DB_HOST, RIEKI_DB_PORT, RIEKI_DB_NAME,
-/// RIEKI_DB_USER, RIEKI_DB_PASSWORD. Listens on 127.0.0.1 only: nginx and
+/// RIEKI_DB_USER, RIEKI_DB_PASSWORD, RIEKI_DATA_DIR, RIEKI_FIREBASE_PROJECT. Listens on 127.0.0.1 only: nginx and
 /// Cloudflare are in front.
 Future<void> main() async {
   final env = Platform.environment;
@@ -20,7 +23,14 @@ Future<void> main() async {
   final settings = const ConnectionSettings(sslMode: SslMode.disable);
   final db = await Connection.open(endpoint, settings: settings);
   await migrate(db);
-  final handler = buildHandler(dbCheck: () async => (await db.execute('SELECT 1')).isNotEmpty);
+  final listener = await Connection.open(endpoint, settings: settings);
+  final data = Directory(env['RIEKI_DATA_DIR'] ?? '/var/www/rieki-cloud/data');
+  final store = PgStore(db, listener, data);
+  final tokens = FirebaseTokens(env['RIEKI_FIREBASE_PROJECT'] ?? 'kazesend-1ebd9');
+  final handler = buildHandler(
+    dbCheck: () async => (await db.execute('SELECT 1')).isNotEmpty,
+    api: CloudApi(store, tokens),
+  );
   final port = int.parse(env['RIEKI_CLOUD_PORT'] ?? '47400');
   final server = await io.serve(handler, InternetAddress.loopbackIPv4, port);
   stdout.writeln('rieki-cloud $cloudVersion on 127.0.0.1:${server.port}');
