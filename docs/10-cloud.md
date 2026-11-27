@@ -1,6 +1,6 @@
 # 10 — Cloud sync (release 2.0)
 
-Status: design, 2026-11-27 — owner to check. Owner's decisions (master plan
+Status: building. Step 1 done 2026-11-27: https://cloud.rieki.app/health live on the shared VPS (`tool/deploy_cloud.sh`; systemd service capped at 384 MB / 50% CPU, user www-data; own database `rieki_cloud`; no Docker on the shared VPS — Docker with the own server later). Owner's decisions (master plan
 §2, 2026-11-27): cloud is **optional, off by default**; owner login by
 **mobile OTP (or Google)** through **Firebase Authentication** (project
 `kazesend-1ebd9` shared for now, a Rieki project later); **the main device

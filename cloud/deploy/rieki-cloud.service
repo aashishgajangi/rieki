@@ -1,0 +1,24 @@
+# Rieki cloud mailbox (docs/10-cloud.md) on the shared VPS: capped so it can
+# never slow the other sites; can write only its own data folder.
+[Unit]
+Description=Rieki cloud
+After=network.target postgresql.service
+
+[Service]
+User=www-data
+Group=www-data
+EnvironmentFile=/var/www/rieki-cloud/env
+ExecStart=/var/www/rieki-cloud/bin/rieki-cloud
+Restart=always
+RestartSec=3
+MemoryMax=384M
+CPUQuota=50%
+TasksMax=64
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/www/rieki-cloud/data
+
+[Install]
+WantedBy=multi-user.target
