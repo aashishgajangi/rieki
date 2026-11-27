@@ -44,19 +44,28 @@ real database); app side built and tested end to end (turn on, recovery
 code, sync through the cloud away from the shop Wi-Fi, hand-over, restore on
 a new phone). The cloud card stays hidden until the login exists.
 
+**Cloud status (2026-11-27):** server 0.4.0 live; Android login (mobile
+OTP / Google, Firebase app com.gajangi.rieki in kazesend-1ebd9, all SHA
+keys) done; tried on the 10 Pro ("Test Cloud" company, main) + PC (helper):
+sealed copies, PC joined, bills both ways over mobile data. Accuracy under
+load verified by `app/test/cloud_stress_test.dart` (docs/10). Real books
+stay off the cloud while it is on the shared VPS.
+
 **Pending, in order:**
-1. **Owner: Firebase setup for Rieki** (docs/10 "Owner's Firebase setup":
-   add Android app com.gajangi.rieki to kazesend-1ebd9 with debug, upload and
-   Play signing SHA fingerprints; save `~/AndroidKeys/rieki-google-services.json`).
-   Then: login screen (OTP + Google, Android) behind `OwnerLogin`, try the
-   cloud on the 6a + PC with a test business, privacy page / Play data
-   safety / website text, release 2.0 (with the Play FGS declaration).
-2. Owner to confirm worked examples SU1 and PS1 (docs/03) → golden cases.
-3. Windows zip from the owner's PC → Download page.
-4. Decide: a second company's Pro (Play allows one subscription per account
+1. **Release 2.0** (cloud + background serving + companies + device names):
+   privacy page, website and Play Data safety text for the cloud (drafts
+   from Claude); **owner: Play Console foreground-service declaration**
+   (Connected device) and Data safety form; version bump; Play + Linux +
+   website after the owner's "yes, push it".
+2. Decide where real businesses' cloud runs: own small VPS (stage 1,
+   docs/10) before any real or paying book goes on the cloud; optional
+   admin status page (counts only).
+3. Owner to confirm worked examples SU1 and PS1 (docs/03) → golden cases.
+4. Windows zip from the owner's PC → Download page.
+5. Decide: a second company's Pro (Play allows one subscription per account
    — separate product or licence file, docs/11).
-5. 1.6 Delivery and cash on delivery (uses Delivery role, made_by).
-6. 1.7 Charts and dashboard.
+6. 1.6 Delivery and cash on delivery (uses Delivery role, made_by).
+7. 1.7 Charts and dashboard.
 Later: Licence v2, variants (size/colour), WhatsApp bill share, Razorpay
 buying, iOS; cloud stage 1 (own VPS) before paying cloud customers.
 Deferred by owner: desktop photo / scanned-PDF bill reading (2026-11-26:
