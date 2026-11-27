@@ -229,7 +229,7 @@ test of a backup. No Kubernetes.
 4. **Phone view from anywhere** (read-only book on the owner's phone).
 5. **Full cloud sync**: entries through the mailbox, main takes in, book out;
    devices joined by QR use the cloud when not on the shop Wi-Fi.
-6. Privacy page / Play data safety / website / rule 8 updated with the
+6. Privacy page / Play data safety / website / rule 8 updated with the (drafted 2026-11-27: website/ privacy, terms, home, support; branding/play/LISTING.md "Data safety (2.0)"; published with 2.0)
    release that turns any of this on for customers.
 
 ## Tried on real devices (2026-11-27)

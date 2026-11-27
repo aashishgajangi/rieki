@@ -10,7 +10,7 @@ const features = [
   },
   {
     title: 'Your phone runs the shop',
-    text: 'Rieki is made for Android first. Add a computer at the counter or a second phone with Pro: they stay in step over your shop’s Wi-Fi within seconds — no internet, no server.',
+    text: 'Rieki is made for Android first. Add a computer at the counter or a second phone with Pro: they stay in step over your shop’s Wi-Fi within seconds — no internet needed. Away from the shop? Optional Rieki Cloud keeps them in step anywhere, locked so only you can read it.',
   },
   {
     title: 'Simple for shops and traders',
@@ -47,13 +47,14 @@ const features = [
 ]
 
 const privacy = [
-  ['Works offline — no internet needed', 'Rieki works fully offline. It talks only to your own phones and computers on your Wi-Fi, to keep them in sync — never the internet, and there is no server to send anything to.'],
-  ['No account, no sign-up', 'Nothing to register. Your business name and figures never leave the phone or computer they are typed on.'],
+  ['Works offline — no internet needed', 'Rieki works fully offline. Out of the box it talks only to your own phones and computers on your Wi-Fi, to keep them in sync.'],
+  ['No account, no sign-up', 'Nothing to register. A login is needed only if you turn on Rieki Cloud.'],
+  ['A cloud we cannot read', 'Rieki Cloud is optional. Your book is locked on your phone with a key that never leaves your devices — the cloud keeps only locked data. Not even we can open it.'],
   ['No ads, no tracking', 'No advertising, no analytics, no data collection. Bills are read on your own phone, not on a server.'],
 ]
 
 const faqs = [
-  ['Is my data really not uploaded anywhere?', 'Yes. Rieki stores everything on your own device and has no server to send it to. You make backups yourself, as files you keep where you choose.'],
+  ['Is my data uploaded anywhere?', 'Not unless you turn on Rieki Cloud. Rieki stores everything on your own devices, and you make backups as files you keep where you choose. If you turn on the cloud, your book is locked on your phone before it is sent, with a key we never get — we cannot read it.'],
   ['Which businesses is Rieki for?', 'Any small business in India that sells goods: grocery stores, hardware, mobiles and electronics, stationery, garments, gifts, traders and wholesalers — and makers who need the true cost of what they make, like bakeries, sweet shops, snack, pickle and spice makers. Not yet for restaurants with table service, pharmacies or jewellers.'],
   ['I only buy and sell. Is Rieki too much for me?', 'No. Choose “I buy and sell goods” when you start and tick only what applies — stock, expiry dates, serial numbers, warranty, credit customers. You get purchases, bills, stock and the margin on every sale, without recipes or production. Change it any time in Settings → Features.'],
   ['Do I need a computer?', 'No. Rieki is made for Android phones first — the phone can be your whole shop. A computer (Linux now, Windows soon) is useful at the counter: with Pro it joins your phone over Wi-Fi, even without a camera.'],
@@ -70,7 +71,7 @@ const app = {
   applicationCategory: 'BusinessApplication',
   operatingSystem: 'Android, Linux',
   downloadUrl: 'https://play.google.com/store/apps/details?id=com.gajangi.rieki',
-  description: 'GST billing, stock and real profit for small shops, traders and makers in India — Android first, works offline, no account, no tracking.',
+  description: 'GST billing, stock and real profit for small shops, traders and makers in India — Android first, works offline, no tracking, optional cloud only you can read.',
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
 }
 const faqLd = {
@@ -80,8 +81,8 @@ const faqLd = {
 }
 ---
 <Base
-  title="Rieki — GST billing, stock and real profit that never leave your phone"
-  description="GST billing, stock and the true margin on everything you sell or make — for small shops, traders and makers in India. Android first, works offline, no account, no tracking."
+  title="Rieki — GST billing, stock and real profit, private by design"
+  description="GST billing, stock and the true margin on everything you sell or make — for small shops, traders and makers in India. Android first, works offline, no tracking, optional cloud only you can read."
   jsonLd={[app, faqLd]}
 >
   <!-- Hero -->
@@ -96,7 +97,7 @@ const faqLd = {
       </h1>
       <p class="max-w-xl text-lg leading-relaxed text-muted">
         GST billing, stock and real profit for small shops, traders and makers — on your phone first, with your computer when you want it. With{' '}
-        <strong class="font-semibold text-ink">no account, no tracking and nothing sent to any server.</strong>
+        <strong class="font-semibold text-ink">no tracking, works offline, and a cloud only you can read — if you want one.</strong>
       </p>
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         <PlayBadge height={72} class="-ml-3" />

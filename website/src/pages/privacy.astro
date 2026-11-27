@@ -2,14 +2,15 @@
 import Base from '../layouts/Base.astro'
 import { LEGAL, EMAIL, UPDATED } from '../consts'
 ---
-<Base title="Privacy policy" description="Rieki collects no personal or business data. Everything stays on your device; it never contacts the internet. No ads, no tracking, no cookies.">
+<Base title="Privacy policy" description="Rieki keeps your business data on your own devices. The optional Rieki Cloud is locked on your phone with a key we never get, so we cannot read it. No ads, no tracking, no cookies.">
   <article class="prose-legal mx-auto max-w-3xl px-4 py-14 sm:px-6">
     <h1 class="text-4xl font-semibold text-forest-deep sm:text-5xl">Privacy policy</h1>
     <p class="mt-3 text-sm text-muted">Last updated: {UPDATED}</p>
 
     <div class="mt-8 rounded-2xl border border-forest/25 bg-cream p-6">
-      <p class="!mt-0 text-lg font-semibold text-forest-deep">In short: Rieki does not collect your data.</p>
-      <p>Everything you enter — your business details, recipes, costs, suppliers, customers, bills and stock — is stored only on your own device. We have no server that receives it, no account system, no advertising and no analytics. The Android app uses the network only to sync with your own devices on the same Wi-Fi — never the internet, and never our servers.</p>
+      <p class="!mt-0 text-lg font-semibold text-forest-deep">In short: Rieki does not read your data — even when you use the cloud.</p>
+      <p>Everything you enter — your business details, recipes, costs, suppliers, customers, bills and stock — is stored on your own devices. Rieki has no advertising and no analytics. Out of the box it uses the network only to sync with your own devices on the same Wi-Fi.</p>
+      <p><strong>Rieki Cloud is optional and off until you turn it on.</strong> If you do, your book is locked on your phone, with a key that stays on your devices, before it is sent — we store only locked data that we cannot open. To link it to you, we keep your mobile number or email address from your login.</p>
     </div>
 
     <p class="mt-8">This policy explains how the Rieki app and the website rieki.app handle information. Rieki is published by {LEGAL} (“we”). Contact: <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.</p>
@@ -17,40 +18,51 @@ import { LEGAL, EMAIL, UPDATED } from '../consts'
     <h2>1. The Rieki app</h2>
     <ul>
       <li><strong>Your data stays on your device.</strong> Rieki saves everything in a database on the phone or computer you use it on. We cannot see, access or recover it.</li>
-      <li><strong>No internet.</strong> The app works fully offline and never contacts the internet. Android lists a network permission only because your own devices sync over your Wi-Fi; Rieki’s code refuses every address outside your local network.</li>
+      <li><strong>Offline by default.</strong> The app works fully offline. Unless you turn on Rieki Cloud (section 2), it never contacts the internet: Android lists a network permission because your own devices sync over your Wi-Fi, and Rieki’s Wi-Fi sync refuses every address outside your local network.</li>
       <li><strong>Sync in the background.</strong> On the main phone, Rieki keeps answering your other devices with the screen off. A notification shows while it does. For this Android needs permission to keep Wi-Fi and the phone awake and to show that notification; nothing is read from your Wi-Fi and nothing extra is sent.</li>
-      <li><strong>No account, no sign-up, no ads, no tracking, no analytics, no automatic crash reports.</strong></li>
+      <li><strong>No account needed, no ads, no tracking, no analytics, no automatic crash reports.</strong> A login is needed only for Rieki Cloud, if you choose it.</li>
       <li><strong>Camera</strong> (optional): used only when you choose to scan a barcode or a QR code, or photograph a supplier’s bill. Photos are read on your device by Google ML Kit’s on-device text and barcode recognition, which is built into the app. Its usage-statistics reporting is removed from the app.</li>
       <li><strong>Files you open</strong> (bill PDFs, photos, spreadsheets) are read on your device and are not copied anywhere else.</li>
       <li><strong>Backups and sharing are your choice.</strong> When you back up, share a bill or export reports, Rieki creates a file and hands it to the app or place you choose (for example WhatsApp, email, Google Drive or a pen drive). From then on, that service’s own privacy policy applies.</li>
       <li><strong>Wi-Fi sync between your devices</strong> (optional): phones and computers you pair yourself, by scanning a QR code, exchange your business data directly over your own Wi-Fi, encrypted. Nothing passes through the internet or our servers.</li>
     </ul>
 
-    <h2>2. Paying for Rieki Pro</h2>
+    <h2>2. Rieki Cloud (optional)</h2>
+    <p>Rieki Cloud keeps a copy of your book online and lets your devices sync when they are away from the shop Wi-Fi. It is off until the owner turns it on in Settings → Devices &amp; sync, and can be turned off there at any time.</p>
+    <ul>
+      <li><strong>Locked on your device, end to end.</strong> When you turn it on, your phone makes a random key. Every copy of your book and every entry your devices send is locked with that key (AES-256-GCM) on the device, before it leaves. The key reaches your other devices only inside your own encrypted Wi-Fi sync — never our server. We store only the locked data, and we cannot open it: not your business name, items, customers, bills or amounts.</li>
+      <li><strong>Your recovery code.</strong> When you turn the cloud on, Rieki shows a recovery code: your key, written out. With your login and this code you can bring the book back on a new phone. Without it, nobody — including us — can open the cloud copy. Keep it safe.</li>
+      <li><strong>What our server does know</strong>, to deliver the locked data: a random id for your business and for each device, the device names you gave them, when each device last connected, the size and time of each locked copy, and the network address your devices connect from. We keep the last three locked copies of your book; locked entries are deleted once your main device has taken them in.</li>
+      <li><strong>Login.</strong> The owner signs in with a mobile number (a one-time code by SMS) or a Google account, through Google’s Firebase Authentication. Google receives the mobile number or Google account email (and the account name) to send the code and confirm the login, under Google’s privacy policy. We use the login only to link the cloud copy to you, so that only you can turn the cloud on and restore your book. Rieki starts this login only when you tap “Turn on cloud” or “Restore”, and signs out again right after.</li>
+      <li><strong>Where it is stored.</strong> On a server we rent, currently in Germany, delivered through Cloudflare. The login is stored by Google (Firebase), which may keep it outside India.</li>
+      <li><strong>Deleting it.</strong> Turning the cloud off stops all sending. To have your business and everything the cloud keeps for it deleted, and your login removed, write to <a href={`mailto:${EMAIL}`}>{EMAIL}</a> from the login’s email, or tell us the mobile number; we do it within 30 days.</li>
+    </ul>
+
+    <h2>3. Paying for Rieki Pro</h2>
     <p>In the Android app, Rieki Pro is a subscription paid and managed by Google Play under Google’s own privacy policy; we receive no card or payment details. Rieki only asks the Play Store app on your phone whether your subscription is active. For Pro on Windows or Linux we issue a licence file; to do that we keep only what the purchase needs — your name, email address, order number and the licence’s expiry date — never your business data.</p>
 
-    <h2>3. The website rieki.app</h2>
+    <h2>4. The website rieki.app</h2>
     <ul>
       <li>No cookies, no analytics scripts, no advertising and no third-party trackers. The pages contain no JavaScript.</li>
       <li>The site is delivered through Cloudflare, which processes technical data such as your IP address and browser type to deliver pages and protect against attacks. Our web server keeps standard access logs for a short time for security and troubleshooting.</li>
     </ul>
 
-    <h2>4. When you write to us</h2>
+    <h2>5. When you write to us</h2>
     <p>If you email us, we use your email address and what you send only to reply and to help you. If you send us a bill to improve Rieki’s bill reading, we use it only for that and delete it when we are done.</p>
 
-    <h2>5. Sharing and selling</h2>
-    <p>We do not sell, rent or share personal data. We do not receive your business data in the first place.</p>
+    <h2>6. Sharing and selling</h2>
+    <p>We do not sell, rent or share personal data. We never receive your business data in a form we can read.</p>
 
-    <h2>6. Children</h2>
+    <h2>7. Children</h2>
     <p>Rieki is a business tool and is not directed at children.</p>
 
-    <h2>7. Your rights</h2>
-    <p>Under India’s Digital Personal Data Protection Act, 2023, you may ask us about any personal data we hold about you (for example your emails to us), and ask us to correct or delete it. Write to <a href={`mailto:${EMAIL}`}>{EMAIL}</a>. Your business data in the app is under your control alone: you can export it or delete it at any time by removing the app and its data.</p>
+    <h2>8. Your rights</h2>
+    <p>Under India’s Digital Personal Data Protection Act, 2023, you may ask us about any personal data we hold about you (for example your Rieki Cloud login or your emails to us), and ask us to correct or delete it. Write to <a href={`mailto:${EMAIL}`}>{EMAIL}</a>. Your business data in the app is under your control alone: you can export it or delete it at any time by removing the app and its data.</p>
 
-    <h2>8. Changes</h2>
+    <h2>9. Changes</h2>
     <p>If this policy changes, we will update this page and the date above. If a change ever affects what data leaves your device, the app will tell you first.</p>
 
-    <h2>9. Contact and grievances</h2>
+    <h2>10. Contact and grievances</h2>
     <p>{LEGAL} · <a href={`mailto:${EMAIL}`}>{EMAIL}</a>. We reply to privacy questions and grievances within 30 days.</p>
   </article>
 </Base>

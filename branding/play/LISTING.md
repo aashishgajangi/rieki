@@ -94,8 +94,8 @@ Files in this folder: `icon-512.png`, `feature-graphic.png` (1024×500),
 | Health apps | My app does not have health features |
 | Financial features | **My app doesn't provide any financial features** (it is bookkeeping/billing for the owner's own business: no loans, banking, payments, investing or crypto) |
 | Government app | No |
-| Data safety → collects or shares user data? | **No** (nothing leaves the business's own devices; the network permission is used only for Wi-Fi sync between them) |
-| Data safety → security practices | Not applicable (no data collected) |
+| Data safety → collects or shares user data? | **Yes — from release 2.0 (Rieki Cloud).** Until 2.0: No. See "Data safety (2.0)" below |
+| Data safety → security practices | 2.0: encrypted in transit **Yes**; users can request deletion **Yes** (support@rieki.app) |
 | Advertising ID | No, the app does not use an advertising ID |
 
 ## Releases
@@ -122,3 +122,32 @@ Files in this folder: `icon-512.png`, `feature-graphic.png` (1024×500),
 > • Price suggestions when costs go up
 > • Bill discounts now reach the main device; sync is safer
 
+
+## Data safety (2.0, Rieki Cloud) — owner fills in Play Console → App content → Data safety
+Rieki Cloud is optional and off by default. Business data is end-to-end
+encrypted on the device (key never sent to us); Google's Data safety rules
+do not count end-to-end encrypted data as collected — **check the "Learn
+more" next to the question in the form; if in doubt, also declare
+"Financial info → Other financial info" as collected, optional, App
+functionality, encrypted in transit**.
+
+| Question | Answer |
+|---|---|
+| Does your app collect or share any of the required user data types? | **Yes** |
+| Is all of the user data collected by your app encrypted in transit? | **Yes** (HTTPS; the book itself is also end-to-end encrypted) |
+| Do you provide a way for users to request that their data is deleted? | **Yes** — by email to support@rieki.app (the admin deletes the business; Firebase console deletes the login) |
+| Personal info → **Name** | Collected (Google sign-in passes the account name to Firebase). Not shared. **Optional**. Purpose: **Account management** |
+| Personal info → **Email address** | Collected (Google sign-in). Not shared. Optional. Account management |
+| Personal info → **Phone number** | Collected (mobile OTP sign-in). Not shared. Optional. Account management |
+| Device or other IDs | Collected (random device id + device name for cloud sync). Not shared. Optional. **App functionality** |
+| Everything else (location, financial, messages, photos, contacts, app activity, web browsing, health, audio, files, calendar) | Not collected |
+| Processed ephemerally? | No |
+"Shared" = sent to a third party for its own use. Firebase (Google) works for us as a service provider, which Play does not count as sharing.
+
+## App access (2.0) — reviewers must be able to try the cloud
+App access → **All or some functionality is restricted** → add instructions:
+> Rieki Cloud (Settings → Devices & sync → Cloud backup & sync → Turn on cloud) needs a login. Use mobile number **<test number>** and code **<test code>** (a Firebase test number; no SMS is sent). Everything else works without a login.
+
+Owner: Firebase console → Authentication → Sign-in method → Phone →
+**Phone numbers for testing** → add e.g. +91 9999 000 123 with code 123456,
+then put them in the instructions above.

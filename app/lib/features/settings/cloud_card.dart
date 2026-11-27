@@ -58,7 +58,9 @@ class CloudCard extends StatelessWidget {
             if (!on)
               Text(
                 'Keeps a locked copy of this book online, and lets your devices sync when they are away from the shop '
-                'Wi-Fi. It is locked with a key that stays on your devices — nobody else can open it, not even Rieki.',
+                'Wi-Fi. It is locked with a key that stays on your devices — nobody else can open it, not even Rieki. '
+                'Turning it on asks you to sign in with your mobile number or Google account (through Google Firebase); '
+                'the cloud keeps that login and the locked copy, nothing else. Details: rieki.app/privacy.',
                 style: t.textTheme.bodySmall,
               )
             else if (helper)
