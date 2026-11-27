@@ -21,7 +21,7 @@ echo "== check + reload nginx (CSP hashes change with each build)"
 ssh "$HOST" 'if nginx -t 2>/dev/null; then systemctl reload nginx; else nginx -t; [ -f /etc/nginx/sites-available/rieki.app.bak ] && mv /etc/nginx/sites-available/rieki.app.bak /etc/nginx/sites-available/rieki.app; echo "nginx test FAILED — previous rieki.app config restored, nothing reloaded"; exit 1; fi'
 echo "== verify"
 fail=0
-for p in / /pricing /download /privacy /terms /support /sitemap-index.xml /robots.txt /og.png; do
+for p in / /pricing /download /privacy /terms /support /delete-account /sitemap-index.xml /robots.txt /og.png; do
   c=$(curl -s -o /dev/null -w '%{http_code}' "https://rieki.app$p")
   printf '  %-20s %s\n' "$p" "$c"; [ "$c" = 200 ] || fail=1
 done

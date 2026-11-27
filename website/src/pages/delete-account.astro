@@ -1,0 +1,24 @@
+---
+import Base from '../layouts/Base.astro'
+import { LEGAL, EMAIL } from '../consts'
+---
+<Base title="Delete your Rieki Cloud account" description="How to delete your Rieki Cloud login and everything the Rieki Cloud keeps for your business.">
+  <article class="prose-legal mx-auto max-w-3xl px-4 py-14 sm:px-6">
+    <h1 class="text-4xl font-semibold text-forest-deep sm:text-5xl">Delete your Rieki Cloud account</h1>
+    <p class="mt-6">Rieki by {LEGAL}. Rieki needs no account. A login exists only if you turned on the optional <strong>Rieki Cloud</strong> — with your mobile number or Google account.</p>
+
+    <h2>What is deleted</h2>
+    <ul>
+      <li>Your Rieki Cloud login (mobile number or Google account email and name).</li>
+      <li>Everything the cloud keeps for your business: its locked book copies, locked entries waiting for your main device, and the list of your devices with their names and last-seen times.</li>
+    </ul>
+    <p>Nothing is kept afterwards, except a note in our admin log that the business was deleted (its random id and the date). The books on your own phones and computers are not touched — they stay on your devices until you remove the app.</p>
+
+    <h2>How to ask</h2>
+    <ol>
+      <li>In the app, turn the cloud off: <strong>Settings → Devices &amp; sync → Cloud backup &amp; sync → Turn off cloud</strong>. This stops all sending at once.</li>
+      <li>Write to <a href={`mailto:${EMAIL}?subject=Delete%20my%20Rieki%20Cloud%20account`}>{EMAIL}</a> with the subject <strong>“Delete my Rieki Cloud account”</strong>, from the email of your Google login, or tell us the mobile number you signed in with.</li>
+    </ol>
+    <p>We delete your login and all the cloud data for your business within 30 days, usually within 2 working days, and reply to confirm.</p>
+  </article>
+</Base>
