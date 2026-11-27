@@ -105,8 +105,15 @@ and the full bill; the owner counts the shelf / records the batch, then taps
 - The main only answers; it shows each device's last sync, in red after
   10 minutes. A phone as main stops answering when Android pauses Rieki in
   the background: a computer at the counter is the steadier main device
-  (keeping a phone serving in the background would need a foreground
-  service with a lasting notification — not built, owner to decide).
+  — **built 2026-11-27 (owner: "permanent fix")**: on Android the main
+  device runs `SyncKeepAliveService` (foreground service, type
+  connectedDevice, notification "Rieki is sharing your book on Wi-Fi") with a
+  partial wake lock and a Wi-Fi lock while it is main with paired devices;
+  off on helpers. Permissions added: FOREGROUND_SERVICE,
+  FOREGROUND_SERVICE_CONNECTED_DEVICE, CHANGE_WIFI_STATE (required for that
+  service type; reads nothing), WAKE_LOCK, POST_NOTIFICATIONS. **Play Console:
+  the owner must fill the foreground-service declaration before the next
+  release.** Privacy page has a line about it.
 
 ## Licence hook
 

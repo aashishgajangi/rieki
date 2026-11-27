@@ -1,5 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <!-- Wi-Fi sync in the background on the main device (SyncKeepAliveService):
+         a foreground service of type "connected device" (the business's own
+         devices on the local Wi-Fi), which Android allows only with one of the
+         Wi-Fi/Bluetooth permissions — CHANGE_WIFI_STATE is that one; it reads
+         nothing. Wake and Wi-Fi locks keep answering with the screen off. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
         android:label="Rieki"
         android:name="${applicationName}"
@@ -15,6 +25,10 @@
                 android:name="backend:com.google.android.datatransport.cct.CctBackendFactory"
                 tools:node="remove" />
         </service>
+        <service
+            android:name=".SyncKeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

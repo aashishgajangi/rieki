@@ -8,6 +8,7 @@ import '../data/backup_service.dart';
 import '../data/db.dart';
 import '../data/store.dart';
 import '../data/sync_service.dart' show SyncChanged;
+import 'keep_alive.dart';
 import 'link.dart';
 
 /// Swaps the open book for another file (the app host does this).
@@ -71,6 +72,8 @@ class SyncController extends ChangeNotifier {
     } else if (paired) {
       await server.start();
     }
+    // The main phone keeps answering with the screen off (docs/07).
+    if (auto) await KeepAlive.set(!isHelper && paired && s.pairedDevices.length > 1, business: s.business?.name ?? '');
     notifyListeners();
   }
 
@@ -118,6 +121,7 @@ class SyncController extends ChangeNotifier {
   @override
   void dispose() {
     _stopAuto();
+    if (auto) KeepAlive.set(false);
     server.stop();
     super.dispose();
   }
@@ -271,7 +275,11 @@ class SyncController extends ChangeNotifier {
   }
 
   /// Main device: show a QR code for a new device.
-  Future<PairingOffer> newOffer() => server.newOffer();
+  Future<PairingOffer> newOffer() async {
+    // A device is about to join: keep answering it with the screen off.
+    if (auto) await KeepAlive.set(true, business: store().business?.name ?? '');
+    return server.newOffer();
+  }
 
   /// Main device: a device stops syncing (it is told when it next tries).
   Future<void> unpair(String deviceId) async {
@@ -285,6 +293,7 @@ class SyncController extends ChangeNotifier {
   Future<void> leave() async {
     final s = store();
     _stopAuto();
+    if (auto) await KeepAlive.set(false);
     await s.db.update(s.db.thisDevice).write(
       const ThisDeviceCompanion(role: Value(DeviceRole.main), pairingId: Value(null), mainAddress: Value('')),
     );
